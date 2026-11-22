@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(design): see values/strings_stats_gaps.xml -->
+<resources>
+    <string name="spo_prev_period">Previous period</string>
+    <string name="spo_next_period">Next period</string>
+    <string name="spo_by_category">By category</string>
+    <string name="spo_by_trip">By trip</string>
+    <string name="spo_trip_count">%1$s trips</string>
+    <string name="spo_month_short">M%1$s</string>
+    <string name="spo_row_paid">Paid %1$s</string>
+    <string name="spo_row_share">Share %1$s</string>
+    <string name="spo_chart_entry">%1$s: %2$s</string>
+    <string name="syn_title">Sync</string>
+    <string name="syn_offline">Offline</string>
+    <string name="syn_section_rejected">Rejected (%1$s)</string>
+    <string name="syn_section_pending">Waiting to sync (%1$s)</string>
+    <string name="syn_trip_items">%1$s items</string>
+    <string name="syn_discard_confirm_title">Discard this change?</string>
+    <string name="syn_discard_confirm_body">The draft on this device will be deleted and never sent.</string>
+    <string name="syn_unknown_trip">Trip no longer on this device</string>
+    <string name="syn_item_label">%1$s \"%2$s\"</string>
+</resources>

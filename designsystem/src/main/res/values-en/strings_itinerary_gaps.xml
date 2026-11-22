@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(design): see values/strings_itinerary_gaps.xml -->
+<resources>
+    <string name="iti_add">Add</string>
+    <string name="iti_join_dot">%1$s · %2$s</string>
+    <string name="iti_duration_hours">%1$s h</string>
+    <string name="iti_duration_minutes">%1$s min</string>
+    <string name="iti_duration_hours_minutes">%1$s h %2$s min</string>
+    <string name="iti_cost_per_person">%1$s/person</string>
+    <string name="iti_budget_line_times">%1$s × %2$s</string>
+    <string name="wsh_count">%1$s items</string>
+    <string name="wsh_created_by">%1$s, %2$s</string>
+    <string name="wsh_no_time">no time yet</string>
+    <string name="psr_title_edit">Edit itinerary item</string>
+    <string name="psr_error_name_required">Enter a title</string>
+    <string name="psr_duration_none">Not set</string>
+    <string name="plc_time_range">%1$s (%2$s)</string>
+    <string name="iti_time_confirm">Done</string>
+</resources>

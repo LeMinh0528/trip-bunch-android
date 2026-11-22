@@ -1,0 +1,122 @@
+package com.capybanana.tripbunch.feature.expense.stats
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.capybanana.tripbunch.designsystem.R
+import com.capybanana.tripbunch.designsystem.component.LoadingState
+import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
+import com.capybanana.tripbunch.designsystem.component.TripTopBar
+import com.capybanana.tripbunch.designsystem.component.showActionMessage
+import com.capybanana.tripbunch.designsystem.format.TripDateFormat
+import com.capybanana.tripbunch.designsystem.format.appLocale
+import com.capybanana.tripbunch.designsystem.preview.TripPreview
+import com.capybanana.tripbunch.designsystem.preview.TripPreviews
+import com.capybanana.tripbunch.designsystem.theme.TripTheme
+import com.capybanana.tripbunch.feature.expense.common.PreviewData
+import com.capybanana.tripbunch.feature.expense.common.UiText
+import com.capybanana.tripbunch.feature.expense.common.csvLabels
+import com.capybanana.tripbunch.feature.expense.common.e3Message
+import com.capybanana.tripbunch.feature.expense.common.openUrl
+import com.capybanana.tripbunch.feature.expense.common.shareCsv
+import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDeps
+import com.capybanana.tripbunch.feature.expense.navigation.ExpenseStatsRoute
+import com.capybanana.tripbunch.feature.expense.stats.components.ChartBlock
+import com.capybanana.tripbunch.feature.expense.stats.components.ExportBlock
+import com.capybanana.tripbunch.feature.expense.stats.components.TotalCard
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun ExpenseStatsEntry(route: ExpenseStatsRoute, deps: ExpenseDeps, onBack: () -> Unit) {
+    val viewModel = viewModel { ExpenseStatsViewModel(route.tripId, deps) }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val locale = appLocale()
+    val retry = stringResource(R.string.action_retry)
+    LaunchedEffect(viewModel) {
+        viewModel.effect.collect { effect ->
+            when (effect) {
+                is ExpenseStatsUiEffect.ShowMessage -> launch { snackbar.showActionMessage(effect.text.resolve(context, locale)) }
+                is ExpenseStatsUiEffect.ShowError -> launch {
+                    if (snackbar.showActionMessage(e3Message(context, locale, effect.what, effect.code), retry)) viewModel.onIntent(effect.retry)
+                }
+                is ExpenseStatsUiEffect.ShareCsv -> {
+                    if (effect.unsyncedCount > 0) launch { snackbar.showActionMessage(context.getString(R.string.csv_info_unsynced, effect.unsyncedCount)) }
+                    context.shareCsv(effect.fileName, effect.content)
+                }
+            }
+        }
+    }
+    ExpenseStatsScreen(state, snackbar) { intent ->
+        when (intent) {
+            ExpenseStatsIntent.Back -> onBack()
+            is ExpenseStatsIntent.OpenPdf -> context.openUrl(intent.url)
+            ExpenseStatsIntent.RequestCsv -> state.money?.trip?.let { trip ->
+                val date = TripDateFormat.fullDate(trip.today(deps.clock), locale).replace('/', '-')
+                val fileName = context.getString(R.string.csv_file_name, trip.title, date)
+                viewModel.onIntent(ExpenseStatsIntent.ExportCsv(context.csvLabels(trip.baseCurrency), fileName))
+            }
+            else -> viewModel.onIntent(intent)
+        }
+    }
+}
+
+@Composable
+internal fun ExpenseStatsScreen(state: ExpenseStatsUiState, snackbar: SnackbarHostState, onIntent: (ExpenseStatsIntent) -> Unit) {
+    Scaffold(
+        topBar = { TripTopBar(title = stringResource(R.string.sta_title), onNavigate = { onIntent(ExpenseStatsIntent.Back) }) },
+        snackbarHost = { TripSnackbarHost(snackbar) },
+        containerColor = TripTheme.colors.background,
+    ) { padding ->
+        val money = state.money
+        if (state.loading || money == null) {
+            LoadingState(Modifier.padding(padding))
+            return@Scaffold
+        }
+        Column(
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(TripTheme.spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
+        ) {
+            TotalCard(money.summary.totalSpent, state.budget?.total)
+            ChartBlock(state.chart) { onIntent(ExpenseStatsIntent.RetryChart) }
+            ExportBlock(
+                pdf = state.pdf,
+                isOnline = state.isOnline,
+                onPdf = { onIntent(ExpenseStatsIntent.ExportPdf) },
+                onPdfOffline = { onIntent(ExpenseStatsIntent.ExplainOffline(UiText(R.string.sta_pdf_need_network))) },
+                onOpenPdf = { onIntent(ExpenseStatsIntent.OpenPdf(it)) },
+                onCsv = { onIntent(ExpenseStatsIntent.RequestCsv) },
+            )
+        }
+    }
+}
+
+@TripPreviews
+@Composable
+private fun ExpenseStatsOfflinePreview() = TripPreview {
+    ExpenseStatsScreen(
+        ExpenseStatsUiState(loading = false, money = PreviewData.money(), budget = PreviewData.budget, chart = ChartState.Offline, isOnline = false),
+        SnackbarHostState(),
+    ) {}
+}
+
+@TripPreviews
+@Composable
+private fun ExpenseStatsLoadingPreview() = TripPreview {
+    ExpenseStatsScreen(ExpenseStatsUiState(), SnackbarHostState()) {}
+}

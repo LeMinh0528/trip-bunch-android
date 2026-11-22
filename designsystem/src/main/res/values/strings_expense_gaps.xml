@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(design): expense-feature copy gaps (SCR-010..014). Move into localization.json, regenerate, delete this file. -->
+<resources>
+    <string name="exp_paid_by">%1$s trả</string>
+    <string name="ext_my_balance_owed_caption">Bạn đang được nợ</string>
+    <string name="ext_my_balance_owe_caption">Bạn đang nợ</string>
+    <string name="ext_my_balance_even">Bạn không nợ ai</string>
+    <string name="ext_later">Để sau</string>
+    <string name="ext_budget_spent_of">Đã chi %1$s / %2$s</string>
+    <string name="ext_budget_over">Vượt dự kiến %1$s</string>
+    <string name="ext_budget_unit_times">%1$s × %2$s</string>
+    <string name="ext_rejected_items">%1$s khoản chi</string>
+    <string name="exf_split_allocated">Đã chia %1$s</string>
+    <string name="exf_split_over_amount">Thừa %1$s</string>
+    <string name="exf_split_over_percent">Thừa %1$s%%</string>
+    <string name="exf_split_done">Đã chia đủ</string>
+    <string name="exf_split_percent_done">Đã đủ 100%%</string>
+    <string name="exf_split_shares_total">Tổng %1$s phần</string>
+    <string name="exf_split_share_value">1 phần = %1$s</string>
+    <string name="exf_split_one_hint">Chọn người chịu toàn bộ khoản này.</string>
+    <string name="exf_fx_label">1 %1$s =</string>
+    <string name="exf_fx_converted">= %1$s</string>
+    <string name="exf_err_title">Nhập tiêu đề</string>
+    <string name="exf_err_same_person">Người đưa và người nhận phải khác nhau</string>
+    <string name="exf_unit_percent">%%</string>
+    <string name="exf_unit_shares">phần</string>
+    <string name="exd_fx_line">1 %1$s = %2$s · %3$s</string>
+    <string name="exd_created_by">%1$s tạo</string>
+    <string name="exd_note_line">Ghi chú: %1$s</string>
+    <string name="exd_revision_row">%1$s sửa %2$s: %3$s → %4$s</string>
+    <string name="exd_field_title">tiêu đề</string>
+    <string name="exd_field_amount">số tiền</string>
+    <string name="exd_field_category">danh mục</string>
+    <string name="exd_field_spent_at">ngày chi</string>
+    <string name="exd_field_payers">người trả</string>
+    <string name="exd_field_splits">cách chia</string>
+    <string name="exd_field_note">ghi chú</string>
+    <string name="sta_pdf_open">Mở</string>
+    <string name="bal_member_settled">%1$s không nợ ai</string>
+</resources>

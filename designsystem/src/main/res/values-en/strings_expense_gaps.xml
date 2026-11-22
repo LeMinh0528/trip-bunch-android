@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(design): expense-feature copy gaps (SCR-010..014). Move into localization.json, regenerate, delete this file. -->
+<resources>
+    <string name="exp_paid_by">Paid by %1$s</string>
+    <string name="ext_my_balance_owed_caption">You are owed</string>
+    <string name="ext_my_balance_owe_caption">You owe</string>
+    <string name="ext_my_balance_even">You are all square</string>
+    <string name="ext_later">Later</string>
+    <string name="ext_budget_spent_of">Spent %1$s / %2$s</string>
+    <string name="ext_budget_over">Over plan by %1$s</string>
+    <string name="ext_budget_unit_times">%1$s × %2$s</string>
+    <string name="ext_rejected_items">%1$s expenses</string>
+    <string name="exf_split_allocated">Allocated %1$s</string>
+    <string name="exf_split_over_amount">Over by %1$s</string>
+    <string name="exf_split_over_percent">Over by %1$s%%</string>
+    <string name="exf_split_done">Fully allocated</string>
+    <string name="exf_split_percent_done">100%% allocated</string>
+    <string name="exf_split_shares_total">%1$s shares in total</string>
+    <string name="exf_split_share_value">1 share = %1$s</string>
+    <string name="exf_split_one_hint">Choose who covers the whole amount.</string>
+    <string name="exf_fx_label">1 %1$s =</string>
+    <string name="exf_fx_converted">= %1$s</string>
+    <string name="exf_err_title">Enter a title</string>
+    <string name="exf_err_same_person">Giver and receiver must differ</string>
+    <string name="exf_unit_percent">%%</string>
+    <string name="exf_unit_shares">shares</string>
+    <string name="exd_fx_line">1 %1$s = %2$s · %3$s</string>
+    <string name="exd_created_by">Created by %1$s</string>
+    <string name="exd_note_line">Note: %1$s</string>
+    <string name="exd_revision_row">%1$s changed %2$s: %3$s → %4$s</string>
+    <string name="exd_field_title">title</string>
+    <string name="exd_field_amount">amount</string>
+    <string name="exd_field_category">category</string>
+    <string name="exd_field_spent_at">date</string>
+    <string name="exd_field_payers">payers</string>
+    <string name="exd_field_splits">split</string>
+    <string name="exd_field_note">note</string>
+    <string name="sta_pdf_open">Open</string>
+    <string name="bal_member_settled">%1$s is all square</string>
+</resources>

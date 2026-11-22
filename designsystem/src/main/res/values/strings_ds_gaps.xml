@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(design): design-system gaps. Keys used by shared components but missing from localization.json.
+     Move them into localization.json, regenerate strings.xml, then delete this file. -->
+<resources>
+    <string name="ds_category_sheet_title">Chọn danh mục</string>
+    <string name="ds_currency_sheet_title">Chọn tiền tệ</string>
+    <string name="ds_currency_search">Tìm theo mã hoặc tên</string>
+    <string name="ds_currency_frequent">Thường dùng</string>
+    <string name="ds_currency_all">Tất cả tiền tệ (A–Z)</string>
+    <string name="ds_member_you">%1$s (bạn)</string>
+    <string name="ds_clear_text">Xoá nội dung</string>
+    <string name="ds_more_actions">Thêm</string>
+    <string name="ds_selected">Đã chọn</string>
+</resources>

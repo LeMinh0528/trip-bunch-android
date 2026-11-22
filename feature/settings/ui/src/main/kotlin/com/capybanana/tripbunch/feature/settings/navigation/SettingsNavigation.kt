@@ -1,0 +1,63 @@
+package com.capybanana.tripbunch.feature.settings.navigation
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import com.capybanana.tripbunch.core.sync.SyncRepository
+import com.capybanana.tripbunch.feature.settings.settings.SettingsViewModel
+import com.capybanana.tripbunch.user.domain.AppPreferencesRepository
+import com.capybanana.tripbunch.user.domain.DeleteAccountUseCase
+import com.capybanana.tripbunch.user.domain.LogoutUseCase
+import com.capybanana.tripbunch.user.domain.RequestDataExportUseCase
+import com.capybanana.tripbunch.user.domain.SetThemeUseCase
+import com.capybanana.tripbunch.user.domain.UpdateDefaultCurrencyUseCase
+import com.capybanana.tripbunch.user.domain.UpdateDisplayNameUseCase
+import com.capybanana.tripbunch.user.domain.UpdateLanguageUseCase
+import com.capybanana.tripbunch.user.domain.UserRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
+import com.capybanana.tripbunch.feature.settings.settings.SettingsRoute as SettingsEntry
+
+/** SCR-024, root of the "Cài đặt" tab (no Back). */
+@Serializable
+data object SettingsRoute
+
+class SettingsDeps(
+    val userRepository: UserRepository,
+    val preferences: AppPreferencesRepository,
+    val syncRepository: SyncRepository,
+    val updateDisplayName: UpdateDisplayNameUseCase,
+    val updateLanguage: UpdateLanguageUseCase,
+    val updateDefaultCurrency: UpdateDefaultCurrencyUseCase,
+    val setTheme: SetThemeUseCase,
+    val logout: LogoutUseCase,
+    val deleteAccount: DeleteAccountUseCase,
+    val requestDataExport: RequestDataExportUseCase,
+    val connectivity: Flow<Boolean>,
+    val appVersion: String,
+    val buildNumber: String,
+    val supportEmail: String,
+)
+
+/**
+ * [onUpgradeAccount] → SCR-002 upgrade mode; [onSignedOut] → SCR-001 after logout / account deletion;
+ * [onLanguageChanged] lets :app apply the per-app language (AppCompatDelegate.setApplicationLocales).
+ */
+@Suppress("UNUSED_PARAMETER") // navController kept for future sub-screens of settings.
+fun NavGraphBuilder.settingsGraph(
+    navController: NavController,
+    deps: SettingsDeps,
+    onUpgradeAccount: () -> Unit,
+    onSignedOut: () -> Unit,
+    onLanguageChanged: (languageTag: String) -> Unit,
+) {
+    composable<SettingsRoute> {
+        SettingsEntry(
+            viewModel = viewModel { SettingsViewModel(deps) },
+            onUpgradeAccount = onUpgradeAccount,
+            onSignedOut = onSignedOut,
+            onLanguageChanged = onLanguageChanged,
+        )
+    }
+}

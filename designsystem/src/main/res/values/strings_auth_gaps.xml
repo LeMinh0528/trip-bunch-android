@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(design): copy gaps of SCR-001 / SCR-002 / SCR-024 / SCR-030 (missing from localization.json).
+     Move them into localization.json, regenerate strings.xml, then delete this file. -->
+<resources>
+    <string name="onb_tagline">Ghi chi phí, chia tiền cùng nhóm bạn</string>
+    <string name="onb_guest_title">Dùng thử</string>
+    <string name="onb_display_name_placeholder">Bạn tên gì? (1–50 ký tự)</string>
+    <string name="onb_continue">Tiếp tục</string>
+    <string name="prf_language_vi">Tiếng Việt</string>
+    <string name="prf_language_en">English</string>
+    <string name="prf_save">Lưu</string>
+    <string name="prf_display_name_invalid">Tên hiển thị cần 1–50 ký tự</string>
+    <string name="prf_logout_pending_warning">%1$s thay đổi chưa đồng bộ trên máy sẽ bị bỏ khi đăng xuất</string>
+    <string name="prf_delete_account_body">Tài khoản bị xoá vĩnh viễn. Các khoản chi trong trip vẫn được giữ với tên \"Người dùng đã xoá\".</string>
+    <string name="prf_delete_guest_body">Dữ liệu dùng thử trên máy này bị xoá vĩnh viễn và không khôi phục được.</string>
+    <string name="prf_delete_confirm_word">XOÁ</string>
+    <string name="upd_store_name">Google Play</string>
+</resources>

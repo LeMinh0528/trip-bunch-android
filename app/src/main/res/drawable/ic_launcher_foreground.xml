@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The glyph spans 77% of the artwork, beyond the 66/108 safe zone: inset ~20% (DESIGN "App icon"). -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_launcher_foreground_art"
+    android:inset="20%" />

@@ -1,0 +1,166 @@
+package com.capybanana.tripbunch.feature.itinerary.placeform
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.capybanana.tripbunch.core.model.Category
+import com.capybanana.tripbunch.core.model.CurrencyCode
+import com.capybanana.tripbunch.core.model.DayId
+import com.capybanana.tripbunch.core.model.MemberId
+import com.capybanana.tripbunch.core.model.PlaceId
+import com.capybanana.tripbunch.core.model.TripId
+import com.capybanana.tripbunch.designsystem.R
+import com.capybanana.tripbunch.feature.itinerary.common.minuteToTime
+import com.capybanana.tripbunch.feature.itinerary.navigation.ItineraryDeps
+import com.capybanana.tripbunch.itinerary.domain.ItineraryPermissions
+import com.capybanana.tripbunch.itinerary.domain.PlaceRules
+import com.capybanana.tripbunch.itinerary.domain.model.CostType
+import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+internal class PlaceFormViewModel(
+    private val tripId: TripId,
+    dayId: DayId?,
+    startMinute: Int?,
+    private val placeId: PlaceId?,
+    budgetItem: Boolean,
+    private val deps: ItineraryDeps,
+) : ViewModel() {
+
+    private val mutableState = MutableStateFlow(PlaceFormUiState())
+    val state: StateFlow<PlaceFormUiState> = mutableState.asStateFlow()
+    private val effectChannel = Channel<PlaceFormUiEffect>(Channel.BUFFERED)
+    val effects: Flow<PlaceFormUiEffect> = effectChannel.receiveAsFlow()
+    private var myMemberId: MemberId? = null
+    private var nextKey = 0
+    private var baseCurrency = CurrencyCode.VND
+
+    init {
+        viewModelScope.launch {
+            val trip = deps.tripRepository.observeTrip(tripId).filterNotNull().first()
+            val days = deps.itineraryRepository.observeDays(tripId).first()
+            val permissions = ItineraryPermissions.of(trip)
+            myMemberId = trip.myMemberId
+            val existing = placeId?.let { deps.itineraryRepository.observePlace(it).first() }
+            // Participants always add to the Wishlist (FR-MAP-08); budget items always target a day.
+            val target = when {
+                existing != null -> existing.dayId
+                !permissions.canEditItinerary -> null
+                else -> dayId ?: days.firstOrNull()?.id.takeIf { budgetItem }
+            }
+            val kind = existing?.kind ?: if (budgetItem && permissions.canEditItinerary) PlaceKind.BUDGET_ITEM else PlaceKind.PLACE
+            val base = trip.baseCurrency
+            val budgetLine = existing?.takeIf { it.kind == PlaceKind.BUDGET_ITEM }?.estimatedCosts?.firstOrNull()
+            mutableState.value = PlaceFormUiState(
+                isLoading = false,
+                isEdit = existing != null,
+                kind = kind,
+                canChooseKind = existing == null && permissions.canEditItinerary && days.isNotEmpty(),
+                canChooseTarget = permissions.canEditItinerary && days.isNotEmpty() && kind == PlaceKind.PLACE,
+                targetDayId = target,
+                days = days,
+                name = existing?.name.orEmpty(),
+                note = existing?.note.orEmpty(),
+                url = existing?.url.orEmpty(),
+                address = existing?.address.orEmpty(),
+                category = existing?.category ?: Category.DEFAULT,
+                startTime = existing?.plannedStart ?: startMinute?.let(::minuteToTime),
+                durationMin = existing?.durationMin,
+                costs = existing?.takeIf { it.kind == PlaceKind.PLACE }?.estimatedCosts.orEmpty().map { cost ->
+                    CostLineInput(nextKey++, cost.label.orEmpty(), "", cost.amount.amount, cost.amount.currency, cost.type)
+                },
+                budgetCost = CostLineInput(
+                    key = BUDGET_KEY,
+                    amountMinor = budgetLine?.amount?.amount,
+                    currency = budgetLine?.amount?.currency ?: base,
+                    type = budgetLine?.type ?: CostType.TOTAL,
+                ),
+                isLocked = if (target == null) !permissions.canAddToWishlist else !permissions.canEditItinerary,
+            )
+            baseCurrency = base
+        }
+    }
+
+    fun onIntent(intent: PlaceFormIntent) {
+        when (intent) {
+            is PlaceFormIntent.SelectKind -> mutableState.update { s ->
+                s.copy(kind = intent.kind, targetDayId = s.targetDayId ?: s.days.firstOrNull()?.id.takeIf { intent.kind == PlaceKind.BUDGET_ITEM })
+            }
+            is PlaceFormIntent.NameChanged -> mutableState.update { it.copy(name = intent.value) }
+            is PlaceFormIntent.NoteChanged -> mutableState.update { it.copy(note = intent.value) }
+            is PlaceFormIntent.UrlChanged -> mutableState.update { it.copy(url = intent.value) }
+            is PlaceFormIntent.AddressChanged -> mutableState.update { it.copy(address = intent.value) }
+            is PlaceFormIntent.CategorySelected -> mutableState.update { it.copy(category = intent.category, sheet = null) }
+            is PlaceFormIntent.TargetSelected -> mutableState.update { it.copy(targetDayId = intent.dayId, sheet = null) }
+            is PlaceFormIntent.StartTimeSelected -> mutableState.update { it.copy(startTime = intent.time, sheet = null) }
+            is PlaceFormIntent.DurationSelected -> mutableState.update { it.copy(durationMin = intent.minutes, sheet = null) }
+            PlaceFormIntent.AddCost -> mutableState.update { s ->
+                if (s.costs.size >= PlaceRules.MAX_COSTS) s else s.copy(costs = s.costs + CostLineInput(nextKey++, currency = baseCurrency))
+            }
+            is PlaceFormIntent.RemoveCost -> mutableState.update { s -> s.copy(costs = s.costs.filterNot { it.key == intent.key }) }
+            is PlaceFormIntent.CostLabelChanged -> updateLine(intent.key) { it.copy(label = intent.value) }
+            is PlaceFormIntent.CostAmountChanged -> updateLine(intent.key) { it.copy(amountText = intent.text, amountMinor = intent.minor) }
+            is PlaceFormIntent.CostCurrencySelected -> {
+                // Minor units differ per currency: the typed text is re-parsed by the screen, so drop the stale value.
+                updateLine(intent.key) { it.copy(currency = intent.currency, amountText = "", amountMinor = null) }
+                mutableState.update { it.copy(sheet = null) }
+            }
+            is PlaceFormIntent.CostTypeChanged -> updateLine(intent.key) { it.copy(type = intent.type) }
+            is PlaceFormIntent.OpenSheet -> mutableState.update { it.copy(sheet = intent.sheet) }
+            PlaceFormIntent.DismissSheet -> mutableState.update { it.copy(sheet = null) }
+            PlaceFormIntent.Save -> save()
+            PlaceFormIntent.RequestDelete -> mutableState.update { it.copy(confirmDelete = true) }
+            PlaceFormIntent.DismissDelete -> mutableState.update { it.copy(confirmDelete = false) }
+            PlaceFormIntent.ConfirmDelete -> placeId?.let { id -> write { deps.deletePlace(id) } }
+            PlaceFormIntent.Close -> send(PlaceFormUiEffect.Close)
+        }
+    }
+
+    private fun updateLine(key: Int, change: (CostLineInput) -> CostLineInput) = mutableState.update { s ->
+        if (key == BUDGET_KEY) s.copy(budgetCost = change(s.budgetCost)) else s.copy(costs = s.costs.map { if (it.key == key) change(it) else it })
+    }
+
+    private fun save() {
+        val current = mutableState.value
+        if (current.isSaving || current.isLocked) return
+        val draft = current.toDraft()
+        if (PlaceRules.validate(draft).isNotEmpty()) {
+            mutableState.update { it.copy(showErrors = true) }
+            return
+        }
+        val me = myMemberId ?: return
+        write {
+            if (placeId == null) deps.createPlace(tripId, draft, me) else deps.updatePlace(placeId, draft)
+        }
+    }
+
+    private fun write(block: suspend () -> Unit) {
+        mutableState.update { it.copy(isSaving = true, confirmDelete = false) }
+        viewModelScope.launch {
+            try {
+                block()
+                send(PlaceFormUiEffect.Close)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Offline-first write: only a local storage failure lands here; the draft stays on screen.
+                send(PlaceFormUiEffect.Message(R.string.err_local_write_failed))
+            } finally {
+                mutableState.update { it.copy(isSaving = false) }
+            }
+        }
+    }
+
+    private fun send(effect: PlaceFormUiEffect) {
+        effectChannel.trySend(effect)
+    }
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(design): see values/strings_ds_gaps.xml -->
+<resources>
+    <string name="ds_category_sheet_title">Choose a category</string>
+    <string name="ds_currency_sheet_title">Choose a currency</string>
+    <string name="ds_currency_search">Search by code or name</string>
+    <string name="ds_currency_frequent">Frequently used</string>
+    <string name="ds_currency_all">All currencies (A–Z)</string>
+    <string name="ds_member_you">%1$s (you)</string>
+    <string name="ds_clear_text">Clear</string>
+    <string name="ds_more_actions">More</string>
+    <string name="ds_selected">Selected</string>
+</resources>

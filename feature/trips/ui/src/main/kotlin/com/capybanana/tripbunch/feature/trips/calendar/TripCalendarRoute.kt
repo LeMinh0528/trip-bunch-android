@@ -1,0 +1,140 @@
+package com.capybanana.tripbunch.feature.trips.calendar
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.capybanana.tripbunch.core.model.TripColor
+import com.capybanana.tripbunch.core.model.TripId
+import com.capybanana.tripbunch.designsystem.R
+import com.capybanana.tripbunch.designsystem.component.EmptyState
+import com.capybanana.tripbunch.designsystem.component.LoadingState
+import com.capybanana.tripbunch.designsystem.component.Panel
+import com.capybanana.tripbunch.designsystem.component.Satellite
+import com.capybanana.tripbunch.designsystem.component.SectionHeader
+import com.capybanana.tripbunch.designsystem.component.StateAction
+import com.capybanana.tripbunch.designsystem.component.TagTone
+import com.capybanana.tripbunch.designsystem.component.TripButton
+import com.capybanana.tripbunch.designsystem.component.TripButtonSize
+import com.capybanana.tripbunch.designsystem.component.TripButtonStyle
+import com.capybanana.tripbunch.designsystem.component.TripRow
+import com.capybanana.tripbunch.designsystem.component.TripTag
+import com.capybanana.tripbunch.designsystem.component.TripTopBar
+import com.capybanana.tripbunch.designsystem.format.TripDateFormat
+import com.capybanana.tripbunch.designsystem.format.appLocale
+import com.capybanana.tripbunch.designsystem.icon.TripIcons
+import com.capybanana.tripbunch.designsystem.preview.TripPreview
+import com.capybanana.tripbunch.designsystem.preview.TripPreviews
+import com.capybanana.tripbunch.designsystem.theme.TripTheme
+import com.capybanana.tripbunch.feature.trips.calendar.components.MonthGrid
+import com.capybanana.tripbunch.feature.trips.calendar.components.PreviewData
+import com.capybanana.tripbunch.feature.trips.common.dateDestinationLine
+
+@Composable
+internal fun TripCalendarRoute(viewModel: TripCalendarViewModel, onOpenTrip: (TripId) -> Unit, onCreateTrip: () -> Unit, onBack: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                is TripCalendarEffect.OpenTrip -> onOpenTrip(effect.tripId)
+                TripCalendarEffect.OpenCreate -> onCreateTrip()
+                TripCalendarEffect.Back -> onBack()
+            }
+        }
+    }
+    TripCalendarScreen(state, viewModel::onIntent)
+}
+
+@Composable
+internal fun TripCalendarScreen(state: TripCalendarUiState, onIntent: (TripCalendarIntent) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        TripTopBar(
+            title = stringResource(R.string.cal_title),
+            onNavigate = { onIntent(TripCalendarIntent.Back) },
+            actions = {
+                TripButton(stringResource(R.string.cal_today), { onIntent(TripCalendarIntent.Today) }, style = TripButtonStyle.Ghost, size = TripButtonSize.Small)
+            },
+        )
+        if (state.isLoading) {
+            LoadingState()
+            return@Column
+        }
+        LazyColumn(
+            contentPadding = PaddingValues(TripTheme.spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
+        ) {
+            item(key = "grid") {
+                MonthGrid(
+                    month = state.month,
+                    today = state.today,
+                    weeks = state.weeks,
+                    selectedDate = state.selectedDate,
+                    onPrevious = { onIntent(TripCalendarIntent.PreviousMonth) },
+                    onNext = { onIntent(TripCalendarIntent.NextMonth) },
+                    onSelectDate = { onIntent(TripCalendarIntent.SelectDate(it)) },
+                )
+            }
+            item(key = "header") {
+                SectionHeader(state.selectedDate?.let { TripDateFormat.fullDate(it, appLocale()) } ?: stringResource(R.string.cal_upcoming))
+            }
+            if (state.items.isEmpty() && state.selectedDate == null) {
+                item(key = "empty") {
+                    EmptyState(
+                        icon = TripIcons.Calendar,
+                        title = stringResource(R.string.cal_empty),
+                        body = stringResource(R.string.trl_empty_body),
+                        satellites = listOf(Satellite(TripIcons.MapPin, TripColor.ORANGE), Satellite(TripIcons.Users, TripColor.BLUE)),
+                        primaryAction = StateAction(stringResource(R.string.trl_create_trip), { onIntent(TripCalendarIntent.CreateTrip) }, TripIcons.Plus),
+                    )
+                }
+            }
+            items(state.items, key = { it.trip.id.value }) { item -> CalendarTripRow(item) { onIntent(TripCalendarIntent.OpenTrip(item.trip.id)) } }
+        }
+    }
+}
+
+@Composable
+private fun CalendarTripRow(item: CalendarListItem, onClick: () -> Unit) {
+    Panel(onClick = onClick) {
+        TripRow(
+            title = item.trip.title,
+            icon = item.trip.icon,
+            color = item.trip.color,
+            lines = listOf(item.trip.dateDestinationLine(item.today)),
+            extra = {
+                when (val tag = item.tag) {
+                    CalendarTripTag.Ongoing -> TripTag(stringResource(R.string.trd_status_ongoing))
+                    is CalendarTripTag.DaysLeft -> TripTag(stringResource(R.string.cal_days_left, tag.days))
+                    CalendarTripTag.NoDate -> TripTag(stringResource(R.string.trl_no_date), tone = TagTone.Neutral)
+                    CalendarTripTag.None -> Unit
+                }
+            },
+        )
+    }
+}
+
+@TripPreviews
+@Composable
+private fun TripCalendarContentPreview() = TripPreview { TripCalendarScreen(PreviewData.content, {}) }
+
+@TripPreviews
+@Composable
+private fun TripCalendarEmptyPreview() = TripPreview { TripCalendarScreen(PreviewData.empty, {}) }
+
+@TripPreviews
+@Composable
+private fun TripCalendarSelectedDayPreview() = TripPreview {
+    TripCalendarScreen(PreviewData.content.copy(selectedDate = PreviewData.content.today), {})
+}
+
+@TripPreviews
+@Composable
+private fun TripCalendarLoadingPreview() = TripPreview { TripCalendarScreen(PreviewData.content.copy(isLoading = true), {}) }

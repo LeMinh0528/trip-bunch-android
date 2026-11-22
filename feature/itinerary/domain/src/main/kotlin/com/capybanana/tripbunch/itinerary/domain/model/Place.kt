@@ -1,0 +1,70 @@
+package com.capybanana.tripbunch.itinerary.domain.model
+
+import com.capybanana.tripbunch.core.model.Category
+import com.capybanana.tripbunch.core.model.DayId
+import com.capybanana.tripbunch.core.model.MemberId
+import com.capybanana.tripbunch.core.model.Money
+import com.capybanana.tripbunch.core.model.PlaceId
+import com.capybanana.tripbunch.core.model.SyncStatus
+import com.capybanana.tripbunch.core.model.TripId
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+
+data class TripDay(
+    val id: DayId,
+    val tripId: TripId,
+    val date: LocalDate,
+    /** 1-based "Ngày n". */
+    val index: Int,
+    val title: String?,
+    val note: String?,
+)
+
+enum class PlaceKind { PLACE, BUDGET_ITEM }
+
+/** TOTAL: amount once; PER_PERSON: amount × active members (FR-MAP-21). */
+enum class CostType { TOTAL, PER_PERSON }
+
+data class EstimatedCost(val label: String?, val amount: Money, val type: CostType)
+
+/** An itinerary item. `dayId == null` ⇒ it sits in the Wishlist. */
+data class Place(
+    val id: PlaceId,
+    val tripId: TripId,
+    val dayId: DayId?,
+    /** Order inside the day / wishlist (fractional index on the server; a Long is enough here). */
+    val position: Long,
+    val name: String,
+    val note: String?,
+    val url: String?,
+    val category: Category,
+    val address: String?,
+    val kind: PlaceKind,
+    val plannedStart: LocalTime?,
+    val durationMin: Int?,
+    val estimatedCosts: List<EstimatedCost>,
+    val fromWishlist: Boolean,
+    val createdBy: MemberId,
+    val createdByName: String,
+    val createdAt: Instant,
+    val voterIds: List<MemberId>,
+    val version: Int,
+    val syncStatus: SyncStatus = SyncStatus.SYNCED,
+) {
+    val isInWishlist: Boolean get() = dayId == null
+}
+
+/** Create / edit input (SCR-007). Budget items carry exactly one unlabeled cost and always target a day. */
+data class PlaceDraft(
+    val kind: PlaceKind,
+    val name: String,
+    val note: String? = null,
+    val url: String? = null,
+    val category: Category = Category.DEFAULT,
+    val address: String? = null,
+    val dayId: DayId? = null,
+    val plannedStart: LocalTime? = null,
+    val durationMin: Int? = null,
+    val estimatedCosts: List<EstimatedCost> = emptyList(),
+)

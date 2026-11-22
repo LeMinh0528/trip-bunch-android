@@ -1,0 +1,118 @@
+package com.capybanana.tripbunch.feature.itinerary.wishlist
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.capybanana.tripbunch.core.model.TripId
+import com.capybanana.tripbunch.feature.itinerary.navigation.ItineraryDeps
+import com.capybanana.tripbunch.itinerary.domain.ItineraryPermissions
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+internal class WishlistViewModel(private val tripId: TripId, private val deps: ItineraryDeps) : ViewModel() {
+
+    /** Screen-local part of the state (filters, selection, sheets). */
+    private val local = MutableStateFlow(WishlistUiState(isLoading = false))
+    private val effectChannel = Channel<WishlistUiEffect>(Channel.BUFFERED)
+    val effects: Flow<WishlistUiEffect> = effectChannel.receiveAsFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val wishlist = local.map { it.filter }.distinctUntilChanged().flatMapLatest { deps.observeWishlist(tripId, it) }
+
+    val state: StateFlow<WishlistUiState> = combine(
+        wishlist,
+        deps.tripRepository.observeTrip(tripId).filterNotNull(),
+        deps.memberRepository.observeMembers(tripId),
+        deps.itineraryRepository.observePlaces(tripId),
+        local,
+    ) { data, trip, members, places, l ->
+        val permissions = ItineraryPermissions.of(trip)
+        l.copy(
+            isLoading = false,
+            wishlist = data,
+            myMemberId = trip.myMemberId,
+            memberNames = members.associate { it.id to it.displayName },
+            dayPlaceCounts = places.mapNotNull { it.dayId }.groupingBy { it }.eachCount(),
+            canAdd = permissions.canAddToWishlist,
+            canVote = permissions.canVote,
+            canMove = permissions.canEditItinerary,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), WishlistUiState())
+
+    fun onIntent(intent: WishlistIntent) {
+        when (intent) {
+            WishlistIntent.Back -> if (local.value.selectionMode) exitSelection() else send(WishlistUiEffect.Back)
+            WishlistIntent.Add -> send(WishlistUiEffect.Add)
+            is WishlistIntent.OpenPlace -> if (local.value.selectionMode) {
+                // In selection mode the whole card toggles; scheduled items are not selectable.
+                if (intent.place.isInWishlist) {
+                    local.update { s -> s.copy(selected = if (intent.place.id in s.selected) s.selected - intent.place.id else s.selected + intent.place.id) }
+                }
+            } else {
+                send(WishlistUiEffect.OpenPlace(intent.place.id))
+            }
+            is WishlistIntent.ToggleVote -> {
+                val me = state.value.myMemberId ?: return
+                write { deps.toggleVote(intent.place, me) }
+            }
+            is WishlistIntent.SetSort -> local.update { it.copy(filter = it.filter.copy(sort = intent.sort), sheet = null) }
+            WishlistIntent.ToggleMine -> local.update { it.copy(filter = it.filter.copy(mineOnly = !it.filter.mineOnly)) }
+            is WishlistIntent.SetCategory -> local.update { it.copy(filter = it.filter.copy(category = intent.category), sheet = null) }
+            is WishlistIntent.OpenSheet -> local.update { it.copy(sheet = intent.sheet) }
+            WishlistIntent.DismissSheet -> local.update { it.copy(sheet = null) }
+            WishlistIntent.EnterSelection -> local.update { it.copy(selectionMode = true, selected = emptySet()) }
+            WishlistIntent.ExitSelection -> exitSelection()
+            WishlistIntent.ToggleScheduled -> local.update { it.copy(showScheduled = !it.showScheduled) }
+            is WishlistIntent.MoveTo -> move(intent)
+        }
+    }
+
+    private fun move(intent: WishlistIntent.MoveTo) {
+        val ids = local.value.selected.toList()
+        val dayIndex = state.value.wishlist?.days?.firstOrNull { it.id == intent.dayId }?.index ?: return
+        local.update { it.copy(sheet = null, isMoving = true) }
+        write {
+            deps.movePlaces(ids, intent.dayId)
+            exitSelection()
+            send(WishlistUiEffect.Moved(ids.size, dayIndex))
+        }
+    }
+
+    private fun exitSelection() = local.update { it.copy(selectionMode = false, selected = emptySet(), isMoving = false) }
+
+    /** Votes and moves are offline writes: only a local storage failure lands in catch. */
+    private fun write(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                local.update { it.copy(isMoving = false) }
+                send(WishlistUiEffect.WriteFailed)
+            }
+        }
+    }
+
+    private fun send(effect: WishlistUiEffect) {
+        effectChannel.trySend(effect)
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
+    }
+}
+

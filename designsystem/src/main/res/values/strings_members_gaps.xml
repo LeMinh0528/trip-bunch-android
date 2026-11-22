@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(design): copy gaps of SCR-015 / SCR-016 / SCR-031 / SCR-020 (not in localization.json yet).
+     Move them into localization.json, regenerate strings.xml, then delete this file. -->
+<resources>
+    <string name="mem_join_link_hint">Quét mã hoặc gửi link cho bạn bè</string>
+    <string name="mem_placeholder_unclaimed">placeholder · chưa có người nhận</string>
+    <string name="mem_request_subtitle">%1$s · %2$s</string>
+    <string name="mem_pending_count">Chờ duyệt (%1$s)</string>
+    <string name="mem_request_same_name">Nhiều người chọn tên này</string>
+    <string name="mem_rename_placeholder">Đổi tên placeholder</string>
+    <string name="mem_save">Lưu</string>
+    <string name="mem_remove_confirm_title">Xoá %1$s khỏi trip?</string>
+    <string name="mem_remove_confirm_body">Dữ liệu chi phí vẫn được giữ. Bạn có thể mời lại bằng link tham gia.</string>
+    <string name="mem_unassign_confirm_title">Gỡ gán %1$s?</string>
+    <string name="mem_unassign_confirm_body">Dòng này trở lại placeholder, dữ liệu giữ nguyên; người đang nhận tên này sẽ rời trip.</string>
+    <string name="mem_merge_pick_title">Gộp %1$s vào ai?</string>
+    <string name="mem_archived_note">Trip đã lưu trữ nên không thay đổi được thành viên</string>
+    <string name="join_title">Tham gia trip</string>
+    <string name="join_owner_line">%1$s · Owner: %2$s</string>
+    <string name="join_you_chose">Bạn chọn: %1$s</string>
+    <string name="join_step_waiting_hint">%1$s thấy yêu cầu ở tab Thành viên</string>
+    <string name="join_step_enter_hint">Mở lại link hoặc quay lại app</string>
+    <string name="his_yesterday">Hôm qua</string>
+    <string name="his_day_header">%1$s · %2$s</string>
+    <string name="his_filter_actor">Người thực hiện</string>
+    <string name="his_load_more">Tải thêm</string>
+</resources>
