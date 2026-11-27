@@ -3,6 +3,7 @@ package com.capybanana.tripbunch.feature.stats.overview
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.core.model.AppException
+import com.capybanana.tripbunch.core.model.CurrencyCode
 import com.capybanana.tripbunch.core.model.ErrorCode
 import com.capybanana.tripbunch.expense.domain.ExpenseRepository
 import com.capybanana.tripbunch.expense.domain.StatsPeriods
@@ -16,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -31,6 +34,7 @@ internal class SpendingOverviewViewModel(
     private val connectivity: Flow<Boolean>,
     private val clock: Clock,
     private val weekStart: DayOfWeek,
+    defaultCurrency: Flow<CurrencyCode>,
 ) : ViewModel() {
 
     private val state = MutableStateFlow(SpendingOverviewUiState())
@@ -45,6 +49,7 @@ internal class SpendingOverviewViewModel(
     private var loadJob: Job? = null
 
     init {
+        defaultCurrency.onEach { code -> state.update { it.copy(defaultCurrency = code) } }.launchIn(viewModelScope)
         load(StatsPeriod.MONTH, anchor)
     }
 
@@ -75,6 +80,7 @@ internal class SpendingOverviewViewModel(
                 start = range.start,
                 end = range.endInclusive,
                 canGoNext = StatsPeriods.canGoNext(period, newAnchor, weekStart, today()),
+                today = today(),
                 isLoading = true,
                 error = null,
             )

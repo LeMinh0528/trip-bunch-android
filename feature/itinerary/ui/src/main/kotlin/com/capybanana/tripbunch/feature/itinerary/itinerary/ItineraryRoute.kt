@@ -12,6 +12,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.capybanana.tripbunch.designsystem.format.format
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -23,18 +26,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.capybanana.tripbunch.core.model.DayId
 import com.capybanana.tripbunch.core.model.PlaceId
-import com.capybanana.tripbunch.core.model.TripColor
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.EmptyState
 import com.capybanana.tripbunch.designsystem.component.HelpText
 import com.capybanana.tripbunch.designsystem.component.LoadingState
-import com.capybanana.tripbunch.designsystem.component.MoneyText
 import com.capybanana.tripbunch.designsystem.component.OfflineNote
-import com.capybanana.tripbunch.designsystem.component.Satellite
 import com.capybanana.tripbunch.designsystem.component.SegmentedControl
 import com.capybanana.tripbunch.designsystem.component.StateAction
 import com.capybanana.tripbunch.designsystem.component.TripButton
-import com.capybanana.tripbunch.designsystem.component.TripButtonSize
 import com.capybanana.tripbunch.designsystem.component.TripButtonStyle
 import com.capybanana.tripbunch.designsystem.component.TripExtendedFab
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
@@ -158,20 +157,17 @@ private fun DayModeContent(state: ItineraryUiState, itinerary: Itinerary, onInte
 
 @Composable
 private fun TripModeContent(state: ItineraryUiState, itinerary: Itinerary, onIntent: (ItineraryIntent) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.iti_budget_label), style = TripTheme.typography.body, color = TripTheme.colors.onSurfaceMuted, modifier = Modifier.weight(1f))
-        TripButton(
-            text = stringResource(R.string.ext_budget_lines, itinerary.budget.lineCount),
-            onClick = { onIntent(ItineraryIntent.OpenBudget(null)) },
-            style = TripButtonStyle.Ghost,
-            size = TripButtonSize.Small,
-        )
-        MoneyText(itinerary.budget.total, Modifier.padding(start = TripTheme.spacing.sm), style = TripTheme.typography.moneyStrong)
-    }
+    // Wireframe: one muted `.m` line "Ngân sách dự kiến 4.200.000đ"; tapping it opens "Khoản dự kiến".
+    Text(
+        stringResource(R.string.iti_budget_label) + " " + itinerary.budget.total.format(),
+        style = TripTheme.typography.moneySmall,
+        color = TripTheme.colors.onSurfaceVariant,
+        modifier = Modifier.clickable(role = Role.Button) { onIntent(ItineraryIntent.OpenBudget(null)) },
+    )
     if (itinerary.budget.missingFxCurrencies.isNotEmpty()) HelpText(stringResource(R.string.iti_budget_missing_fx))
     WishlistEntryCard(itinerary.wishlistCount, total = null, onClick = { onIntent(ItineraryIntent.OpenWishlist) })
     if (itinerary.days.isEmpty()) NoDatesCard(isOwner = itinerary.trip.isOwner, onSetDates = { onIntent(ItineraryIntent.SetTripDates) })
-    itinerary.days.forEachIndexed { index, day -> DayOverviewCard(day, onClick = { onIntent(ItineraryIntent.OpenDayFromOverview(index)) }) }
+    itinerary.days.forEachIndexed { index, day -> DayOverviewCard(day, onClick = { onIntent(ItineraryIntent.OpenDaySheet(index)) }) }
     if (itinerary.canAddDay) {
         TripButton(
             text = stringResource(R.string.iti_add_day),
@@ -188,10 +184,9 @@ private fun TripModeContent(state: ItineraryUiState, itinerary: Itinerary, onInt
 @Composable
 private fun ItineraryEmptyState(canEdit: Boolean, onAdd: () -> Unit) {
     EmptyState(
-        icon = TripIcons.Route,
+        illustration = R.drawable.illo_empty_itinerary,
         title = stringResource(if (canEdit) R.string.iti_empty_title else R.string.iti_empty_participant),
         body = if (canEdit) stringResource(R.string.iti_empty_body) else null,
-        satellites = listOf(Satellite(TripIcons.MapPin, TripColor.ORANGE), Satellite(TripIcons.Clock, TripColor.SKY)),
         primaryAction = if (canEdit) StateAction(stringResource(R.string.iti_empty_add), onAdd, TripIcons.Plus) else null,
     )
 }

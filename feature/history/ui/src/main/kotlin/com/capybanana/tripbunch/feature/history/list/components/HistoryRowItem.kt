@@ -36,7 +36,7 @@ internal fun HistoryRowItem(
     val entry = row.first
     val target = entry.target?.takeIf { it.isOpenable }
     val chevron: (@Composable RowScope.() -> Unit)? = if (row.isGroup) {
-        { Icon(if (expanded) TripIcons.ChevronUp else TripIcons.ChevronDown, contentDescription = null, tint = TripTheme.colors.onSurfaceMuted) }
+        { Icon(if (expanded) TripIcons.ChevronUp else TripIcons.ChevronDown, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant) }
     } else {
         null
     }

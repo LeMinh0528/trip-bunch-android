@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -16,6 +18,7 @@ import com.capybanana.tripbunch.core.model.CurrencyCode
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.AmountField
 import com.capybanana.tripbunch.designsystem.component.ErrorText
+import com.capybanana.tripbunch.designsystem.component.SegmentPlacement
 import com.capybanana.tripbunch.designsystem.component.SegmentedControl
 import com.capybanana.tripbunch.designsystem.component.TopBarIconButton
 import com.capybanana.tripbunch.designsystem.component.TripTextField
@@ -43,14 +46,26 @@ internal fun CostLineEditor(
     modifier: Modifier = Modifier,
     showLabel: Boolean = true,
     onRemove: (() -> Unit)? = null,
+    /** Budget item (wireframe): no card frame, amount field labelled "Chi phí dự kiến", tray segmented. */
+    amountLabel: String? = null,
 ) {
+    val framed = amountLabel == null
     val locale = appLocale()
     val shape = RoundedCornerShape(TripTheme.radius.md)
     Column(
         modifier
             .fillMaxWidth()
-            .border(1.dp, TripTheme.colors.outline, shape)
-            .padding(TripTheme.spacing.sm),
+            .then(
+                if (framed) {
+                    // Wireframe `.cline`: white, 1dp outline-variant ring, 12dp corners and padding, 8dp gaps.
+                    Modifier.clip(shape)
+                        .background(TripTheme.colors.surfaceContainerLowest)
+                        .border(1.dp, TripTheme.colors.outlineVariant, shape)
+                        .padding(TripTheme.spacing.md)
+                } else {
+                    Modifier
+                },
+            ),
         verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
     ) {
         if (showLabel) {
@@ -70,11 +85,14 @@ internal fun CostLineEditor(
             onTextChange = { onAmountChange(it, MoneyFormat.parse(it, line.currency, locale)) },
             currency = line.currency,
             onCurrencyClick = onCurrencyClick,
+            label = amountLabel,
         )
         SegmentedControl(
             options = listOf(stringResource(R.string.psr_cost_type_total), stringResource(R.string.psr_cost_type_per_person)),
             selectedIndex = line.type.ordinal,
             onSelect = { onTypeChange(CostType.entries[it]) },
+            placement = if (framed) SegmentPlacement.Card else SegmentPlacement.Tray,
+            small = framed,
         )
         if (showError && (!line.isValid || (showLabel && line.label.isBlank()))) ErrorText(stringResource(R.string.psr_error_cost_line))
     }

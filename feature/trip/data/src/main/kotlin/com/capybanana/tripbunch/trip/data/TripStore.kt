@@ -2,6 +2,7 @@ package com.capybanana.tripbunch.trip.data
 
 import com.capybanana.tripbunch.core.model.CurrencyCode
 import com.capybanana.tripbunch.core.model.TripId
+import com.capybanana.tripbunch.trip.domain.InviteLinkParser
 import com.capybanana.tripbunch.trip.domain.JoinRepository
 import com.capybanana.tripbunch.trip.domain.MemberRepository
 import com.capybanana.tripbunch.trip.domain.TripRepository
@@ -17,10 +18,10 @@ import kotlinx.datetime.Clock
  * ponytail: shared in-memory tables standing in for Room `trips`, `trip_members`, `trip_fx_rates`
  * and the online-only join request endpoints. Lost on process death; swap for :core:database + :core:network.
  */
-internal class TripStore(val clock: Clock) {
-    val trips = MutableStateFlow(TripSeed.trips(clock))
-    val members = MutableStateFlow(TripSeed.members())
-    val joinRequests = MutableStateFlow(TripSeed.joinRequests(clock))
+internal class TripStore(val clock: Clock, val inviteLinks: InviteLinkParser, debugSamples: Boolean = false) {
+    val trips = MutableStateFlow(TripSeed.trips(clock, inviteLinks, debugSamples))
+    val members = MutableStateFlow(TripSeed.members(debugSamples))
+    val joinRequests = MutableStateFlow(TripSeed.joinRequests(clock, debugSamples))
     val fxRates = MutableStateFlow<Map<TripId, List<FxRate>>>(TripSeed.fxRates())
     val myJoinRequests = MutableStateFlow<Map<String, MyJoinRequest>>(emptyMap())
 
@@ -48,4 +49,6 @@ class TripData internal constructor(store: TripStore) {
     val join: JoinRepository = InMemoryJoinRepository(store)
 }
 
-fun tripData(clock: Clock = Clock.System): TripData = TripData(TripStore(clock))
+/** [debugSamples]: debug builds only, extra long sample trips (see [TripSeed.trips]). */
+fun tripData(inviteLinks: InviteLinkParser, clock: Clock = Clock.System, debugSamples: Boolean = false): TripData =
+    TripData(TripStore(clock, inviteLinks, debugSamples))

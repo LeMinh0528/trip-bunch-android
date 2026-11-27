@@ -8,7 +8,15 @@ import kotlinx.datetime.LocalDate
 internal enum class TripListSegment { ALL, FAVORITES, ARCHIVED }
 
 /** A trip plus what the card needs that depends on "today" in the trip time zone. */
-internal data class TripListItem(val trip: Trip, val today: LocalDate, val status: TripStatusLabel)
+internal data class TripListItem(
+    val trip: Trip,
+    val today: LocalDate,
+    val status: TripStatusLabel,
+) {
+    /** Member id to name for the card's avatar stack (`member_preview`, ≤ 3; "+n" from `member_count`). */
+    val people: List<Pair<String, String>> get() = trip.memberPreview.map { it.memberId.value to it.displayName }
+    val placeholders: Set<String> get() = trip.memberPreview.filter { it.isPlaceholder }.mapTo(HashSet()) { it.memberId.value }
+}
 
 internal data class TripListUiState(
     val isLoading: Boolean = true,

@@ -5,14 +5,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -27,10 +31,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.EmptyState
 import com.capybanana.tripbunch.designsystem.component.ErrorState
+import com.capybanana.tripbunch.designsystem.component.FooterBar
 import com.capybanana.tripbunch.designsystem.component.GroupedList
 import com.capybanana.tripbunch.designsystem.component.LoadingState
-import com.capybanana.tripbunch.designsystem.component.OfflineNote
 import com.capybanana.tripbunch.designsystem.component.MemberAvatar
+import com.capybanana.tripbunch.designsystem.component.OfflineNote
 import com.capybanana.tripbunch.designsystem.component.RadioRow
 import com.capybanana.tripbunch.designsystem.component.SectionHeader
 import com.capybanana.tripbunch.designsystem.component.StateAction
@@ -40,6 +45,7 @@ import com.capybanana.tripbunch.designsystem.component.TopBarNavigation
 import com.capybanana.tripbunch.designsystem.component.TripButton
 import com.capybanana.tripbunch.designsystem.component.TripButtonStyle
 import com.capybanana.tripbunch.designsystem.component.TripDialog
+import com.capybanana.tripbunch.designsystem.component.TripScaffold
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
 import com.capybanana.tripbunch.designsystem.component.TripTag
 import com.capybanana.tripbunch.designsystem.component.TripTextField
@@ -98,10 +104,9 @@ internal fun JoinScreen(
     onScanAnother: () -> Unit,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    Scaffold(
+    TripScaffold(
         topBar = { TripTopBar(stringResource(R.string.join_title), onClose, navigation = TopBarNavigation.Close) },
         snackbarHost = { TripSnackbarHost(snackbar) },
-        containerColor = TripTheme.colors.background,
         bottomBar = { Footer(state, onIntent, onClose, onScanAnother) },
     ) { padding ->
         Column(
@@ -116,9 +121,11 @@ internal fun JoinScreen(
                     onRetry = { onIntent(JoinIntent.Retry) },
                 )
                 JoinPhase.INVALID -> EmptyState(
-                    icon = TripIcons.LinkOff,
+                    illustration = R.drawable.illo_link_expired,
                     title = stringResource(R.string.join_error_link_invalid),
                     body = stringResource(R.string.join_error_link_invalid_body),
+                    // Wireframe `.empty`: vertically centred in the tray.
+                    modifier = Modifier.padding(top = INVALID_TOP),
                 )
                 JoinPhase.CHOOSE -> {
                     state.preview?.let { JoinTripCard(it) }
@@ -151,7 +158,7 @@ private fun ColumnScope.ChooseName(state: JoinUiState, onIntent: (JoinIntent) ->
     val placeholders = state.preview?.unclaimedPlaceholders.orEmpty()
     Text(
         stringResource(R.string.join_who_are_you),
-        style = TripTheme.typography.bodyStrong,
+        style = TripTheme.typography.titleSmall,
         color = TripTheme.colors.onSurface,
         modifier = Modifier.padding(top = TripTheme.spacing.sm),
     )
@@ -175,17 +182,24 @@ private fun ColumnScope.ChooseName(state: JoinUiState, onIntent: (JoinIntent) ->
     )
 }
 
+private val INVALID_TOP = 80.dp
+
 @Composable
 private fun ColumnScope.Pending(state: JoinUiState) {
     val preview = state.preview ?: return
     val request = state.request ?: return
+    // Wireframe `.hero-wait`: 16dp block fading secondary container → surface, 20/14/18 padding, 6dp gaps.
     Column(
-        Modifier.fillMaxWidth().padding(vertical = TripTheme.spacing.lg),
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(TripTheme.radius.lg))
+            .background(Brush.verticalGradient(listOf(TripTheme.colors.secondaryContainer, TripTheme.colors.surfaceContainerLowest)))
+            .padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        HandoffIllustration(request.displayName, preview.ownerName)
-        Text(stringResource(R.string.join_pending, preview.ownerName), style = TripTheme.typography.title, color = TripTheme.colors.onSurface)
+        HandoffIllustration()
+        Text(stringResource(R.string.join_pending, preview.ownerName), style = TripTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 26.sp), color = TripTheme.colors.onSurface)
         TripTag(stringResource(R.string.join_you_chose, request.displayName), icon = TripIcons.User, tone = TagTone.Warning)
     }
     JoinSteps(
@@ -210,12 +224,17 @@ private fun ColumnScope.Rejected(state: JoinUiState) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
     ) {
-        StateIllustration(TripIcons.UserX)
-        Text(stringResource(R.string.join_rejected), style = TripTheme.typography.title, color = TripTheme.colors.onSurface)
+        StateIllustration(R.drawable.illo_request_declined)
+        Text(stringResource(R.string.join_rejected), style = TripTheme.typography.titleCard, color = TripTheme.colors.onSurface)
+        val name = state.request?.displayName.orEmpty()
         Text(
-            stringResource(R.string.join_rejected_body, preview.ownerName, state.request?.displayName.orEmpty()),
-            style = TripTheme.typography.body,
-            color = TripTheme.colors.onSurfaceMuted,
+            if (state.request?.isPlaceholderTaken == true) {
+                stringResource(R.string.join_rejected_taken_body, name)
+            } else {
+                stringResource(R.string.join_rejected_body, preview.ownerName, name)
+            },
+            style = TripTheme.typography.bodyMedium,
+            color = TripTheme.colors.onSurfaceVariant,
         )
     }
 }
@@ -223,10 +242,7 @@ private fun ColumnScope.Rejected(state: JoinUiState) {
 /** Bottom actions per phase (forms keep the primary action in a sticky footer). */
 @Composable
 private fun Footer(state: JoinUiState, onIntent: (JoinIntent) -> Unit, onClose: () -> Unit, onScanAnother: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(TripTheme.spacing.lg).navigationBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
-    ) {
+    FooterBar {
         val full = Modifier.fillMaxWidth()
         when (state.phase) {
             JoinPhase.CHOOSE -> {

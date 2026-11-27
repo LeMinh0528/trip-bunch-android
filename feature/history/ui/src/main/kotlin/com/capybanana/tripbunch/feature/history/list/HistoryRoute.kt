@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +31,7 @@ import com.capybanana.tripbunch.designsystem.component.TripBottomSheet
 import com.capybanana.tripbunch.designsystem.component.TripButton
 import com.capybanana.tripbunch.designsystem.component.TripButtonStyle
 import com.capybanana.tripbunch.designsystem.component.TripFilterChip
+import com.capybanana.tripbunch.designsystem.component.TripScaffold
 import com.capybanana.tripbunch.designsystem.component.TripTopBar
 import com.capybanana.tripbunch.designsystem.format.formatDayMonth
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
@@ -78,9 +78,8 @@ internal fun TripHistoryRoute(
 
 @Composable
 internal fun HistoryScreen(state: HistoryUiState, onIntent: (HistoryIntent) -> Unit, onBack: () -> Unit) {
-    Scaffold(
+    TripScaffold(
         topBar = { TripTopBar(stringResource(R.string.his_title), onBack) },
-        containerColor = TripTheme.colors.background,
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
@@ -97,10 +96,11 @@ internal fun HistoryScreen(state: HistoryUiState, onIntent: (HistoryIntent) -> U
                     ErrorState(
                         title = stringResource(R.string.his_err_load_title),
                         body = stringResource(if (state.error == HistoryError.OFFLINE) R.string.err_load_offline_body else R.string.err_load_server_body),
+                        illustration = if (state.error == HistoryError.OFFLINE) R.drawable.illo_offline else R.drawable.illo_load_error,
                         onRetry = if (state.error == HistoryError.SERVER) ({ onIntent(HistoryIntent.Retry) }) else null,
                     )
                 }
-                state.isEmpty -> item { EmptyState(icon = TripIcons.History, title = stringResource(R.string.his_empty)) }
+                state.isEmpty -> item { EmptyState(illustration = R.drawable.illo_empty_archive, title = stringResource(R.string.his_empty)) }
                 else -> {
                     items(state.days, key = { it.date.toString() }) { day ->
                         Column {
@@ -190,7 +190,7 @@ private fun dayLabel(date: LocalDate, state: HistoryUiState): String {
     val today = Clock.System.todayIn(state.timeZone)
     val dayMonth = date.formatDayMonth()
     return when (date) {
-        today -> stringResource(R.string.his_day_header, stringResource(R.string.cal_today), dayMonth)
+        today -> stringResource(R.string.his_day_header, stringResource(R.string.date_today), dayMonth)
         today.minus(DatePeriod(days = 1)) -> stringResource(R.string.his_day_header, stringResource(R.string.his_yesterday), dayMonth)
         else -> dayMonth
     }

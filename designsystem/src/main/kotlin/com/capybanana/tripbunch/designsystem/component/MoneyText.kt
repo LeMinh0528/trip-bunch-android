@@ -3,7 +3,13 @@ package com.capybanana.tripbunch.designsystem.component
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.sp
+import com.capybanana.tripbunch.designsystem.theme.TripComponents
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -22,7 +28,7 @@ fun MoneyText(
     style: TextStyle = TripTheme.typography.money,
     color: Color = TripTheme.colors.onSurface,
 ) {
-    Text(money.format(), modifier = modifier, style = style, color = color, maxLines = 1)
+    FitText(money.format(), modifier, style, color)
 }
 
 /**
@@ -33,12 +39,31 @@ fun MoneyText(
 fun BalanceText(money: Money, modifier: Modifier = Modifier, style: TextStyle = TripTheme.typography.moneyStrong) {
     val colors = TripTheme.colors
     val color = when {
-        money.isPositive -> colors.positive
-        money.isNegative -> colors.negative
+        money.isPositive -> colors.success
+        money.isNegative -> colors.error
         else -> colors.onSurface
     }
-    Text(money.format(signed = true), modifier = modifier, style = style, color = color, maxLines = 1)
+    FitText(money.format(signed = true), modifier, style, color)
 }
+
+/**
+ * One line, never "…": shrinks down to 70% (tokens `adaptation.amountFit`) when the amount does not fit (200% font,
+ * narrow screen); beyond that it is clipped rather than wrapped mid-number.
+ */
+@Composable
+fun FitText(text: String, modifier: Modifier = Modifier, style: TextStyle, color: Color) {
+    val size = style.fontSize.takeIf { it.isSpecified } ?: LocalTextStyle.current.fontSize
+    BasicText(
+        text,
+        modifier,
+        style = LocalTextStyle.current.merge(style).copy(color = color),
+        maxLines = 1,
+        softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = size * TripComponents.Adaptation.amountMinScale, maxFontSize = size, stepSize = FIT_STEP),
+    )
+}
+
+private val FIT_STEP = 0.5.sp
 
 @TripPreviews
 @Composable
@@ -47,7 +72,7 @@ private fun MoneyTextPreview() = TripPreview {
         MoneyText(Money(6_400_000, CurrencyCode.VND))
         MoneyText(Money(2_500, CurrencyCode.USD))
         BalanceText(Money(350_000, CurrencyCode.VND))
-        BalanceText(Money(-1_300_000_000, CurrencyCode.VND), style = TripTheme.typography.amountHero)
+        BalanceText(Money(-1_300_000_000, CurrencyCode.VND), style = TripTheme.typography.displaySmall)
         BalanceText(Money(0, CurrencyCode.VND))
     }
 }

@@ -2,6 +2,7 @@ package com.capybanana.tripbunch.feature.history.list.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.format.format
@@ -43,12 +44,12 @@ internal fun HistoryEntry.sentence(count: Int = 1): String {
         HistoryType.MEMBER_REMOVED -> stringResource(R.string.his_member_removed, who, other)
         HistoryType.MEMBER_OWNER_TRANSFERRED -> stringResource(R.string.his_member_owner_transferred, who, other)
         HistoryType.PLACE_CREATED ->
-            if (count > 1) stringResource(R.string.his_place_created_group, who, count) else stringResource(R.string.his_place_created, who, place, day)
+            if (count > 1) pluralStringResource(R.plurals.his_place_created_group, count, count, who) else stringResource(R.string.his_place_created, who, place, day)
         HistoryType.PLACE_DELETED -> stringResource(R.string.his_place_deleted, who, place, day)
         HistoryType.WISHLIST_ADDED -> stringResource(R.string.his_wishlist_added, who, place)
         HistoryType.WISHLIST_SCHEDULED ->
             if (count > 1) {
-                stringResource(R.string.his_wishlist_scheduled_group, who, count, day)
+                pluralStringResource(R.plurals.his_wishlist_scheduled_group, count, count, who, day)
             } else {
                 stringResource(R.string.his_wishlist_scheduled, who, place, day)
             }

@@ -45,6 +45,8 @@ data class MyJoinRequest(
     val claimMemberId: MemberId?,
     val displayName: String,
     val createdAt: Instant,
+    /** `reject_reason = placeholder_taken`: someone else got the claimed name (SCR-016 FR-13). */
+    val isPlaceholderTaken: Boolean = false,
 )
 
 /** `GET /join/{token}` (SCR-016). */

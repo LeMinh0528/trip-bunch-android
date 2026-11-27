@@ -63,6 +63,26 @@ internal object ExpenseSeed {
         )
     }
 
+    /**
+     * Debug-only SCR-013 QA: "trip-mientay" (14 days, wireframe bar heights, one day without spending) and
+     * "trip-xuyenviet" (40 days, scrolling chart, some empty days). Dates match [TripSeed] in :feature:trip:data.
+     */
+    fun longTrips(clock: Clock): List<Expense> {
+        val today = clock.todayIn(VN)
+        fun at(dayOffset: Int) = today.plus(DatePeriod(days = dayOffset)).atTime(LocalTime(12, 0)).toInstant(VN)
+        val categories = listOf(Category.FOOD, Category.STAY, Category.TRANSPORT, Category.COFFEE, Category.ACTIVITY)
+        fun trip(prefix: String, tripId: String, firstDay: Int, percents: List<Int>) = percents.mapIndexedNotNull { day, pct ->
+            if (pct == 0) return@mapIndexedNotNull null
+            val payer = listOf("minh", "lan", "phuc")[day % 3]
+            expense(
+                "exp-$prefix-$day", TripId(tripId), "Ngày ${day + 1}", categories[day % categories.size], pct * 24_500L,
+                "$prefix-$payer", listOf("$prefix-minh", "$prefix-lan", "$prefix-phuc"), at(firstDay + day),
+            )
+        }
+        return trip("mt", "trip-mientay", -60, listOf(73, 39, 49, 24, 0, 100, 45, 29, 61, 16, 37, 53, 27, 65)) +
+            trip("xv", "trip-xuyenviet", -120, List(40) { if (it % 6 == 4) 0 else 10 + (it * 37) % 90 })
+    }
+
     private fun expense(
         id: String,
         tripId: TripId,

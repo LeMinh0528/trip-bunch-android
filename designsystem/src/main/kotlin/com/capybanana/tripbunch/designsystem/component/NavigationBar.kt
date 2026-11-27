@@ -1,54 +1,245 @@
 package com.capybanana.tripbunch.designsystem.component
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
+import com.capybanana.tripbunch.designsystem.theme.TripComponents
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
+import com.capybanana.tripbunch.designsystem.theme.isReducedMotion
+import com.capybanana.tripbunch.designsystem.theme.tripShadow
 
-data class TripNavItem(val label: String, val icon: ImageVector)
+/** [selectedIcon] = the filled (FILL 1) glyph shown on the active item. */
+data class TripNavItem(val label: String, val icon: ImageVector, val selectedIcon: ImageVector = icon)
 
-/** Bottom nav: white with hairline, active item in a teal-mist pill (M3 indicator). */
+/** Warm cream pill ground: warning container 14% over white (light); surface container high (dark). */
+private const val NAV_WARM_MIX = 0.14f
+
+/**
+ * Floating pill navigation bar (tokens `component.navigationBar`, wireframe `.bottomnav`): 12dp from the sides,
+ * system inset + 8dp from the bottom, 76dp, 30dp corners, soft shadow. Drawn OVER the screen: root-tab screens
+ * scroll under it and keep [navBarClearance] free at the bottom of their lists / above their FAB and snackbar.
+ * Active item: 64×32 secondary-container indicator, filled primary glyph, Label 13/700 primary.
+ * [visible] = false (hide on scroll, [NavBarScrollState]): slides down by its height + bottom gap and fades out in
+ * 250ms standard accelerate, comes back in 300ms emphasized decelerate; reduced motion: a 150ms fade only.
+ */
 @Composable
-fun TripNavigationBar(items: List<TripNavItem>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun TripNavigationBar(
+    items: List<TripNavItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    visible: Boolean = true,
+    onScrimTap: (() -> Unit)? = null,
+) {
     val colors = TripTheme.colors
-    Column(modifier) {
-        HorizontalDivider(color = colors.outline)
-        NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
-            items.forEachIndexed { index, item ->
-                NavigationBarItem(
-                    selected = index == selectedIndex,
-                    onClick = { onSelect(index) },
-                    icon = { Icon(item.icon, contentDescription = null) },
-                    label = { Text(item.label, style = TripTheme.typography.micro) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = colors.onPrimaryContainer,
-                        selectedTextColor = colors.primary,
-                        indicatorColor = colors.primaryContainer,
-                        unselectedIconColor = colors.onSurfaceMuted,
-                        unselectedTextColor = colors.onSurfaceMuted,
-                    ),
-                )
+    val nav = TripComponents.NavigationBar
+    val motion = TripTheme.motion
+    val shape = RoundedCornerShape(nav.radius)
+    val ground = if (colors.isDark) colors.surfaceContainerHigh else colors.warningContainer.copy(alpha = NAV_WARM_MIX).compositeOver(colors.surfaceContainerLowest)
+    val showSpec = tween<Float>(nav.hideOnScrollShowDuration, easing = motion.emphasizedDecelerate)
+    val hideSpec = tween<Float>(nav.hideOnScrollHideDuration, easing = motion.standardAccelerate)
+    val reducedSpec = tween<Float>(motion.short3)
+    val reduced = isReducedMotion()
+    AnimatedVisibility(
+        visible,
+        modifier,
+        enter = if (reduced) fadeIn(reducedSpec) else
+            slideInVertically(tween(nav.hideOnScrollShowDuration, easing = motion.emphasizedDecelerate)) { it } + fadeIn(showSpec),
+        exit = if (reduced) fadeOut(reducedSpec) else
+            slideOutVertically(tween(nav.hideOnScrollHideDuration, easing = motion.standardAccelerate)) { it } + fadeOut(hideSpec),
+    ) {
+    Box(Modifier.navigationBarsPadding().padding(start = nav.marginHorizontal, end = nav.marginHorizontal, bottom = TripTheme.spacing.sm)) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = nav.height)
+            .tripShadow(nav.shadow, shape)
+            .clip(shape)
+            .background(ground)
+            .padding(vertical = nav.paddingV, horizontal = nav.paddingH)
+            .selectableGroup(),
+    ) {
+        items.forEachIndexed { index, item ->
+            val selected = index == selectedIndex
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = nav.height - nav.paddingV * 2)
+                    .clip(RoundedCornerShape(nav.indicatorRadius))
+                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) }),
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(top = TripTheme.spacing.xs / 2),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier
+                            .size(nav.indicatorWidth, nav.indicatorHeight)
+                            .clip(RoundedCornerShape(nav.indicatorRadius))
+                            .then(if (selected) Modifier.background(colors.secondaryContainer) else Modifier),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            if (selected) item.selectedIcon else item.icon,
+                            contentDescription = null,
+                            tint = if (selected) colors.primary else colors.onSurface,
+                        )
+                    }
+                    Text(
+                        item.label,
+                        style = TripTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) colors.primary else colors.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.padding(top = TripTheme.spacing.xs),
+                    )
+                }
             }
         }
     }
+    // Menu "+" open (wireframe 02: `.dim` covers `.bottomnav`): the bar sits under the scrim and a tap on it only
+    // closes the menu (DESIGN "Menu", 2026-11-25).
+    val dim by animateFloatAsState(if (onScrimTap != null) 1f else 0f, tween(motion.short4), label = "nav-scrim")
+    if (dim > 0f) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .clip(shape)
+                .background(colors.scrimOverlay.copy(alpha = colors.scrimOverlay.alpha * dim))
+                .then(if (onScrimTap != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onScrimTap) else Modifier)
+                .clearAndSetSemantics { },
+        )
+    }
+    }
+    }
 }
+
+/** Hide-on-scroll trigger: content scrolled down more than 8dp (tokens `hideOnScroll.trigger`, prose; not generated). */
+@Composable
+fun rememberNavBarScrollState(): NavBarScrollState {
+    val px = with(LocalDensity.current) { TripTheme.spacing.sm.toPx() }
+    return remember(px) { NavBarScrollState(px) }
+}
+
+/**
+ * Hide-on-scroll state of the root-tab bar (tokens `navigationBar.hideOnScroll`), read by the bar and the Home FAB.
+ * The root attaches [connection] above the NavHost. Only scroll the content really consumed counts, summed per
+ * direction: more than 8dp down hides, more than 8dp back up shows. Overscroll at the end (stretch / pulling further
+ * past the last row) is ignored; pulling down at the top shows. A list too short to scroll never hides it.
+ * [frozen] (keyboard open, screen reader) keeps it where it is; the root forces it visible on tab change.
+ * Sheets and dialogs need no flag: their window takes the touches. Menu "+" sets [scrimDismiss] (its scrim is in the screen,
+ * under this bar).
+ */
+@Stable
+class NavBarScrollState(private val thresholdPx: Float) {
+    var visible by mutableStateOf(true)
+    /** Set by an open [FabMenu]: the bar is dimmed under its scrim and a tap on it calls this (closes the menu). */
+    var scrimDismiss: (() -> Unit)? by mutableStateOf(null)
+    var frozen = false
+    /** Content travel since the last direction change: > 0 down, < 0 up. */
+    private var travel = 0f
+
+    val connection = object : NestedScrollConnection {
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            if (frozen) return Offset.Zero
+            if (consumed.y == 0f) {
+                if (available.y > 0f) { travel = 0f; visible = true }  // pulling down at the top
+                return Offset.Zero
+            }
+            val dy = -consumed.y
+            travel = if (dy * travel > 0f) travel + dy else dy
+            if (travel > thresholdPx) visible = false else if (travel < -thresholdPx) visible = true
+            return Offset.Zero
+        }
+    }
+}
+
+/** Provided by the app root; null (previews, tests) = bar always shown. */
+val LocalNavBarScrollState = staticCompositionLocalOf<NavBarScrollState?> { null }
+
+/**
+ * Bottom offset of a root-tab FAB: [TripComponents.NavigationBar.fabGapAbove] (16) above the bar, or inset + 16 while
+ * the bar is hidden, moving with the bar's timing. Reduced motion: stays above the bar (no movement).
+ */
+@Composable
+fun rootFabBottom(): Dp {
+    val nav = TripComponents.NavigationBar
+    val motion = TripTheme.motion
+    val visible = LocalNavBarScrollState.current?.visible ?: true
+    val shown = navBarClearance() + nav.fabGapAbove
+    val hidden = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + nav.fabGapAbove
+    val target = if (visible || isReducedMotion()) shown else hidden
+    val bottom by animateDpAsState(
+        target,
+        if (visible) tween(nav.hideOnScrollShowDuration, easing = motion.emphasizedDecelerate) else tween(nav.hideOnScrollHideDuration, easing = motion.standardAccelerate),
+        label = "root-fab-bottom",
+    )
+    return bottom
+}
+
+/**
+ * Bottom room a root-tab screen keeps free for the floating [TripNavigationBar]: system inset + 8 + bar height.
+ * Lists add it to their bottom content padding (so the last row scrolls above the bar); FAB / snackbar sit on it.
+ */
+@Composable
+fun navBarClearance(): Dp =
+    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + TripTheme.spacing.sm + TripComponents.NavigationBar.height
 
 @TripPreviews
 @Composable
 private fun NavigationBarPreview() = TripPreview {
     TripNavigationBar(
-        listOf(TripNavItem("Home", TripIcons.Home), TripNavItem("Thống kê", TripIcons.Stats), TripNavItem("Cài đặt", TripIcons.Settings)),
+        listOf(
+            TripNavItem("Chuyến đi", TripIcons.Home, TripIcons.HomeFilled),
+            TripNavItem("Thống kê", TripIcons.Stats, TripIcons.StatsFilled),
+            TripNavItem("Cài đặt", TripIcons.Settings, TripIcons.SettingsFilled),
+        ),
         selectedIndex = 0,
         onSelect = {},
     )

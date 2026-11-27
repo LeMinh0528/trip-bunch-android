@@ -6,14 +6,15 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,8 +55,7 @@ fun AmountField(
     val focused by interaction.collectIsFocusedAsState()
     val currencyLabel = stringResource(R.string.ds_currency_sheet_title)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
-        label?.let { FieldLabel(it) }
-        Row(horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
             BasicTextField(
                 value = text,
                 onValueChange = onTextChange,
@@ -67,9 +67,9 @@ fun AmountField(
                 interactionSource = interaction,
                 modifier = Modifier.weight(1f),
                 decorationBox = { inner ->
-                    FieldFrame(focused = focused, isError = error != null, enabled = enabled) {
-                        Box(Modifier.weight(1f)) {
-                            if (text.isEmpty()) Text(placeholder, style = TripTheme.typography.amount, color = TripTheme.colors.onSurfaceMuted)
+                    FieldFrame(focused = focused, isError = error != null, enabled = enabled, label = label) {
+                        Box {
+                            if (text.isEmpty()) Text(placeholder, style = TripTheme.typography.amount, color = TripTheme.colors.onSurfaceVariant)
                             inner()
                         }
                     }
@@ -81,13 +81,16 @@ fun AmountField(
                 enabled = enabled && onCurrencyClick != null,
                 modifier = Modifier
                     .width(CURRENCY_WIDTH)
+                    .fillMaxHeight()
                     .clickable(enabled = enabled && onCurrencyClick != null, role = Role.Button) { onCurrencyClick?.invoke() }
                     .semantics { contentDescription = "$currencyLabel, ${currency.code}" },
+                trailing = if (onCurrencyClick != null) {
+                    @Composable { FieldIcon(TripIcons.ChevronDown) }
+                } else {
+                    null
+                },
             ) {
-                Text(currency.code, style = TripTheme.typography.bodyStrong, color = TripTheme.colors.onSurface, modifier = Modifier.weight(1f))
-                if (onCurrencyClick != null) {
-                    Icon(TripIcons.ChevronDown, contentDescription = null, tint = TripTheme.colors.onSurfaceMuted, modifier = Modifier.size(FIELD_ICON))
-                }
+                Text(currency.code, style = TripTheme.typography.titleMedium, color = TripTheme.colors.onSurface)
             }
         }
         error?.let { ErrorText(it) }

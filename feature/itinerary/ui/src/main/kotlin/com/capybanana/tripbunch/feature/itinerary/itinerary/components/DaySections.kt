@@ -19,9 +19,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -43,15 +49,20 @@ import com.capybanana.tripbunch.feature.itinerary.common.dayTitle
 import com.capybanana.tripbunch.feature.itinerary.common.durationText
 import com.capybanana.tripbunch.itinerary.domain.ItineraryDay
 import com.capybanana.tripbunch.itinerary.domain.model.Place
+import com.capybanana.tripbunch.designsystem.theme.TripComponents
 
 /** Dashed "Wishlist · n mục" entry card, with the trip budget on the right in day view. */
 @Composable
 internal fun WishlistEntryCard(count: Int, total: Money?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     SoftPanel(modifier, onClick = onClick) {
+        // Wireframe: "Muốn đi · 5 mục" left, "Cả chuyến 4.200.000đ" 12/16 muted right (day view); chevron otherwise.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.iti_wishlist_card, count), style = TripTheme.typography.body, modifier = Modifier.weight(1f))
-            total?.let { Text(it.format(), style = TripTheme.typography.money, color = TripTheme.colors.onSurfaceMuted) }
-            Icon(TripIcons.ChevronRight, contentDescription = null, tint = TripTheme.colors.onSurfaceMuted)
+            Text(pluralStringResource(R.plurals.iti_wishlist_card, count, count), style = TripTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.weight(1f))
+            if (total != null) {
+                Text(stringResource(R.string.iti_wishlist_trip_total, total.format()), style = TripTheme.typography.moneySmall, color = TripTheme.colors.onSurfaceVariant, maxLines = 1)
+            } else {
+                Icon(TripIcons.ChevronRight, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }
@@ -60,11 +71,11 @@ internal fun WishlistEntryCard(count: Int, total: Money?, onClick: () -> Unit, m
 @Composable
 internal fun NoDatesCard(isOwner: Boolean, onSetDates: () -> Unit, modifier: Modifier = Modifier) {
     Panel(modifier) {
-        Text(stringResource(R.string.iti_no_date_title), style = TripTheme.typography.bodyStrong)
+        Text(stringResource(R.string.iti_no_date_title), style = TripTheme.typography.titleSmall)
         if (isOwner) {
             TripButton(stringResource(R.string.iti_set_date), onSetDates, icon = TripIcons.Calendar, style = TripButtonStyle.Ghost)
         } else {
-            Text(stringResource(R.string.iti_no_date_participant), style = TripTheme.typography.body, color = TripTheme.colors.onSurfaceMuted)
+            Text(stringResource(R.string.iti_no_date_participant), style = TripTheme.typography.bodyMedium, color = TripTheme.colors.onSurfaceVariant)
         }
     }
 }
@@ -76,26 +87,30 @@ internal fun DayHeader(day: ItineraryDay, onOpenBudget: () -> Unit, modifier: Mo
     val a11y = stringResource(R.string.iti_day_budget_a11y, budgetText)
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(dayTitle(day.day), style = TripTheme.typography.title, color = TripTheme.colors.onSurface)
+            Text(dayTitle(day.day), style = TripTheme.typography.titleMedium, color = TripTheme.colors.onSurface)
             Text(
-                stringResource(R.string.iti_day_summary, day.timeline.placeCount, durationText(day.timeline.scheduledMinutes)),
-                style = TripTheme.typography.caption,
-                color = TripTheme.colors.onSurfaceMuted,
+                pluralStringResource(
+                    R.plurals.iti_day_summary, day.timeline.placeCount, day.timeline.placeCount,
+                    durationText(day.timeline.scheduledMinutes),
+                ),
+                style = TripTheme.typography.bodySmall,
+                color = TripTheme.colors.onSurfaceVariant,
             )
         }
         Row(
+            // `.chip.money`: 32dp pill, secondary container, on-primary-container 14/500, 14dp chevron 2dp after.
             Modifier
-                .heightIn(min = 36.dp)
+                .heightIn(min = TripTheme.sizes.chip)
                 .clip(CircleShape)
-                .border(1.dp, TripTheme.colors.outline, CircleShape)
-                .background(TripTheme.colors.surface)
+                .background(TripTheme.colors.secondaryContainer)
                 .clickable(role = Role.Button, onClick = onOpenBudget)
                 .semantics { contentDescription = a11y }
-                .padding(horizontal = TripTheme.spacing.md),
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(budgetText, style = TripTheme.typography.moneyStrong, color = TripTheme.colors.onSurface)
-            Icon(TripIcons.ChevronRight, contentDescription = null, tint = TripTheme.colors.onSurfaceMuted, modifier = Modifier.size(18.dp))
+            Text(budgetText, style = TripTheme.typography.moneyStrong, color = TripTheme.colors.onPrimaryContainer)
+            Icon(TripIcons.ChevronRight, contentDescription = null, tint = TripTheme.colors.onPrimaryContainer, modifier = Modifier.size(14.dp))
         }
     }
 }
@@ -108,16 +123,24 @@ internal fun DayHeader(day: ItineraryDay, onOpenBudget: () -> Unit, modifier: Mo
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun UntimedTray(places: List<Place>, onOpen: (Place) -> Unit, onLongPress: (Place) -> Unit, modifier: Modifier = Modifier) {
+    // Wireframe `.tray`: 1.5dp dashed outline-variant, 12dp corners, 8/10/10 padding, 6dp gaps; heading is a `.k`.
+    val dash = TripTheme.colors.outlineVariant
+    val radius = TripTheme.radius.md
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(TripTheme.radius.md))
-            .background(TripTheme.colors.primaryContainer)
-            .padding(TripTheme.spacing.md),
-        verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
+            .drawBehind {
+                drawRoundRect(
+                    dash,
+                    cornerRadius = CornerRadius(radius.toPx()),
+                    style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))),
+                )
+            }
+            .padding(start = 10.dp, end = 10.dp, top = TripTheme.spacing.sm, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(TripComponents.UntimedTray.gap),
     ) {
-        Text(stringResource(R.string.iti_untimed_group), style = TripTheme.typography.label, color = TripTheme.colors.onPrimaryContainer)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
+        Text(stringResource(R.string.iti_untimed_group), style = TripTheme.typography.titleSmall, color = TripTheme.colors.primary)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(TripComponents.UntimedTray.gap), verticalArrangement = Arrangement.spacedBy(TripComponents.UntimedTray.gap)) {
             places.forEach { place -> TrayPill(place, { onOpen(place) }, { onLongPress(place) }) }
         }
     }
@@ -126,20 +149,21 @@ internal fun UntimedTray(places: List<Place>, onOpen: (Place) -> Unit, onLongPre
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrayPill(place: Place, onClick: () -> Unit, onLongClick: () -> Unit) {
+    // `.pill`: white, 8dp corners, 6/10/6/6 padding, 14dp icon + 12/500.
     Row(
         Modifier
-            .heightIn(min = 36.dp)
-            .clip(CircleShape)
-            .background(TripTheme.colors.surface)
+            .clip(RoundedCornerShape(TripTheme.radius.sm))
+            .background(TripTheme.colors.surfaceContainerLowest)
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = TripTheme.spacing.md),
+            .padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(TripComponents.UntimedTray.gap),
     ) {
-        Icon(place.category.icon(), contentDescription = null, tint = TripTheme.colors.onPrimaryContainer, modifier = Modifier.size(16.dp))
-        Text(place.name, style = TripTheme.typography.caption, color = TripTheme.colors.onSurface, maxLines = 1)
+        Icon(place.category.icon(), contentDescription = null, tint = TripTheme.colors.onPrimaryContainer, modifier = Modifier.size(14.dp))
+        Text(place.name, style = TripTheme.typography.labelMedium.copy(letterSpacing = 0.sp), color = TripTheme.colors.onSurface, maxLines = 1)
     }
 }
+
 
 @TripPreviews
 @Composable

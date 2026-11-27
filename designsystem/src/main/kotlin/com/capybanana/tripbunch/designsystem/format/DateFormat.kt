@@ -19,14 +19,20 @@ import java.util.Locale
  * Trip data is converted with the trip time zone by the caller (Data Contracts §1.3).
  */
 object TripDateFormat {
-    /** "12/12" (vi) / "12/12" (en uses the locale skeleton "dM"). */
-    fun dayMonth(date: LocalDate, locale: Locale): String = pattern(locale, "dM").format(date.toJavaLocalDate())
+    /**
+     * "02/12" (vi, always dd/mm — SCR-003 FR-17); other languages use the locale skeleton "MMMd" ("Dec 2",
+     * tokens `adaptation.numberFormat.en`). CLDR's vi skeleton gives "02-12", so vi is pinned.
+     */
+    fun dayMonth(date: LocalDate, locale: Locale): String {
+        val formatter = if (locale.language == "vi") DateTimeFormatter.ofPattern("dd/MM", locale) else pattern(locale, "MMMd")
+        return formatter.format(date.toJavaLocalDate())
+    }
 
-    /** "12/12/2026". */
-    fun fullDate(date: LocalDate, locale: Locale): String = pattern(locale, "ddMMyyyy").format(date.toJavaLocalDate())
-
-    /** "03/2025" for past trips in another year. */
-    fun monthYear(date: LocalDate, locale: Locale): String = pattern(locale, "MMyyyy").format(date.toJavaLocalDate())
+    /** "12/12/2026" (vi pinned to dd/mm/yyyy like [dayMonth]). */
+    fun fullDate(date: LocalDate, locale: Locale): String {
+        val formatter = if (locale.language == "vi") DateTimeFormatter.ofPattern("dd/MM/yyyy", locale) else pattern(locale, "MMMdyyyy")
+        return formatter.format(date.toJavaLocalDate())
+    }
 
     /** "T7" / "Sat". CLDR's abbreviated Vietnamese form is "Th 7", so vi uses the narrow form ("T7", "CN"). */
     fun weekdayShort(date: LocalDate, locale: Locale): String {
@@ -42,7 +48,7 @@ object TripDateFormat {
     }
 
     fun time(time: LocalTime, locale: Locale, is24Hour: Boolean): String =
-        pattern(locale, if (is24Hour) "Hm" else "hm").format(time.toJavaLocalTime())
+        pattern(locale, if (is24Hour) "HHmm" else "hm").format(time.toJavaLocalTime())
 
     fun time(instant: Instant, zone: TimeZone, locale: Locale, is24Hour: Boolean): String =
         time(instant.toLocalDateTime(zone).time, locale, is24Hour)
@@ -53,7 +59,8 @@ object TripDateFormat {
 
 @Composable
 @ReadOnlyComposable
-fun is24HourClock(): Boolean = DateFormat.is24HourFormat(LocalContext.current)
+/** Vietnamese is always 24h ("19:30"); other app languages follow the device setting ("7:30 PM"). */
+fun is24HourClock(): Boolean = appLocale().language == "vi" || DateFormat.is24HourFormat(LocalContext.current)
 
 @Composable
 @ReadOnlyComposable

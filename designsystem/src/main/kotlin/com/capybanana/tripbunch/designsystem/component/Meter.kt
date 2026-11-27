@@ -40,7 +40,7 @@ fun Meter(part: Long, total: Long, modifier: Modifier = Modifier, over: Boolean 
             .fillMaxWidth()
             .height(TRACK)
             .clip(CircleShape)
-            .background(TripTheme.colors.outline)
+            .background(TripTheme.colors.secondaryContainer)
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f) },
     ) {
         Box(
@@ -60,16 +60,16 @@ fun CategoryMeterRow(category: Category, amount: Money, percent: Int, modifier: 
         CategoryThumb(category)
         Column(Modifier.weight(1f).padding(start = TripTheme.spacing.md)) {
             Row(Modifier.fillMaxWidth()) {
-                Text(stringResource(category.labelRes()), style = TripTheme.typography.body, color = TripTheme.colors.onSurface, modifier = Modifier.weight(1f))
+                Text(stringResource(category.labelRes()), style = TripTheme.typography.bodyMedium, color = TripTheme.colors.onSurface, modifier = Modifier.weight(1f))
                 Text(amount.format(), style = TripTheme.typography.money, color = TripTheme.colors.onSurface)
-                Text(" · $percent%", style = TripTheme.typography.caption, color = TripTheme.colors.onSurfaceMuted)
+                Text(" · $percent%", style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant)
             }
             Meter(percent.toLong(), 100, Modifier.padding(top = TripTheme.spacing.xs))
         }
     }
 }
 
-private val TRACK = 6.dp
+private val TRACK = 4.dp
 
 @TripPreviews
 @Composable

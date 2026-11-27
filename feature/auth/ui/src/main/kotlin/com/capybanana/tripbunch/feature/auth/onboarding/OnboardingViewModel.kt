@@ -33,6 +33,9 @@ internal class OnboardingViewModel(
 
     fun onIntent(intent: OnboardingIntent) {
         when (intent) {
+            is OnboardingIntent.PageChanged -> _state.update { it.copy(page = intent.page.coerceIn(0, PAGE_COUNT - 1)) }
+            OnboardingIntent.NextClicked -> _state.update { it.copy(page = (it.page + 1).coerceAtMost(PAGE_COUNT - 1)) }
+            OnboardingIntent.SkipClicked -> _state.update { it.copy(page = PAGE_COUNT - 1) }
             OnboardingIntent.SignInClicked -> _effects.trySend(OnboardingUiEffect.OpenSignIn(inviteToken))
             OnboardingIntent.TryGuestClicked -> _state.update { it.copy(step = OnboardingStep.GuestName) }
             OnboardingIntent.BackClicked -> _state.update { it.copy(step = OnboardingStep.Welcome, failure = null) }

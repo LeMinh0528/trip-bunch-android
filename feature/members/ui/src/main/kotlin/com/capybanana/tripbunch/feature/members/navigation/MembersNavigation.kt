@@ -13,6 +13,7 @@ import com.capybanana.tripbunch.feature.members.scan.ScanRoute
 import com.capybanana.tripbunch.trip.domain.AddPlaceholderUseCase
 import com.capybanana.tripbunch.trip.domain.ApproveJoinRequestUseCase
 import com.capybanana.tripbunch.trip.domain.CancelJoinRequestUseCase
+import com.capybanana.tripbunch.trip.domain.InviteLinkParser
 import com.capybanana.tripbunch.trip.domain.JoinRepository
 import com.capybanana.tripbunch.trip.domain.MemberRepository
 import com.capybanana.tripbunch.trip.domain.MergePlaceholderUseCase
@@ -32,7 +33,7 @@ import kotlinx.serialization.Serializable
 /** SCR-031 link mode. */
 @Serializable data object JoinLinkRoute
 
-/** SCR-016; also the App Link `https://tripbunchapp.com/i/{token}`. */
+/** SCR-016; also the App Link `{web base url}/i/{token}` of the current environment. */
 @Serializable data class JoinTripRoute(val token: String)
 
 /** Everything the members feature needs, wired by hand in :app. */
@@ -51,6 +52,7 @@ class MembersDeps(
     val sendJoinRequest: SendJoinRequestUseCase,
     val cancelJoinRequest: CancelJoinRequestUseCase,
     val connectivity: Flow<Boolean>,
+    val inviteLinks: InviteLinkParser,
 )
 
 /** Join flow routes. Switching scan ↔ link and opening SCR-016 replaces the current entry, so Back goes Home. */
@@ -77,7 +79,7 @@ fun NavGraphBuilder.membersGraph(
         )
     }
     composable<JoinTripRoute>(
-        deepLinks = listOf(navDeepLink<JoinTripRoute>(basePath = "https://tripbunchapp.com/i")),
+        deepLinks = listOf(navDeepLink<JoinTripRoute>(basePath = "${deps.inviteLinks.webBaseUrl}/i")),
     ) { entry ->
         JoinRoute(
             token = entry.toRoute<JoinTripRoute>().token,
@@ -95,7 +97,7 @@ fun MembersTab(
     tripId: String,
     deps: MembersDeps,
     onOpenBalance: (tripId: String, memberId: String) -> Unit,
-    onShowQr: (tripId: String) -> Unit,
+    onInvite: () -> Unit,
 ) {
-    MembersRoute(tripId = tripId, deps = deps, onOpenBalance = onOpenBalance, onShowQr = onShowQr)
+    MembersRoute(tripId = tripId, deps = deps, onOpenBalance = onOpenBalance, onInvite = onInvite)
 }

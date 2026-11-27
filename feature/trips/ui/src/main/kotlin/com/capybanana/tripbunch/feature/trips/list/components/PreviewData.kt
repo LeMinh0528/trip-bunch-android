@@ -9,6 +9,7 @@ import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.model.TripStatus
 import com.capybanana.tripbunch.feature.trips.list.TripListItem
 import com.capybanana.tripbunch.feature.trips.list.TripListUiState
+import com.capybanana.tripbunch.trip.domain.model.MemberPreview
 import com.capybanana.tripbunch.trip.domain.model.Trip
 import com.capybanana.tripbunch.trip.domain.model.TripStatusLabel
 import kotlinx.datetime.Instant
@@ -38,7 +39,15 @@ internal object PreviewData {
     )
 
     val ongoing = TripListItem(
-        trip("1", "Đà Lạt cuối tuần với cả nhóm đại học và gia đình", TripIcon.PLANE, TripColor.BLUE, LocalDate(2026, 12, 12), LocalDate(2026, 12, 14), TripStatus.ONGOING),
+        trip("1", "Đà Lạt cuối tuần với cả nhóm đại học và gia đình", TripIcon.PLANE, TripColor.BLUE, LocalDate(2026, 12, 12), LocalDate(2026, 12, 14), TripStatus.ONGOING)
+            .copy(
+                memberCount = 4,
+                memberPreview = listOf(
+                    MemberPreview(MemberId("m"), "Minh", false),
+                    MemberPreview(MemberId("l"), "Lan", false),
+                    MemberPreview(MemberId("p"), "Phúc", true),
+                ),
+            ),
         today,
         TripStatusLabel.ONGOING,
     )

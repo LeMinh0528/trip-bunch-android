@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -24,21 +25,15 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.capybanana.tripbunch.core.model.MemberRole
-import com.capybanana.tripbunch.core.model.TripColor
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.EmptyState
-import com.capybanana.tripbunch.designsystem.component.GroupedList
+import com.capybanana.tripbunch.designsystem.component.InviteButton
 import com.capybanana.tripbunch.designsystem.component.LoadingState
 import com.capybanana.tripbunch.designsystem.component.MemberRow
-import com.capybanana.tripbunch.designsystem.component.OfflineNote
-import com.capybanana.tripbunch.designsystem.component.Satellite
 import com.capybanana.tripbunch.designsystem.component.SectionHeader
 import com.capybanana.tripbunch.designsystem.component.StateAction
 import com.capybanana.tripbunch.designsystem.component.TripBanner
-import com.capybanana.tripbunch.designsystem.component.TripButton
-import com.capybanana.tripbunch.designsystem.component.TripButtonSize
-import com.capybanana.tripbunch.designsystem.component.TripButtonStyle
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
 import com.capybanana.tripbunch.designsystem.component.TripTag
 import com.capybanana.tripbunch.designsystem.component.showActionMessage
@@ -46,9 +41,19 @@ import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
-import com.capybanana.tripbunch.feature.members.list.components.JoinLinkCard
 import com.capybanana.tripbunch.feature.members.list.components.MembersOverlayHost
-import com.capybanana.tripbunch.feature.members.list.components.PendingRequestCard
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.capybanana.tripbunch.designsystem.component.AvatarSize
+import com.capybanana.tripbunch.designsystem.component.GroupedSection
+import com.capybanana.tripbunch.designsystem.component.ListDivider
+import com.capybanana.tripbunch.designsystem.component.ListRow
+import com.capybanana.tripbunch.feature.members.list.components.PendingEntryCard
+import com.capybanana.tripbunch.feature.members.list.components.PendingSheet
 import com.capybanana.tripbunch.feature.members.list.components.PreviewData
 import com.capybanana.tripbunch.feature.members.navigation.MembersDeps
 
@@ -57,7 +62,7 @@ internal fun MembersRoute(
     tripId: String,
     deps: MembersDeps,
     onOpenBalance: (tripId: String, memberId: String) -> Unit,
-    onShowQr: (tripId: String) -> Unit,
+    onInvite: () -> Unit,
 ) {
     val viewModel = viewModel(key = "members-$tripId") { MembersViewModel(TripId(tripId), deps) }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -85,38 +90,56 @@ internal fun MembersRoute(
                         .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.inv_message, effect.tripTitle, effect.url))
                     context.startActivity(Intent.createChooser(send, context.getString(R.string.inv_title, effect.tripTitle)))
                 }
-                MembersEffect.ShowQr -> onShowQr(tripId)
+                MembersEffect.OpenInvite -> onInvite()
                 is MembersEffect.OpenBalance -> onOpenBalance(tripId, effect.memberId.value)
             }
         }
     }
     Box(Modifier.fillMaxSize()) {
-        MembersScreen(state, viewModel::onIntent)
-        TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(TripTheme.spacing.lg))
+        MembersScreen(state, viewModel::onIntent, snackbar)
+        TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
 @Composable
-internal fun MembersScreen(state: MembersUiState, onIntent: (MembersIntent) -> Unit) {
+internal fun MembersScreen(
+    state: MembersUiState,
+    onIntent: (MembersIntent) -> Unit,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
+) {
     if (state.isLoading) {
         LoadingState()
         return
     }
+    val requests = state.requests.orEmpty()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(TripTheme.spacing.lg),
         verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
     ) {
         StatusNotes(state)
-        JoinLinkCard(
-            joinUrl = state.joinUrl,
-            isOnline = state.isOnline,
-            onShowQr = { onIntent(MembersIntent.ShowQr) },
-            onCopy = { onIntent(MembersIntent.CopyLink) },
-            onShare = { onIntent(MembersIntent.ShareLink) },
+        // "Mời bạn bè" (wireframe 06) opens the trip's "Mời bạn bè" sheet (Gửi link / Mã QR / Sao chép, SCR-028 §1.2).
+        // Archived: dimmed, says why, does nothing (FR-03).
+        InviteButton(
+            title = stringResource(R.string.mem_invite),
+            subtitle = stringResource(if (state.isArchived) R.string.inv_archived else R.string.mem_invite_hint),
+            onClick = { if (!state.isArchived) onIntent(MembersIntent.Invite) },
+            modifier = Modifier.alpha(if (state.isArchived) DISABLED_ALPHA else 1f),
         )
-        PendingSection(state, onIntent)
+        // Owner online with requests: one entry card (2026-11-25); offline / none → nothing (FR-SYNC-07).
+        if (state.isOwner && requests.isNotEmpty()) PendingEntryCard(requests, onClick = { onIntent(MembersIntent.OpenPending) })
         MembersSection(state, onIntent)
         if (state.isAlone) AloneInvite(enabled = state.canWrite, onAdd = { onIntent(MembersIntent.AddPlaceholder) })
+    }
+    if (state.showPending && requests.isNotEmpty()) {
+        PendingSheet(
+            requests = requests,
+            enabled = state.canWrite,
+            busyIds = state.busyRequestIds,
+            snackbar = snackbar,
+            onApprove = { onIntent(MembersIntent.Approve(it)) },
+            onReject = { onIntent(MembersIntent.Reject(it)) },
+            onClose = { onIntent(MembersIntent.ClosePending) },
+        )
     }
     MembersOverlayHost(state.overlay, onIntent)
 }
@@ -130,101 +153,109 @@ private fun StatusNotes(state: MembersUiState) {
 }
 
 @Composable
-private fun PendingSection(state: MembersUiState, onIntent: (MembersIntent) -> Unit) {
-    if (!state.isOwner) return
-    val requests = state.requests
-    when {
-        // Owner offline: the block is hidden, a note explains why (FR-SYNC-07).
-        requests == null -> if (!state.isOnline) OfflineNote(stringResource(R.string.mem_pending_need_network))
-        requests.isEmpty() -> Unit
-        else -> {
-            SectionHeader(stringResource(R.string.mem_pending_count, requests.size))
-            requests.forEach { request ->
-                PendingRequestCard(
-                    request = request,
-                    enabled = state.canWrite,
-                    busy = request.id in state.busyRequestIds,
-                    onApprove = { onIntent(MembersIntent.Approve(request)) },
-                    onReject = { onIntent(MembersIntent.Reject(request)) },
+private fun MembersSection(state: MembersUiState, onIntent: (MembersIntent) -> Unit) {
+    SectionHeader(stringResource(R.string.mem_section_members, state.members.size))
+    // "Thêm tên giữ chỗ" is the group's last row (Owner, 2026-11-25); the alone state keeps its own button.
+    val showAdd = state.isOwner && !state.isAlone
+    GroupedSection {
+        state.members.forEachIndexed { index, member ->
+            MemberItemRow(member, state.canWrite, onIntent)
+            if (index < state.members.lastIndex || showAdd) ListDivider()
+        }
+        if (showAdd) AddPlaceholderRow(enabled = state.canWrite, onClick = { onIntent(MembersIntent.AddPlaceholder) })
+    }
+}
+
+@Composable
+private fun MemberItemRow(member: MemberItem, canWrite: Boolean, onIntent: (MembersIntent) -> Unit) {
+    MemberRow(
+        name = member.name,
+        memberKey = member.id.value,
+        isMe = member.isMe,
+        isPlaceholder = member.isPlaceholder,
+        subtitle = if (member.isPlaceholder) stringResource(R.string.mem_placeholder_label) else null,
+    ) {
+        if (!member.isPlaceholder) {
+            TripTag(stringResource(if (member.role == MemberRole.OWNER) R.string.mem_role_owner else R.string.mem_role_participant))
+        }
+        if (member.actions.isNotEmpty()) {
+            IconButton(onClick = { onIntent(MembersIntent.OpenActions(member)) }, enabled = canWrite) {
+                Icon(
+                    if (member.isMe) TripIcons.Edit else TripIcons.More,
+                    contentDescription = stringResource(R.string.ds_more_actions),
+                    tint = TripTheme.colors.onSurfaceVariant,
                 )
             }
         }
     }
 }
 
+/** Wireframe `.row.addrow`: dashed primary circle with +, avatar-sized, primary 600 label; the whole row taps. */
 @Composable
-private fun MembersSection(state: MembersUiState, onIntent: (MembersIntent) -> Unit) {
-    SectionHeader(stringResource(R.string.mem_section_members, state.members.size)) {
-        if (state.isOwner && !state.isAlone) {
-            TripButton(
-                stringResource(R.string.mem_add_placeholder),
-                { onIntent(MembersIntent.AddPlaceholder) },
-                style = TripButtonStyle.Ghost,
-                size = TripButtonSize.Small,
-                icon = TripIcons.Plus,
-                enabled = state.canWrite,
-            )
-        }
-    }
-    GroupedList(state.members) { member ->
-        MemberRow(
-            name = member.name,
-            memberKey = member.id.value,
-            isMe = member.isMe,
-            isPlaceholder = member.isPlaceholder,
-            subtitle = when {
-                member.isPlaceholder && !member.isClaimed -> stringResource(R.string.mem_placeholder_unclaimed)
-                member.isPlaceholder -> stringResource(R.string.mem_placeholder_label)
-                else -> null
-            },
-        ) {
-            if (!member.isPlaceholder) {
-                TripTag(stringResource(if (member.role == MemberRole.OWNER) R.string.mem_role_owner else R.string.mem_role_participant))
-            }
-            if (member.actions.isNotEmpty()) {
-                IconButton(onClick = { onIntent(MembersIntent.OpenActions(member)) }, enabled = state.canWrite) {
-                    Icon(
-                        if (member.isMe) TripIcons.Edit else TripIcons.More,
-                        contentDescription = stringResource(R.string.ds_more_actions),
-                        tint = TripTheme.colors.onSurfaceMuted,
+private fun AddPlaceholderRow(enabled: Boolean, onClick: () -> Unit) {
+    val primary = TripTheme.colors.primary
+    ListRow(
+        title = stringResource(R.string.mem_add_placeholder),
+        titleStyle = TripTheme.typography.bodyMedium.copy(color = primary, fontWeight = FontWeight.SemiBold),
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.alpha(if (enabled) 1f else DISABLED_ALPHA),
+        leading = {
+            Box(
+                Modifier.size(AvatarSize.Medium.size).drawBehind {
+                    val stroke = ADD_RING.toPx()
+                    drawCircle(
+                        primary,
+                        radius = (size.minDimension - stroke) / 2,
+                        style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))),
                     )
-                }
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(TripIcons.Plus, contentDescription = null, tint = primary, modifier = Modifier.size(ADD_ICON))
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
 private fun AloneInvite(enabled: Boolean, onAdd: () -> Unit) {
     EmptyState(
-        icon = TripIcons.Users,
+        illustration = R.drawable.illo_empty_members,
         title = stringResource(R.string.mem_alone_title),
         body = stringResource(R.string.mem_alone_body),
-        satellites = listOf(Satellite(TripIcons.Link, TripColor.ORANGE), Satellite(TripIcons.QrCode, TripColor.BLUE)),
+        illustrationScale = EMPTY_MEMBERS_SCALE,
         secondaryAction = StateAction(stringResource(R.string.mem_add_placeholder), { if (enabled) onAdd() }, TripIcons.UserPlus),
     )
 }
 
-@TripPreviews
-@Composable
-private fun MembersOwnerPreview() = TripPreview { MembersScreen(PreviewData.ownerContent) {} }
+private const val DISABLED_ALPHA = 0.55f
+private val ADD_RING = 1.5.dp
+private val ADD_ICON = 20.dp
+
+/** SCR-015 shows empty-members at 70% (tokens.json assets.illustrations). */
+private const val EMPTY_MEMBERS_SCALE = 0.7f
 
 @TripPreviews
 @Composable
-private fun MembersAlonePreview() = TripPreview { MembersScreen(PreviewData.alone) {} }
+private fun MembersOwnerPreview() = TripPreview { MembersScreen(PreviewData.ownerContent, {}) }
 
 @TripPreviews
 @Composable
-private fun MembersParticipantPreview() = TripPreview { MembersScreen(PreviewData.participant) {} }
+private fun MembersAlonePreview() = TripPreview { MembersScreen(PreviewData.alone, {}) }
 
 @TripPreviews
 @Composable
-private fun MembersOfflinePreview() = TripPreview { MembersScreen(PreviewData.offline) {} }
+private fun MembersParticipantPreview() = TripPreview { MembersScreen(PreviewData.participant, {}) }
 
 @TripPreviews
 @Composable
-private fun MembersArchivedPreview() = TripPreview { MembersScreen(PreviewData.archived) {} }
+private fun MembersOfflinePreview() = TripPreview { MembersScreen(PreviewData.offline, {}) }
 
 @TripPreviews
 @Composable
-private fun MembersLoadingPreview() = TripPreview { MembersScreen(MembersUiState()) {} }
+private fun MembersArchivedPreview() = TripPreview { MembersScreen(PreviewData.archived, {}) }
+
+@TripPreviews
+@Composable
+private fun MembersLoadingPreview() = TripPreview { MembersScreen(MembersUiState(), {}) }

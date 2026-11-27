@@ -3,16 +3,10 @@
      Move them into localization.json, regenerate strings.xml, then delete this file. -->
 <resources>
     <string name="gap_trl_title">Chuyến đi</string>
-    <string name="gap_optional">Tuỳ chọn</string>
     <string name="gap_counter">%1$s / %2$s</string>
-    <string name="gap_trf_icon_sheet_title">Chọn biểu tượng</string>
-    <string name="gap_trf_icon_all">Xem tất cả biểu tượng</string>
-    <string name="gap_trf_preview">Xem trước thẻ trip</string>
     <string name="gap_trf_member_placeholder">Tên người đi cùng</string>
     <string name="gap_trf_remove_member">Bỏ %1$s</string>
     <string name="gap_trf_title_required">Nhập tiêu đề trip</string>
-    <string name="gap_trf_end_before_start">Ngày kết thúc phải từ ngày bắt đầu trở đi</string>
-    <string name="gap_trf_pick_date">Chọn ngày</string>
     <string name="gap_tse_lifecycle">Vòng đời</string>
     <string name="gap_tse_add_currency">Thêm tiền tệ</string>
     <string name="gap_tse_fx_reference">tham khảo %1$s</string>
@@ -21,4 +15,6 @@
     <string name="gap_tse_transfer_hint">Chọn người nhận quyền Owner. Bạn sẽ trở thành Participant.</string>
     <string name="gap_tse_no_candidates">Chưa có thành viên nào nhận được quyền Owner</string>
     <string name="gap_inv_qr_description">Mã QR tham gia %1$s</string>
+    <string name="gap_trf_date_unavailable">không chọn được</string>
+    <string name="gap_trf_date_in_range">trong khoảng đã chọn</string>
 </resources>

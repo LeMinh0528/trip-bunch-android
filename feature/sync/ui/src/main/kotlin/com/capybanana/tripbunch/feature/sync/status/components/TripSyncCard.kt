@@ -40,13 +40,13 @@ internal fun TripSyncCard(
             if (trip.icon != null && trip.color != null) TripThumb(trip.icon, trip.color) else IconTile(TripIcons.CloudOff, tone = IconTileTone.Danger)
             Text(
                 trip.title ?: stringResource(R.string.syn_unknown_trip),
-                style = TripTheme.typography.bodyStrong,
+                style = TripTheme.typography.titleSmall,
                 color = TripTheme.colors.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Text(stringResource(R.string.syn_trip_items, sync.changes.size), style = TripTheme.typography.caption, color = TripTheme.colors.onSurfaceMuted)
+            Text(stringResource(R.string.syn_trip_items, sync.changes.size), style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant)
         }
         sync.changes.firstOrNull()?.takeIf { sync.isPaused }?.let { head ->
             // ponytail: the banner is not tappable; the blocking item is the first row right below it.

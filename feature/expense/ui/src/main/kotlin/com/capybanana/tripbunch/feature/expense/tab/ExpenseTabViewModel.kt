@@ -67,6 +67,7 @@ internal class ExpenseTabViewModel(tripIdValue: String, private val deps: Expens
                 feed = items,
                 syncPaused = sync.isPaused,
                 rejectedCount = sync.rejected.count { it.entity == SyncEntity.EXPENSE },
+                unsyncedExpenses = sync.changes.count { it.entity == SyncEntity.EXPENSE },
                 today = money.trip.today(deps.clock),
             )
         }

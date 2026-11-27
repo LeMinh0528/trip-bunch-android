@@ -45,6 +45,8 @@ internal sealed interface WishlistIntent {
     data object ExitSelection : WishlistIntent
     data object ToggleScheduled : WishlistIntent
     data class MoveTo(val dayId: DayId) : WishlistIntent
+    /** "Đặt ngày đi" in the day picker of a trip without dates. */
+    data object SetTripDates : WishlistIntent
 }
 
 internal sealed interface WishlistUiEffect {
@@ -53,4 +55,5 @@ internal sealed interface WishlistUiEffect {
     data class OpenPlace(val placeId: PlaceId) : WishlistUiEffect
     data class Moved(val count: Int, val dayIndex: Int) : WishlistUiEffect
     data object WriteFailed : WishlistUiEffect
+    data object EditTripDates : WishlistUiEffect
 }

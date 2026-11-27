@@ -9,6 +9,7 @@ import androidx.navigation.toRoute
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.sync.SyncRepository
 import com.capybanana.tripbunch.feature.trips.calendar.TripCalendarViewModel
+import com.capybanana.tripbunch.feature.trips.detail.TripDetailIntent
 import com.capybanana.tripbunch.feature.trips.detail.TripDetailViewModel
 import com.capybanana.tripbunch.feature.trips.form.TripFormViewModel
 import com.capybanana.tripbunch.feature.trips.list.TripListViewModel
@@ -30,10 +31,12 @@ import com.capybanana.tripbunch.trip.domain.TripRepository
 import com.capybanana.tripbunch.trip.domain.UnarchiveTripUseCase
 import com.capybanana.tripbunch.trip.domain.UpdateFxRateUseCase
 import com.capybanana.tripbunch.trip.domain.UpdateTripUseCase
+import com.capybanana.tripbunch.trip.domain.model.DateChangeImpact
 import com.capybanana.tripbunch.user.domain.UserRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import java.util.Calendar
 import com.capybanana.tripbunch.feature.trips.calendar.TripCalendarRoute as TripCalendarEntry
@@ -47,9 +50,10 @@ import com.capybanana.tripbunch.feature.trips.settings.TripSettingsRoute as Trip
 
 @Serializable data object TripCalendarRoute
 
-@Serializable data class TripFormRoute(val tripId: String? = null)
+/** [editDates]: open the date sheet right away ("Đặt ngày đi" from the day picker). */
+@Serializable data class TripFormRoute(val tripId: String? = null, val editDates: Boolean = false)
 
-@Serializable data class TripDetailRoute(val tripId: String, val tab: Int = TripDetailTabs.EXPENSE, val justCreated: Boolean = false)
+@Serializable data class TripDetailRoute(val tripId: String, val tab: Int = TripDetailTabs.ITINERARY, val justCreated: Boolean = false)
 
 @Serializable data class TripSettingsRoute(val tripId: String)
 
@@ -70,6 +74,8 @@ class TripsDeps(
     val observeTripList: ObserveTripListUseCase,
     val createTrip: CreateTripUseCase,
     val updateTrip: UpdateTripUseCase,
+    /** SCR-004: what new dates would drop from the itinerary, asked before saving (itinerary feature, wired in :app). */
+    val previewDateChange: suspend (TripId, LocalDate?, LocalDate?) -> DateChangeImpact,
     val deleteTrip: DeleteTripUseCase,
     val setFavorite: SetTripFavoriteUseCase,
     val startTrip: StartTripUseCase,
@@ -94,7 +100,8 @@ fun NavGraphBuilder.tripsGraph(
     deps: TripsDeps,
     itineraryTab: @Composable (tripId: String) -> Unit,
     expenseTab: @Composable (tripId: String) -> Unit,
-    membersTab: @Composable (tripId: String) -> Unit,
+    /** [onInvite] opens the trip detail's "Mời bạn bè" sheet. */
+    membersTab: @Composable (tripId: String, onInvite: () -> Unit) -> Unit,
     onOpenJoinScan: () -> Unit,
     onOpenJoinLink: () -> Unit,
     onUpgradeAccount: () -> Unit,
@@ -127,13 +134,13 @@ fun NavGraphBuilder.tripsGraph(
         val vm = viewModel {
             TripFormViewModel(
                 route.tripId?.let(::TripId), deps.tripRepository, deps.userRepository, deps.createTrip, deps.updateTrip,
-                deps.connectivity, deps.clock,
+                deps.previewDateChange, deps.connectivity, deps.clock, deviceWeekStart(), route.editDates,
             )
         }
         TripFormEntry(
             viewModel = vm,
             onCreated = { id ->
-                navController.navigate(TripDetailRoute(id.value, TripDetailTabs.EXPENSE, justCreated = true)) {
+                navController.navigate(TripDetailRoute(id.value, justCreated = true)) {
                     popUpTo<TripFormRoute> { inclusive = true }
                 }
             },
@@ -153,7 +160,7 @@ fun NavGraphBuilder.tripsGraph(
             tabContent = { tab ->
                 when (tab) {
                     TripDetailTabs.ITINERARY -> itineraryTab(route.tripId)
-                    TripDetailTabs.MEMBERS -> membersTab(route.tripId)
+                    TripDetailTabs.MEMBERS -> membersTab(route.tripId) { vm.onIntent(TripDetailIntent.Share) }
                     else -> expenseTab(route.tripId)
                 }
             },

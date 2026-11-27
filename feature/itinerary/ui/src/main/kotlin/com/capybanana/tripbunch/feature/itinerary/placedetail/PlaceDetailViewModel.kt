@@ -7,6 +7,7 @@ import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.feature.itinerary.navigation.ItineraryDeps
 import com.capybanana.tripbunch.itinerary.domain.ItineraryPermissions
+import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -31,12 +32,13 @@ internal class PlaceDetailViewModel(
     private var deleting = false
 
     val state: StateFlow<PlaceDetailUiState> = combine(
-        deps.itineraryRepository.observePlace(placeId),
+        deps.itineraryRepository.observePlaces(tripId),
         deps.tripRepository.observeTrip(tripId).filterNotNull(),
         deps.itineraryRepository.observeDays(tripId),
         deps.memberRepository.observeMembers(tripId),
         dialog,
-    ) { place, trip, days, members, openDialog ->
+    ) { places, trip, days, members, openDialog ->
+        val place = places.firstOrNull { it.id == placeId }
         if (place == null) return@combine PlaceDetailUiState(isLoading = false, isDeleted = !deleting)
         val permissions = ItineraryPermissions.of(trip)
         val names = members.associate { it.id to it.displayName }
@@ -46,6 +48,7 @@ internal class PlaceDetailViewModel(
             place = place,
             day = days.firstOrNull { it.id == place.dayId },
             days = days,
+            dayPlaceCounts = places.filter { it.kind == PlaceKind.PLACE }.mapNotNull { it.dayId }.groupingBy { it }.eachCount(),
             timeZone = trip.timeZone,
             myMemberId = trip.myMemberId,
             voters = place.voterIds.map { PersonUi(it.value, names[it].orEmpty()) },
@@ -77,7 +80,9 @@ internal class PlaceDetailViewModel(
                 val me = current.myMemberId ?: return
                 write { deps.toggleVote(place, me) }
             }
+            // Keeps its start: a timed Wishlist item lands on the day's timeline at that time (SCR-006).
             is PlaceDetailIntent.MoveTo -> write { deps.movePlaces(listOf(placeId), intent.dayId, current.place?.plannedStart) }
+            PlaceDetailIntent.SetTripDates -> send(PlaceDetailUiEffect.EditTripDates)
             PlaceDetailIntent.OpenMap -> current.place?.address?.let { send(PlaceDetailUiEffect.OpenMap(it)) }
             PlaceDetailIntent.OpenUrl -> current.place?.url?.let { send(PlaceDetailUiEffect.OpenUrl(it)) }
         }

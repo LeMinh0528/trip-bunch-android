@@ -52,7 +52,7 @@ private fun FxRateSheet(editor: SettingsSheet.FxEditor, base: CurrencyCode, isBu
             value = editor.rateText,
             onValueChange = { onIntent(TripSettingsIntent.FxTextChanged(it)) },
             label = stringResource(R.string.gap_tse_fx_rate_label, editor.currency.code),
-            trailing = { Text(base.code, style = TripTheme.typography.bodyStrong, color = TripTheme.colors.onSurfaceMuted) },
+            trailing = { Text(base.code, style = TripTheme.typography.titleSmall, color = TripTheme.colors.onSurfaceVariant) },
             error = if (editor.invalid) stringResource(R.string.tse_err_fx_invalid) else null,
             helper = editor.reference?.let { stringResource(R.string.gap_tse_fx_reference, it) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -76,7 +76,7 @@ private fun TransferOwnerSheet(candidates: List<Member>, onTransfer: (MemberId) 
         subtitle = stringResource(R.string.gap_tse_transfer_hint),
     ) {
         if (candidates.isEmpty()) {
-            Text(stringResource(R.string.gap_tse_no_candidates), style = TripTheme.typography.body, color = TripTheme.colors.onSurfaceMuted)
+            Text(stringResource(R.string.gap_tse_no_candidates), style = TripTheme.typography.bodyMedium, color = TripTheme.colors.onSurfaceVariant)
         }
         candidates.forEach { member ->
             MemberRow(member.displayName, member.id.value, onClick = { onTransfer(member.id) })

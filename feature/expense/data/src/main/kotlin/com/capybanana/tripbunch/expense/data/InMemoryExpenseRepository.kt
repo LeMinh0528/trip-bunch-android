@@ -35,9 +35,9 @@ import kotlin.time.Duration.Companion.minutes
  * ponytail: in-memory `expenses` (+ payers/splits); server-only reads (stats, revisions, /me/stats) are
  * computed or canned here. Replace with Room + outbox for writes and the generated API client for reads.
  */
-internal class InMemoryExpenseRepository(private val clock: Clock) : ExpenseRepository {
+internal class InMemoryExpenseRepository(private val clock: Clock, debugSamples: Boolean = false) : ExpenseRepository {
 
-    private val expenses = MutableStateFlow(ExpenseSeed.expenses(clock))
+    private val expenses = MutableStateFlow(ExpenseSeed.expenses(clock) + if (debugSamples) ExpenseSeed.longTrips(clock) else emptyList())
 
     // TODO(api): listExpenses (+ Room `expenses` Flow)
     override fun observeExpenses(tripId: TripId): Flow<List<Expense>> =
@@ -124,4 +124,5 @@ internal class InMemoryExpenseRepository(private val clock: Clock) : ExpenseRepo
     }
 }
 
-fun expenseRepository(clock: Clock = Clock.System): ExpenseRepository = InMemoryExpenseRepository(clock)
+/** [debugSamples]: debug builds only, expenses of the long sample trips (see [ExpenseSeed.longTrips]). */
+fun expenseRepository(clock: Clock = Clock.System, debugSamples: Boolean = false): ExpenseRepository = InMemoryExpenseRepository(clock, debugSamples)

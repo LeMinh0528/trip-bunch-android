@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -14,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
@@ -22,7 +24,8 @@ import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 
 /**
- * Filter chip: white pill with hairline; selected = teal fill, white bold text.
+ * Filter chip (wireframe `.chip`, design decision 2026-11-23): 32dp pill, outline-variant border, Label Large
+ * on-surface-variant; selected = solid primary, on-primary label, no border, 18dp ✓ in front.
  * [trailingIcon]: ChevronDown for "opens a picker", Close for "clear this filter".
  */
 @Composable
@@ -35,18 +38,19 @@ fun TripFilterChip(
     leadingIcon: ImageVector? = null,
 ) {
     val colors = TripTheme.colors
+    val leading = if (selected) TripIcons.Check else leadingIcon
     FilterChip(
         selected = selected,
         onClick = onClick,
-        modifier = modifier,
-        label = { Text(text, style = if (selected) TripTheme.typography.label else TripTheme.typography.caption, maxLines = 1) },
-        leadingIcon = leadingIcon?.let { icon -> @Composable { Icon(icon, contentDescription = null, modifier = Modifier.size(CHIP_ICON)) } },
-        trailingIcon = trailingIcon?.let { icon -> @Composable { Icon(icon, contentDescription = null, modifier = Modifier.size(CHIP_ICON)) } },
+        modifier = modifier.heightIn(min = TripTheme.sizes.chip),
+        label = { Text(text, style = TripTheme.typography.labelLarge, maxLines = 1) },
+        leadingIcon = leading?.let { icon -> @Composable { Icon(icon, contentDescription = null, modifier = Modifier.size(CHECK_ICON)) } },
+        trailingIcon = trailingIcon?.let { icon -> @Composable { Icon(icon, contentDescription = null, modifier = Modifier.size(CHECK_ICON)) } },
         shape = CircleShape,
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = colors.surface,
-            labelColor = colors.onSurface,
-            iconColor = colors.onSurfaceMuted,
+            containerColor = Color.Transparent,
+            labelColor = colors.onSurfaceVariant,
+            iconColor = colors.onSurfaceVariant,
             selectedContainerColor = colors.primary,
             selectedLabelColor = colors.onPrimary,
             selectedLeadingIconColor = colors.onPrimary,
@@ -55,8 +59,8 @@ fun TripFilterChip(
         border = FilterChipDefaults.filterChipBorder(
             enabled = true,
             selected = selected,
-            borderColor = colors.outline,
-            selectedBorderColor = colors.primary,
+            borderColor = colors.outlineVariant,
+            selectedBorderColor = Color.Transparent,
         ),
     )
 }
@@ -71,7 +75,7 @@ fun ChipRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> U
     )
 }
 
-private val CHIP_ICON = 16.dp
+private val CHECK_ICON = 18.dp
 
 
 @TripPreviews

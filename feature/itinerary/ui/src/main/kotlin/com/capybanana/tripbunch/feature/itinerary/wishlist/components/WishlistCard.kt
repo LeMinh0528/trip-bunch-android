@@ -1,20 +1,27 @@
 package com.capybanana.tripbunch.feature.itinerary.wishlist.components
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.capybanana.tripbunch.core.model.SyncStatus
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.AvatarStack
@@ -34,6 +41,7 @@ import com.capybanana.tripbunch.feature.itinerary.common.durationText
 import com.capybanana.tripbunch.feature.itinerary.common.joinDot
 import com.capybanana.tripbunch.feature.itinerary.placedetail.components.costText
 import com.capybanana.tripbunch.itinerary.domain.model.Place
+import com.capybanana.tripbunch.designsystem.theme.TripComponents
 
 /** How a wishlist card behaves: normal (vote button), selection (checkbox, static count) or scheduled (read-only). */
 internal enum class WishlistCardMode { NORMAL, SELECTING, SCHEDULED }
@@ -56,7 +64,9 @@ internal fun WishlistCard(
     scheduledLabel: String? = null,
 ) {
     val content: @Composable () -> Unit = { CardBody(place, mode, voters, votedByMe, canVote, onVote, selected, scheduledLabel) }
-    if (selected) SelectedPanel(modifier, onClick = onClick) { content() } else Panel(modifier, onClick = onClick) { content() }
+    // Selection mode: the round mark is decorative, the card announces its selected state.
+    val semantic = if (mode == WishlistCardMode.SELECTING) modifier.semantics { this.selected = selected } else modifier
+    if (selected) SelectedPanel(semantic, onClick = onClick) { content() } else Panel(semantic, onClick = onClick) { content() }
 }
 
 @Composable
@@ -75,29 +85,29 @@ private fun CardBody(
         place.estimatedCosts.firstOrNull()?.let { costText(it) },
     ).fold(stringResource(place.category.labelRes())) { acc, part -> joinDot(acc, part) }
     Row(horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md), verticalAlignment = Alignment.CenterVertically) {
-        if (mode == WishlistCardMode.SELECTING) {
-            Checkbox(
-                checked = selected,
-                onCheckedChange = null,
-                colors = CheckboxDefaults.colors(checkedColor = TripTheme.colors.primary),
-                modifier = Modifier.size(20.dp),
-            )
-        }
+        if (mode == WishlistCardMode.SELECTING) RoundCheck(selected)
         CategoryThumb(place.category)
         Column(Modifier.weight(1f)) {
-            Text(place.name, style = TripTheme.typography.bodyStrong, maxLines = 2)
-            Text(scheduledLabel ?: details, style = TripTheme.typography.caption, color = TripTheme.colors.onSurfaceMuted)
+            Text(place.name, style = TripTheme.typography.titleSmall, maxLines = 2)
+            Text(scheduledLabel ?: details, style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant)
         }
     }
     val created = DateUtils.getRelativeTimeSpanString(place.createdAt.toEpochMilliseconds(), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
         Text(
             stringResource(R.string.wsh_created_by, place.createdByName, created),
-            style = TripTheme.typography.caption,
-            color = TripTheme.colors.onSurfaceMuted,
+            style = TripTheme.typography.bodySmall,
+            color = TripTheme.colors.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
         if (place.syncStatus != SyncStatus.SYNCED) SyncBadge(place.syncStatus)
+        // Selection: the vote is a static "♥ 4" (12/500, on-primary-container) at the end of this line (wireframe).
+        if (mode == WishlistCardMode.SELECTING && voters.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
+                Icon(TripIcons.HeartFilled, contentDescription = null, tint = TripTheme.colors.onPrimaryContainer, modifier = Modifier.size(14.dp))
+                Text(voters.size.toString(), style = TripTheme.typography.labelMedium.copy(letterSpacing = 0.sp), color = TripTheme.colors.onPrimaryContainer)
+            }
+        }
     }
     when (mode) {
         WishlistCardMode.NORMAL -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
@@ -111,16 +121,27 @@ private fun CardBody(
             )
             AvatarStack(voters)
         }
-        // Selection: the vote is a static count so the Owner can pick by popularity (wireframe).
-        WishlistCardMode.SELECTING -> if (voters.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
-                Icon(TripIcons.HeartFilled, contentDescription = null, tint = TripTheme.colors.onSurfaceMuted, modifier = Modifier.size(14.dp))
-                Text(voters.size.toString(), style = TripTheme.typography.caption, color = TripTheme.colors.onSurfaceMuted)
-            }
-        }
+        WishlistCardMode.SELECTING -> Unit
         WishlistCardMode.SCHEDULED -> Unit
     }
 }
+
+/** Selection mode mark (wireframe `.card.sel > .check`): 22dp circle, 2dp on-surface-variant ring; on = primary + white ✓. */
+@Composable
+private fun RoundCheck(checked: Boolean) {
+    val colors = TripTheme.colors
+    Box(
+        Modifier
+            .size(TripComponents.SelectionCheck.size)
+            .clip(CircleShape)
+            .background(if (checked) colors.primary else Color.Transparent)
+            .border(2.dp, if (checked) colors.primary else colors.onSurfaceVariant, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) Icon(TripIcons.Check, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(TripComponents.SelectionCheck.tick))
+    }
+}
+
 
 @TripPreviews
 @Composable

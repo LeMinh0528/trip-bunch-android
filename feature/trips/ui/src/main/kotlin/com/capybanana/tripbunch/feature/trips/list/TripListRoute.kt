@@ -1,5 +1,7 @@
 package com.capybanana.tripbunch.feature.trips.list
 
+import com.capybanana.tripbunch.designsystem.component.navBarClearance
+import com.capybanana.tripbunch.designsystem.component.rootFabBottom
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,16 +23,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.capybanana.tripbunch.core.model.TripColor
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.designsystem.R
-import com.capybanana.tripbunch.designsystem.component.BandIconButton
+import com.capybanana.tripbunch.designsystem.component.HeaderActionButton
 import com.capybanana.tripbunch.designsystem.component.BandSegmentedControl
 import com.capybanana.tripbunch.designsystem.component.BrandRootHeader
+import com.capybanana.tripbunch.designsystem.component.ContentTray
 import com.capybanana.tripbunch.designsystem.component.EmptyState
 import com.capybanana.tripbunch.designsystem.component.GuestBanner
 import com.capybanana.tripbunch.designsystem.component.LoadingState
-import com.capybanana.tripbunch.designsystem.component.Satellite
 import com.capybanana.tripbunch.designsystem.component.SectionHeader
 import com.capybanana.tripbunch.designsystem.component.StateAction
 import com.capybanana.tripbunch.designsystem.component.TripMenuFab
@@ -39,10 +40,13 @@ import com.capybanana.tripbunch.designsystem.component.showActionMessage
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
+import com.capybanana.tripbunch.designsystem.theme.TripComponents
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.feature.trips.list.components.FabMenu
 import com.capybanana.tripbunch.feature.trips.list.components.PreviewData
 import com.capybanana.tripbunch.feature.trips.list.components.TripListCard
+import androidx.compose.ui.graphics.Color
+import com.capybanana.tripbunch.designsystem.component.rootHeaderBackground
 
 @Composable
 internal fun TripListRoute(
@@ -82,27 +86,29 @@ internal fun TripListRoute(
 @Composable
 internal fun TripListScreen(state: TripListUiState, onIntent: (TripListIntent) -> Unit, snackbar: SnackbarHostState = remember { SnackbarHostState() }) {
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().rootHeaderBackground()) {
             TripListHeader(state.segment, onIntent)
-            if (state.isLoading) LoadingState() else TripListBody(state, onIntent)
+            ContentTray(Modifier.weight(1f), bottomInset = false, ground = Color.Transparent) {
+                if (state.isLoading) LoadingState() else TripListBody(state, onIntent)
+            }
         }
-        if (state.isMenuOpen) {
-            FabMenu(
-                onScan = { onIntent(TripListIntent.JoinByScan) },
-                onLink = { onIntent(TripListIntent.JoinByLink) },
-                onCreate = { onIntent(TripListIntent.CreateTrip) },
-                onDismiss = { onIntent(TripListIntent.CloseMenu) },
-            )
-        }
+        FabMenu(
+            visible = state.isMenuOpen,
+            onScan = { onIntent(TripListIntent.JoinByScan) },
+            onLink = { onIntent(TripListIntent.JoinByLink) },
+            onCreate = { onIntent(TripListIntent.CreateTrip) },
+            onDismiss = { onIntent(TripListIntent.CloseMenu) },
+        )
         if (state.showFab) {
             TripMenuFab(
                 expanded = state.isMenuOpen,
                 contentDescription = stringResource(if (state.isMenuOpen) R.string.trl_fab_close else R.string.trl_fab_label),
                 onClick = { onIntent(if (state.isMenuOpen) TripListIntent.CloseMenu else TripListIntent.OpenMenu) },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(TripTheme.spacing.lg),
+                // 16 from the edge, 16 above the floating navigation bar (inset + 16 while the bar hides on scroll).
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = TripTheme.spacing.lg, bottom = rootFabBottom()),
             )
         }
-        TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = FAB_CLEARANCE))
+        TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = rootFabBottom() + TripTheme.sizes.fab + TripComponents.NavigationBar.fabGapAbove))
     }
 }
 
@@ -111,7 +117,7 @@ private fun TripListHeader(segment: TripListSegment, onIntent: (TripListIntent) 
     BrandRootHeader(
         title = stringResource(R.string.gap_trl_title),
         actions = {
-            BandIconButton(TripIcons.Calendar, stringResource(R.string.trl_open_calendar), { onIntent(TripListIntent.OpenCalendar) })
+            HeaderActionButton(TripIcons.Calendar, stringResource(R.string.trl_open_calendar), { onIntent(TripListIntent.OpenCalendar) })
         },
     ) {
         BandSegmentedControl(
@@ -129,7 +135,7 @@ private fun TripListHeader(segment: TripListSegment, onIntent: (TripListIntent) 
 @Composable
 private fun TripListBody(state: TripListUiState, onIntent: (TripListIntent) -> Unit) {
     LazyColumn(
-        contentPadding = PaddingValues(start = TripTheme.spacing.lg, end = TripTheme.spacing.lg, top = TripTheme.spacing.md, bottom = FAB_CLEARANCE),
+        contentPadding = PaddingValues(start = TripTheme.spacing.lg, end = TripTheme.spacing.lg, top = TripTheme.spacing.lg, bottom = navBarClearance() + FAB_CLEARANCE),
         verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
     ) {
         if (state.isGuest) item(key = "guest") { GuestBanner(onClick = { onIntent(TripListIntent.UpgradeAccount) }) }
@@ -144,10 +150,9 @@ private fun TripListBody(state: TripListUiState, onIntent: (TripListIntent) -> U
             TripListSegment.FAVORITES -> if (state.favorites.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(
-                        icon = TripIcons.Star,
+                        illustration = R.drawable.illo_empty_favorites,
                         title = stringResource(R.string.trl_favorites_empty_title),
                         body = stringResource(R.string.trl_favorites_empty),
-                        satellites = listOf(Satellite(TripIcons.Heart, TripColor.ORANGE), Satellite(TripIcons.Plane, TripColor.BLUE)),
                     )
                 }
             } else {
@@ -156,10 +161,9 @@ private fun TripListBody(state: TripListUiState, onIntent: (TripListIntent) -> U
             TripListSegment.ARCHIVED -> if (state.archived.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(
-                        icon = TripIcons.Archive,
+                        illustration = R.drawable.illo_empty_archive,
                         title = stringResource(R.string.trl_archived_empty_title),
                         body = stringResource(R.string.trl_archived_empty_body),
-                        satellites = listOf(Satellite(TripIcons.Check, TripColor.GREEN), Satellite(TripIcons.CalendarDay, TripColor.PURPLE)),
                     )
                 }
             } else {
@@ -172,10 +176,9 @@ private fun TripListBody(state: TripListUiState, onIntent: (TripListIntent) -> U
 @Composable
 private fun AllEmpty(onIntent: (TripListIntent) -> Unit) {
     EmptyState(
-        icon = TripIcons.PlaneTakeoff,
+        illustration = R.drawable.illo_empty_trips,
         title = stringResource(R.string.trl_empty),
         body = stringResource(R.string.trl_empty_body),
-        satellites = listOf(Satellite(TripIcons.MapPin, TripColor.ORANGE), Satellite(TripIcons.Users, TripColor.BLUE)),
         primaryAction = StateAction(stringResource(R.string.trl_create_trip), { onIntent(TripListIntent.CreateTrip) }, TripIcons.Plus),
         secondaryAction = StateAction(stringResource(R.string.trl_join_scan), { onIntent(TripListIntent.JoinByScan) }, TripIcons.ScanQr),
     )
@@ -185,14 +188,15 @@ private fun AllEmpty(onIntent: (TripListIntent) -> Unit) {
 private fun LazyListScope.section(@StringRes title: Int, items: List<TripListItem>, segment: TripListSegment, onIntent: (TripListIntent) -> Unit) {
     if (items.isEmpty()) return
     item(key = "header-$title") { SectionHeader(stringResource(title)) }
-    cards(items, segment, onIntent)
+    cards(items, segment, onIntent, ongoing = title == R.string.trl_section_ongoing)
 }
 
-private fun LazyListScope.cards(items: List<TripListItem>, segment: TripListSegment, onIntent: (TripListIntent) -> Unit) {
+private fun LazyListScope.cards(items: List<TripListItem>, segment: TripListSegment, onIntent: (TripListIntent) -> Unit, ongoing: Boolean = false) {
     items(items, key = { "${segment.name}-${it.trip.id.value}" }) { item ->
         TripListCard(
             item = item,
             segment = segment,
+            ongoing = ongoing,
             onClick = { onIntent(TripListIntent.OpenTrip(item.trip.id)) },
             onToggleFavorite = { onIntent(TripListIntent.ToggleFavorite(item.trip)) },
             modifier = Modifier.animateItem(),
@@ -200,7 +204,7 @@ private fun LazyListScope.cards(items: List<TripListItem>, segment: TripListSegm
     }
 }
 
-/** Keeps the last card and the snackbar clear of the FAB. */
+/** Keeps the last card clear of the FAB: 16 gap + FAB 56 + 16 (constant, so nothing hides when the bar comes back). */
 private val FAB_CLEARANCE = 88.dp
 
 @TripPreviews

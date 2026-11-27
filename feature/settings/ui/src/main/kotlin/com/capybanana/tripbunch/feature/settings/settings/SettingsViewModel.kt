@@ -9,7 +9,6 @@ import com.capybanana.tripbunch.core.model.ThemePreference
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.feature.settings.navigation.SettingsDeps
 import com.capybanana.tripbunch.user.domain.model.DataExport
-import com.capybanana.tripbunch.user.domain.model.DisplayNameRules
 import com.capybanana.tripbunch.user.domain.model.UserProfile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -59,9 +58,7 @@ internal class SettingsViewModel(private val deps: SettingsDeps) : ViewModel() {
 
     fun onIntent(intent: SettingsIntent) {
         when (intent) {
-            SettingsIntent.EditNameClicked -> open(SettingsOverlay.EditName(_state.value.profile?.displayName.orEmpty()))
-            is SettingsIntent.NameChanged -> open(SettingsOverlay.EditName(intent.text))
-            SettingsIntent.SaveNameClicked -> saveName()
+            SettingsIntent.EditProfileClicked -> _effects.trySend(SettingsUiEffect.OpenEditProfile)
             SettingsIntent.LanguageClicked -> open(SettingsOverlay.Language)
             is SettingsIntent.LanguageSelected -> changeLanguage(intent.tag)
             SettingsIntent.CurrencyClicked -> open(SettingsOverlay.Currency)
@@ -100,14 +97,6 @@ internal class SettingsViewModel(private val deps: SettingsDeps) : ViewModel() {
     }
 
     private fun open(overlay: SettingsOverlay?) = _state.update { it.copy(overlay = overlay) }
-
-    private fun saveName() {
-        val text = (_state.value.overlay as? SettingsOverlay.EditName)?.text ?: return
-        if (DisplayNameRules.normalize(text) == null || !_state.value.isOnline) return
-        open(null)
-        // Retry re-opens the sheet with the typed name kept (E3: never lose input).
-        launchWrite(R.string.prf_err_save, SettingsIntent.NameChanged(text)) { deps.updateDisplayName(text) }
-    }
 
     /** Applied to the UI immediately (per-app language), then saved to `user.locale` (SRS-SCR-024-FR-03). */
     private fun changeLanguage(tag: String) {

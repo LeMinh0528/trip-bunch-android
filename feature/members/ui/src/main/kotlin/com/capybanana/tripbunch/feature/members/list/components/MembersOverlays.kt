@@ -24,6 +24,7 @@ import com.capybanana.tripbunch.feature.members.list.MembersIntent
 import com.capybanana.tripbunch.feature.members.list.MembersOverlay
 import com.capybanana.tripbunch.trip.domain.TripRules
 import kotlin.math.abs
+import com.capybanana.tripbunch.designsystem.component.DialogArt
 
 /** Renders the one open sheet / dialog of SCR-015. */
 @Composable
@@ -80,8 +81,8 @@ internal fun MembersOverlayHost(overlay: MembersOverlay?, onIntent: (MembersInte
                 } else {
                     stringResource(R.string.mem_error_has_balance, name, amount)
                 },
-                icon = TripIcons.Scale,
-                iconTone = IconTileTone.Warning, // a rule, not a failure: amber (E4)
+                art = DialogArt.Balance, // a rule, not a failure: amber scale, white dialog (E4)
+                stacked = true,
                 onDismiss = dismiss,
                 confirm = StateAction(stringResource(R.string.mem_view_balance, name), { onIntent(MembersIntent.ViewBalance(overlay.member)) }),
                 dismiss = StateAction(stringResource(R.string.action_close), dismiss),

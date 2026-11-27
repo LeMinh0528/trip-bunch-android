@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Mirrors tokens.json color.light.background, shown before Compose draws the first frame. -->
-    <color name="window_background">#F3F6F6</color>
+    <!-- Mirrors tokens.json color.light.headerBand, shown before Compose draws the first frame. -->
+    <color name="window_background">#DBEFF0</color>
     <!-- App icon ground (DESIGN "App icon", icon-only palette). -->
-    <color name="ic_launcher_background">#014849</color>
+    <color name="ic_launcher_background">#05464E</color>
 </resources>

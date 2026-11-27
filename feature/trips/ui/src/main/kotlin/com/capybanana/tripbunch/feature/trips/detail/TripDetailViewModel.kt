@@ -83,7 +83,10 @@ internal class TripDetailViewModel(
             is TripDetailIntent.SelectTab -> _state.update { it.copy(selectedTab = intent.tab) }
             TripDetailIntent.Back -> send(TripDetailEffect.Back)
             TripDetailIntent.ToggleFavorite -> trip?.let { t -> launchSafely { setFavorite(t.id, !t.isFavorite) } }
-            TripDetailIntent.Share -> share()
+            TripDetailIntent.Share -> {
+                _state.update { it.copy(isMenuOpen = false) }
+                share()
+            }
             TripDetailIntent.Edit -> when {
                 trip == null -> Unit
                 trip.isArchived -> send(TripDetailEffect.Message(R.string.trd_edit_archived))

@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,6 +28,7 @@ import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.BalanceCard
 import com.capybanana.tripbunch.designsystem.component.CategoryPickerSheet
 import com.capybanana.tripbunch.designsystem.component.ConfirmDialog
+import com.capybanana.tripbunch.designsystem.component.IconTileTone
 import com.capybanana.tripbunch.designsystem.component.ErrorState
 import com.capybanana.tripbunch.designsystem.component.LoadingState
 import com.capybanana.tripbunch.designsystem.component.StateAction
@@ -57,6 +59,7 @@ import com.capybanana.tripbunch.feature.expense.tab.components.SummaryCard
 import com.capybanana.tripbunch.feature.expense.tab.components.expenseSections
 import com.capybanana.tripbunch.feature.expense.tab.components.headerCards
 import kotlinx.coroutines.launch
+import com.capybanana.tripbunch.designsystem.component.DialogArt
 
 @Composable
 internal fun ExpenseTabEntry(tripId: String, deps: ExpenseDeps, onNavigate: (Any) -> Unit, onOpenSyncStatus: () -> Unit) {
@@ -80,7 +83,7 @@ internal fun ExpenseTabEntry(tripId: String, deps: ExpenseDeps, onNavigate: (Any
                 ExpenseTabUiEffect.TripChanged -> tripChanged = true
                 is ExpenseTabUiEffect.ShareCsv -> {
                     if (effect.unsyncedCount > 0) {
-                        launch { snackbar.showActionMessage(context.getString(R.string.csv_info_unsynced, effect.unsyncedCount)) }
+                        launch { snackbar.showActionMessage(context.resources.getQuantityString(R.plurals.csv_info_unsynced, effect.unsyncedCount, effect.unsyncedCount)) }
                     }
                     context.shareCsv(effect.fileName, effect.content)
                 }
@@ -121,7 +124,7 @@ internal fun ExpenseTabEntry(tripId: String, deps: ExpenseDeps, onNavigate: (Any
         TripDialog(
             title = stringResource(R.string.err_trip_changed_title),
             text = stringResource(R.string.err_trip_changed_unknown),
-            icon = TripIcons.Sync,
+            art = DialogArt.TripChanged,
             onDismiss = { tripChanged = false },
             confirm = StateAction(stringResource(R.string.action_ok), { tripChanged = false }),
         )
@@ -145,7 +148,7 @@ internal fun ExpenseTabScreen(state: ExpenseTabUiState, snackbar: SnackbarHostSt
                 onRetry = { onIntent(ExpenseTabIntent.Retry) },
             )
             else -> LazyColumn(
-                contentPadding = PaddingValues(start = TripTheme.spacing.lg, end = TripTheme.spacing.lg, top = TripTheme.spacing.md, bottom = FAB_SPACE),
+                contentPadding = PaddingValues(start = TripTheme.spacing.lg, end = TripTheme.spacing.lg, top = TripTheme.spacing.lg, bottom = FAB_SPACE),
                 verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
             ) {
                 headerCards(state, onIntent, onEnd = { confirmEnd = true })
@@ -166,6 +169,7 @@ internal fun ExpenseTabScreen(state: ExpenseTabUiState, snackbar: SnackbarHostSt
                                 ),
                                 balance = mine.balance,
                                 onClick = { onIntent(ExpenseTabIntent.OpenBalance(mine.member.id)) },
+                                hint = stringResource(R.string.ext_my_balance_hint),
                             )
                         }
                     }
@@ -180,13 +184,13 @@ internal fun ExpenseTabScreen(state: ExpenseTabUiState, snackbar: SnackbarHostSt
         }
         if (state.canAddExpense && !state.isEmpty) {
             TripExtendedFab(
-                text = stringResource(R.string.ext_empty_add),
+                text = stringResource(R.string.ext_fab_add),
                 icon = TripIcons.Plus,
                 onClick = { onIntent(ExpenseTabIntent.AddExpense) },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(TripTheme.spacing.lg),
             )
         }
-        TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(TripTheme.spacing.lg))
+        TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
     if (budgetSheet && money != null && state.budget != null) {
@@ -194,6 +198,7 @@ internal fun ExpenseTabScreen(state: ExpenseTabUiState, snackbar: SnackbarHostSt
             budget = state.budget,
             memberCount = money.members.count { it.isActive },
             canRecord = state.canAddExpense,
+            openDate = state.today?.takeIf { money.trip.status == TripStatus.ONGOING },
             onRecord = { place, line ->
                 budgetSheet = false
                 onIntent(ExpenseTabIntent.RecordPlanned(place, line))
@@ -219,11 +224,14 @@ internal fun ExpenseTabScreen(state: ExpenseTabUiState, snackbar: SnackbarHostSt
         }, onDismiss = { payerSheet = false })
     }
     if (confirmEnd) {
+        // Unsynced expenses would be left out of the settlement: say so (FR-TRIP-06).
+        val unsynced = state.unsyncedExpenses.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ext_end_confirm_unsynced, it, it) }
         ConfirmDialog(
             title = stringResource(R.string.ext_end_confirm_title),
-            text = stringResource(R.string.ext_end_confirm_body),
+            text = listOfNotNull(stringResource(R.string.ext_end_confirm_body), unsynced).joinToString("\n\n"),
             confirmText = stringResource(R.string.ext_end_confirm),
             icon = TripIcons.Flag,
+            iconTone = IconTileTone.Neutral, // wireframe `.dic.brand`
             onConfirm = {
                 confirmEnd = false
                 onIntent(ExpenseTabIntent.EndTrip)

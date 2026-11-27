@@ -29,6 +29,8 @@ internal data class ExpenseTabUiState(
     /** Head of this trip's outbox was rejected (FR-SYNC-03). */
     val syncPaused: Boolean = false,
     val rejectedCount: Int = 0,
+    /** Expense changes still in this trip's outbox (end-trip warning). */
+    val unsyncedExpenses: Int = 0,
     val today: LocalDate? = null,
     val pastEndSnoozed: Boolean = false,
     val endingTrip: Boolean = false,

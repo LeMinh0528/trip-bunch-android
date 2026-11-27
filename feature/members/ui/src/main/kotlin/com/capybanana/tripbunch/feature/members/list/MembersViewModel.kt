@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -40,6 +41,7 @@ internal class MembersViewModel(private val tripId: TripId, private val deps: Me
     private val overlay = MutableStateFlow<MembersOverlay?>(null)
     private val busy = MutableStateFlow(emptySet<JoinRequestId>())
     private val fetchedJoinUrl = MutableStateFlow<String?>(null)
+    private val showPending = MutableStateFlow(false)
     private val effectChannel = Channel<MembersEffect>(Channel.BUFFERED)
     val effects: Flow<MembersEffect> = effectChannel.receiveAsFlow()
 
@@ -53,8 +55,8 @@ internal class MembersViewModel(private val tripId: TripId, private val deps: Me
         if (t == null) MembersUiState(isOnline = online) else contentState(t, members, online, reqs)
     }
 
-    val state: StateFlow<MembersUiState> = combine(base, overlay, busy, fetchedJoinUrl) { s, o, b, url ->
-        s.copy(overlay = o, busyRequestIds = b, joinUrl = s.joinUrl ?: url)
+    val state: StateFlow<MembersUiState> = combine(base, overlay, busy, fetchedJoinUrl, showPending) { s, o, b, url, pending ->
+        s.copy(overlay = o, busyRequestIds = b, joinUrl = s.joinUrl ?: url, showPending = pending)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), MembersUiState())
 
     init {
@@ -72,9 +74,11 @@ internal class MembersViewModel(private val tripId: TripId, private val deps: Me
     fun onIntent(intent: MembersIntent) {
         val s = state.value
         when (intent) {
-            MembersIntent.ShowQr -> send(MembersEffect.ShowQr)
+            MembersIntent.Invite -> send(MembersEffect.OpenInvite)
             MembersIntent.CopyLink -> s.joinUrl?.let { send(MembersEffect.CopyToClipboard(it)) }
             MembersIntent.ShareLink -> s.joinUrl?.let { send(MembersEffect.Share(s.tripTitle, it)) }
+            MembersIntent.OpenPending -> showPending.value = true
+            MembersIntent.ClosePending -> showPending.value = false
             is MembersIntent.Approve -> approve(intent.request)
             is MembersIntent.Reject -> reject(intent.request)
             MembersIntent.AddPlaceholder -> overlay.value = MembersOverlay.NameInput(member = null)
@@ -159,22 +163,34 @@ internal class MembersViewModel(private val tripId: TripId, private val deps: Me
     }
 
     private fun approve(request: RequestItem) = withBusy(request) {
-        val error = attempt { deps.approveJoinRequest(request.id) } ?: return@withBusy
+        val error = attempt { deps.approveJoinRequest(request.id) } ?: return@withBusy closeIfDone()
         val name = request.newName ?: request.claimName ?: request.requesterName
         when (error.code) {
             ErrorCode.PLACEHOLDER_TAKEN -> send(MembersEffect.Snackbar(text(R.string.mem_info_placeholder_taken, name)))
-            ErrorCode.INVALID_TRANSITION -> send(MembersEffect.Snackbar(text(R.string.mem_info_request_gone)))
+            ErrorCode.INVALID_TRANSITION -> {
+                send(MembersEffect.Snackbar(text(R.string.mem_info_request_gone)))
+                closeIfDone()
+            }
             ErrorCode.VALIDATION_FAILED -> overlay.value = MembersOverlay.ApproveNameTaken(name)
             else -> failed(error, text(R.string.mem_err_approve, request.requesterName), MembersIntent.Approve(request))
         }
     }
 
     private fun reject(request: RequestItem) = withBusy(request) {
-        val error = attempt { deps.rejectJoinRequest(request.id) } ?: return@withBusy
+        val error = attempt { deps.rejectJoinRequest(request.id) } ?: return@withBusy closeIfDone()
         if (error.code == ErrorCode.INVALID_TRANSITION) {
             send(MembersEffect.Snackbar(text(R.string.mem_info_request_gone)))
+            closeIfDone()
         } else {
             failed(error, text(R.string.mem_err_reject, request.requesterName), MembersIntent.Reject(request))
+        }
+    }
+
+    /** Last request handled with the sheet open: close it and say so (wireframe 06, 2026-11-25). */
+    private suspend fun closeIfDone() {
+        if (showPending.value && deps.memberRepository.observeJoinRequests(tripId).first().isEmpty()) {
+            showPending.value = false
+            send(MembersEffect.Snackbar(text(R.string.mem_pending_all_done)))
         }
     }
 
@@ -217,7 +233,6 @@ internal class MembersViewModel(private val tripId: TripId, private val deps: Me
 }
 
 private fun contentState(trip: Trip, members: List<Member>, online: Boolean, requests: List<JoinRequest>?): MembersUiState {
-    val claimCounts = requests.orEmpty().groupingBy { it.claimMemberId }.eachCount()
     return MembersUiState(
         isLoading = false,
         tripTitle = trip.title,
@@ -229,14 +244,13 @@ private fun contentState(trip: Trip, members: List<Member>, online: Boolean, req
         members = members.filter { it.isActive }
             .sortedWith(compareByDescending<Member> { it.isOwner }.thenBy { it.isPlaceholder }.thenBy { it.displayName })
             .map { m -> MemberItem(m.id, m.displayName, m.role, m.isPlaceholder, m.isClaimed, m.isMe, actionsFor(m, trip)) },
-        requests = requests?.sortedBy { it.createdAt }?.map { r ->
+        requests = requests?.sortedByDescending { it.createdAt }?.map { r ->
             RequestItem(
                 id = r.id,
                 requesterName = r.requesterName,
                 claimName = r.claimName,
                 newName = r.newDisplayName,
                 createdAt = r.createdAt,
-                sharesPlaceholder = r.claimMemberId != null && (claimCounts[r.claimMemberId] ?: 0) > 1,
             )
         },
     )

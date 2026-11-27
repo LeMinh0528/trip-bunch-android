@@ -1,27 +1,43 @@
 package com.capybanana.tripbunch.feature.auth.signin
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.ErrorBox
@@ -32,10 +48,18 @@ import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
-import com.capybanana.tripbunch.feature.auth.common.AppLogo
 import com.capybanana.tripbunch.feature.auth.common.GoogleIdTokenProvider
+import com.capybanana.tripbunch.feature.auth.common.OnboardingContentX
+import com.capybanana.tripbunch.feature.auth.common.OnboardingFooter
+import com.capybanana.tripbunch.feature.auth.common.OnboardingLogo
+import com.capybanana.tripbunch.feature.auth.common.WaveBottomShape
+import com.capybanana.tripbunch.feature.auth.common.WhiteStatusBarIcons
+import com.capybanana.tripbunch.feature.auth.common.onboardingBody
+import com.capybanana.tripbunch.feature.auth.common.onboardingBodyColor
+import com.capybanana.tripbunch.feature.auth.common.onboardingTitle
 import com.capybanana.tripbunch.feature.auth.signin.components.SignInPreviewData
 import com.capybanana.tripbunch.feature.auth.signin.components.TransferGuestDialog
+import com.capybanana.tripbunch.feature.auth.R as AuthR
 
 /** SCR-002 entry: Google sign-in, or guest upgrade (same screen, different title / API). */
 @Composable
@@ -56,22 +80,46 @@ internal fun SignInRoute(viewModel: SignInViewModel, onBack: () -> Unit, onDone:
 
 @Composable
 internal fun SignInScreen(state: SignInUiState, onIntent: (SignInIntent) -> Unit, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(TripTheme.colors.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        TopBarIconButton(TripIcons.Back, stringResource(R.string.action_back), onBack)
-        Column(
-            Modifier.weight(1f).fillMaxWidth().padding(TripTheme.spacing.lg),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md, Alignment.CenterVertically),
-        ) {
-            AppLogo()
-            Text(
-                stringResource(if (state.isUpgrade) R.string.auth_title_upgrade else R.string.auth_title_sign_in),
-                style = TripTheme.typography.title,
-                color = TripTheme.colors.onSurface,
-                modifier = Modifier.semantics { heading() },
-            )
+    val colors = TripTheme.colors
+    WhiteStatusBarIcons(enabled = true)
+    Column(Modifier.fillMaxSize().background(colors.onboardingBackground)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            // Hero photo under the status bar and the clear top bar; wave bottom edge cut by code (tokens `assets.onboarding`).
+            Box {
+                Image(
+                    painterResource(AuthR.drawable.onb_sign_in_hero),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(HERO_RATIO).clip(WaveBottomShape),
+                )
+                Box(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = TripTheme.sizes.topAppBar).padding(4.dp)) {
+                    TopBarIconButton(TripIcons.Back, stringResource(R.string.action_back), onBack, Modifier.align(Alignment.CenterStart), tint = Color.White)
+                    OnboardingLogo(onPhoto = true, modifier = Modifier.align(Alignment.Center))
+                }
+            }
+            Column(
+                Modifier.padding(start = OnboardingContentX, end = OnboardingContentX, top = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    stringResource(if (state.isUpgrade) R.string.auth_title_upgrade else R.string.auth_title_sign_in),
+                    style = onboardingTitle,
+                    color = colors.onOnboarding,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    stringResource(if (state.isUpgrade) R.string.auth_subtitle_upgrade else R.string.auth_subtitle_sign_in),
+                    style = onboardingBody,
+                    color = onboardingBodyColor,
+                )
+                Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Perk(TripIcons.Smartphone, stringResource(R.string.auth_perk_devices))
+                    Perk(TripIcons.Shield, stringResource(R.string.auth_perk_keep_data))
+                }
+            }
         }
-        Column(Modifier.padding(TripTheme.spacing.lg), verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md)) {
+        OnboardingFooter(spacing = 12.dp) {
             state.failure?.let { failure ->
                 val title = when (state.failedStage) {
                     SignInStage.SignIn -> R.string.auth_error_generic
@@ -87,11 +135,12 @@ internal fun SignInScreen(state: SignInUiState, onIntent: (SignInIntent) -> Unit
                 modifier = Modifier.fillMaxWidth().semantics { if (state.isAuthenticating) liveRegion = LiveRegionMode.Polite },
                 enabled = state.isOnline,
                 loading = state.isAuthenticating,
+                height = TripTheme.sizes.buttonMedium,
             )
             Text(
                 stringResource(R.string.auth_privacy_note),
-                style = TripTheme.typography.caption,
-                color = TripTheme.colors.onSurfaceMuted,
+                style = TripTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -105,6 +154,29 @@ internal fun SignInScreen(state: SignInUiState, onIntent: (SignInIntent) -> Unit
         )
     }
 }
+
+/** Read-only benefit line: tonal tile 36, radius 10 (secondaryContainer 70% over the background). */
+@Composable
+private fun Perk(icon: ImageVector, text: String) {
+    val colors = TripTheme.colors
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
+                .background(lerp(colors.onboardingBackground, colors.secondaryContainer, 0.7f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = colors.onSecondaryContainer, modifier = Modifier.size(20.dp))
+        }
+        Text(text, style = TripTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp), color = colors.onOnboarding)
+    }
+}
+
+/** Hero crop 616:644, anchored to the top. */
+private const val HERO_RATIO = 616f / 644f
+
+@TripPreviews
+@Composable
+private fun UpgradePreview() = TripPreview { SignInScreen(SignInPreviewData.signIn.copy(isUpgrade = true), {}, {}) }
 
 @TripPreviews
 @Composable

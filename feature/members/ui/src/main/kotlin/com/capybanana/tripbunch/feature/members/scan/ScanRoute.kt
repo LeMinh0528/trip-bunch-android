@@ -40,10 +40,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.capybanana.tripbunch.core.model.TripColor
 import com.capybanana.tripbunch.designsystem.R
+import com.capybanana.tripbunch.designsystem.component.ContentTray
 import com.capybanana.tripbunch.designsystem.component.EmptyState
-import com.capybanana.tripbunch.designsystem.component.Satellite
 import com.capybanana.tripbunch.designsystem.component.StateAction
 import com.capybanana.tripbunch.designsystem.component.TopBarIconButton
 import com.capybanana.tripbunch.designsystem.component.TopBarNavigation
@@ -104,7 +103,7 @@ internal fun ScanRoute(deps: MembersDeps, onClose: () -> Unit, onOpenLink: () ->
         },
     )
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        TripSnackbarHost(snackbar, Modifier.padding(TripTheme.spacing.lg).navigationBarsPadding())
+        TripSnackbarHost(snackbar, Modifier.navigationBarsPadding())
     }
 }
 
@@ -119,20 +118,24 @@ internal fun ScanScreen(
 ) {
     when (state.camera) {
         CameraState.CHECKING, CameraState.READY -> CameraLayout(state, onIntent, onClose, onOpenLink, onPickImage)
-        CameraState.PERMISSION_DENIED, CameraState.NO_CAMERA -> Column(Modifier.fillMaxSize().background(TripTheme.colors.background)) {
+        CameraState.PERMISSION_DENIED, CameraState.NO_CAMERA -> Column(Modifier.fillMaxSize().background(TripTheme.colors.headerBand)) {
             TripTopBar(stringResource(R.string.jsc_title), onClose, navigation = TopBarNavigation.Close)
-            EmptyState(
-                icon = TripIcons.CameraOff,
-                title = stringResource(R.string.jsc_permission_title),
-                body = stringResource(R.string.jsc_permission_body),
-                satellites = listOf(Satellite(TripIcons.QrCode, TripColor.BLUE), Satellite(TripIcons.Link, TripColor.ORANGE)),
-                primaryAction = if (state.camera == CameraState.PERMISSION_DENIED) {
-                    StateAction(stringResource(R.string.jsc_open_settings), onOpenSettings, TripIcons.Settings)
-                } else {
-                    null
-                },
-                secondaryAction = StateAction(stringResource(R.string.jsc_paste_link), onOpenLink, TripIcons.Link),
-            )
+            ContentTray(Modifier.weight(1f)) {
+                // Wireframe `.empty`: centred in the tray.
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                    EmptyState(
+                        illustration = R.drawable.illo_camera_denied,
+                        title = stringResource(R.string.jsc_permission_title),
+                        body = stringResource(R.string.jsc_permission_body),
+                        primaryAction = if (state.camera == CameraState.PERMISSION_DENIED) {
+                            StateAction(stringResource(R.string.jsc_open_settings), onOpenSettings, TripIcons.Settings)
+                        } else {
+                            null
+                        },
+                        secondaryAction = StateAction(stringResource(R.string.jsc_paste_link), onOpenLink, TripIcons.Link),
+                    )
+                }
+            }
         }
     }
 }
@@ -155,7 +158,7 @@ private fun CameraLayout(
             TopBarIconButton(TripIcons.Close, stringResource(R.string.jsc_close), onClose, tint = Color.White)
             Text(
                 stringResource(R.string.jsc_title),
-                style = TripTheme.typography.title,
+                style = TripTheme.typography.titleCard,
                 color = Color.White,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
@@ -175,8 +178,8 @@ private fun CameraLayout(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs),
         ) {
-            Text(stringResource(R.string.jsc_hint_title), style = TripTheme.typography.bodyStrong, color = Color.White, textAlign = TextAlign.Center)
-            Text(stringResource(R.string.jsc_hint_body), style = TripTheme.typography.caption, color = Color.White, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.jsc_hint_title), style = TripTheme.typography.titleSmall, color = Color.White, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.jsc_hint_body), style = TripTheme.typography.bodySmall, color = Color.White, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.weight(1f))
         Row(

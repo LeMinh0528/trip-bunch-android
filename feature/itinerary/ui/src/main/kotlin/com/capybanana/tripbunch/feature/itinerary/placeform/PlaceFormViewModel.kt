@@ -13,7 +13,9 @@ import com.capybanana.tripbunch.feature.itinerary.common.minuteToTime
 import com.capybanana.tripbunch.feature.itinerary.navigation.ItineraryDeps
 import com.capybanana.tripbunch.itinerary.domain.ItineraryPermissions
 import com.capybanana.tripbunch.itinerary.domain.PlaceRules
+import com.capybanana.tripbunch.itinerary.domain.TimelineCalculator
 import com.capybanana.tripbunch.itinerary.domain.model.CostType
+import com.capybanana.tripbunch.itinerary.domain.model.PlaceDraft
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -44,13 +46,17 @@ internal class PlaceFormViewModel(
     private var nextKey = 0
     private var baseCurrency = CurrencyCode.VND
 
+    /** Draft as opened; × / Back asks before dropping anything that differs from it. Declared before init. */
+    private var pristine: PlaceDraft? = null
+
     init {
         viewModelScope.launch {
             val trip = deps.tripRepository.observeTrip(tripId).filterNotNull().first()
             val days = deps.itineraryRepository.observeDays(tripId).first()
+            val places = deps.itineraryRepository.observePlaces(tripId).first()
             val permissions = ItineraryPermissions.of(trip)
             myMemberId = trip.myMemberId
-            val existing = placeId?.let { deps.itineraryRepository.observePlace(it).first() }
+            val existing = places.firstOrNull { it.id == placeId }
             // Participants always add to the Wishlist (FR-MAP-08); budget items always target a day.
             val target = when {
                 existing != null -> existing.dayId
@@ -68,13 +74,15 @@ internal class PlaceFormViewModel(
                 canChooseTarget = permissions.canEditItinerary && days.isNotEmpty() && kind == PlaceKind.PLACE,
                 targetDayId = target,
                 days = days,
+                places = places,
                 name = existing?.name.orEmpty(),
                 note = existing?.note.orEmpty(),
                 url = existing?.url.orEmpty(),
                 address = existing?.address.orEmpty(),
                 category = existing?.category ?: Category.DEFAULT,
                 startTime = existing?.plannedStart ?: startMinute?.let(::minuteToTime),
-                durationMin = existing?.durationMin,
+                // "Thời lượng" always has a value (wheel sheet, no "Bỏ"); 1 giờ by default.
+                durationMin = existing?.durationMin ?: TimelineCalculator.DEFAULT_DURATION_MIN,
                 costs = existing?.takeIf { it.kind == PlaceKind.PLACE }?.estimatedCosts.orEmpty().map { cost ->
                     CostLineInput(nextKey++, cost.label.orEmpty(), "", cost.amount.amount, cost.amount.currency, cost.type)
                 },
@@ -87,6 +95,7 @@ internal class PlaceFormViewModel(
                 isLocked = if (target == null) !permissions.canAddToWishlist else !permissions.canEditItinerary,
             )
             baseCurrency = base
+            pristine = mutableState.value.toDraft()
         }
     }
 
@@ -121,7 +130,16 @@ internal class PlaceFormViewModel(
             PlaceFormIntent.RequestDelete -> mutableState.update { it.copy(confirmDelete = true) }
             PlaceFormIntent.DismissDelete -> mutableState.update { it.copy(confirmDelete = false) }
             PlaceFormIntent.ConfirmDelete -> placeId?.let { id -> write { deps.deletePlace(id) } }
-            PlaceFormIntent.Close -> send(PlaceFormUiEffect.Close)
+            PlaceFormIntent.Close -> {
+                val s = mutableState.value
+                val dirty = !s.isLoading && pristine != null && pristine != s.toDraft()
+                if (dirty && !s.isLocked) mutableState.update { it.copy(showDiscard = true) } else send(PlaceFormUiEffect.Close)
+            }
+            PlaceFormIntent.KeepEditing -> mutableState.update { it.copy(showDiscard = false) }
+            PlaceFormIntent.Discard -> {
+                mutableState.update { it.copy(showDiscard = false) }
+                send(PlaceFormUiEffect.Close)
+            }
         }
     }
 

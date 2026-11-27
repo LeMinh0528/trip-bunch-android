@@ -1,6 +1,7 @@
 package com.capybanana.tripbunch.feature.stats.overview
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.WindowInsets
+import com.capybanana.tripbunch.designsystem.component.navBarClearance
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -26,13 +27,13 @@ import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.BandSegmentedControl
 import com.capybanana.tripbunch.designsystem.component.BrandRootHeader
 import com.capybanana.tripbunch.designsystem.component.CategoryMeterRow
-import com.capybanana.tripbunch.designsystem.component.EmptyState
+import com.capybanana.tripbunch.designsystem.component.EmptyCard
 import com.capybanana.tripbunch.designsystem.component.ErrorState
-import com.capybanana.tripbunch.designsystem.component.GroupedList
 import com.capybanana.tripbunch.designsystem.component.LoadingState
 import com.capybanana.tripbunch.designsystem.component.Panel
 import com.capybanana.tripbunch.designsystem.component.SectionHeader
 import com.capybanana.tripbunch.designsystem.component.SectionHeaderValue
+import com.capybanana.tripbunch.designsystem.component.TripScaffold
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
 import com.capybanana.tripbunch.designsystem.component.showActionMessage
 import com.capybanana.tripbunch.designsystem.format.formatTime
@@ -44,18 +45,23 @@ import com.capybanana.tripbunch.expense.domain.model.StatsPeriod
 import com.capybanana.tripbunch.feature.stats.navigation.StatsDeps
 import com.capybanana.tripbunch.feature.stats.overview.components.PaidCard
 import com.capybanana.tripbunch.feature.stats.overview.components.PeriodStepper
-import com.capybanana.tripbunch.feature.stats.overview.components.TravelCard
 import com.capybanana.tripbunch.feature.stats.overview.components.PreviewData
-import com.capybanana.tripbunch.feature.stats.overview.components.TripSpendingRow
+import com.capybanana.tripbunch.feature.stats.overview.components.TravelCard
+import com.capybanana.tripbunch.feature.stats.overview.components.TripSpendingCard
 import com.capybanana.tripbunch.feature.stats.overview.components.periodLabel
+import com.capybanana.tripbunch.feature.stats.overview.components.periodPhrase
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.TimeZone
 import java.util.Calendar
+import androidx.compose.ui.graphics.Color
+import com.capybanana.tripbunch.designsystem.component.rootHeaderBackground
+import androidx.compose.runtime.key
+import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun SpendingOverviewRoute(deps: StatsDeps, onOpenTripStats: (String) -> Unit) {
     val viewModel = viewModel {
-        SpendingOverviewViewModel(deps.expenseRepository, deps.connectivity, deps.clock, deviceWeekStart())
+        SpendingOverviewViewModel(deps.expenseRepository, deps.connectivity, deps.clock, deviceWeekStart(), deps.defaultCurrency)
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -65,7 +71,7 @@ internal fun SpendingOverviewRoute(deps: StatsDeps, onOpenTripStats: (String) ->
             when (effect) {
                 is SpendingOverviewEffect.OpenTripStats -> onOpenTripStats(effect.tripId)
                 is SpendingOverviewEffect.PeriodLoadFailed -> {
-                    val what = context.getString(R.string.spo_err_period, periodLabel(context, effect.period, effect.start, effect.end))
+                    val what = context.getString(R.string.spo_err_period, periodPhrase(context, effect.period, effect.start, effect.end, state.today))
                     val message = when (effect.code) {
                         ErrorCode.NETWORK -> context.getString(R.string.err_e3_network, what)
                         ErrorCode.RATE_LIMITED -> context.getString(R.string.err_e3_rate_limited, what)
@@ -91,10 +97,13 @@ internal fun SpendingOverviewScreen(
     onIntent: (SpendingOverviewIntent) -> Unit,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    Scaffold(
-        containerColor = TripTheme.colors.background,
-        snackbarHost = { TripSnackbarHost(snackbar) },
+    TripScaffold(
+        modifier = Modifier.rootHeaderBackground(),
+        containerColor = Color.Transparent,
+        // Root tab: content runs under the floating navigation bar, which owns the bottom inset.
+        snackbarHost = { TripSnackbarHost(snackbar, Modifier.padding(bottom = navBarClearance())) },
         topBar = { StatsHeader(state, onIntent) },
+        contentWindowInsets = WindowInsets(0),
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
@@ -133,11 +142,11 @@ private fun StatsHeader(state: SpendingOverviewUiState, onIntent: (SpendingOverv
 
 @Composable
 private fun StatsErrorContent(state: SpendingOverviewUiState, onIntent: (SpendingOverviewIntent) -> Unit) {
-    val label = if (state.start != null && state.end != null) periodLabel(LocalContext.current, state.period, state.start, state.end) else ""
+    val label = if (state.start != null && state.end != null) periodPhrase(LocalContext.current, state.period, state.start, state.end, state.today) else ""
     val retry = { onIntent(SpendingOverviewIntent.Retry) }
     Column(Modifier.fillMaxSize()) {
         when (state.error) {
-            StatsError.NO_CACHE_OFFLINE -> ErrorState(stringResource(R.string.spo_err_no_cache_title, label), stringResource(R.string.spo_need_network), onRetry = retry)
+            StatsError.NO_CACHE_OFFLINE -> ErrorState(stringResource(R.string.spo_err_no_cache_title, label), stringResource(R.string.spo_need_network), illustration = R.drawable.illo_offline, onRetry = retry)
             else -> ErrorState(stringResource(R.string.spo_err_load_title, label), stringResource(R.string.err_load_server_body), onRetry = retry)
         }
     }
@@ -148,64 +157,79 @@ private fun OverviewContent(state: SpendingOverviewUiState, onIntent: (SpendingO
     val overview = requireNotNull(state.overview)
     val spacing = TripTheme.spacing
     LazyColumn(
-        contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.md, bottom = spacing.xl),
+        contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.lg, bottom = spacing.xl + navBarClearance()),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         state.staleSince?.let { since ->
             item(key = "stale") {
                 Text(
                     stringResource(R.string.spo_updated_at, since.formatTime(TimeZone.currentSystemDefault())),
-                    style = TripTheme.typography.caption,
-                    color = TripTheme.colors.onSurfaceMuted,
+                    style = TripTheme.typography.bodySmall,
+                    color = TripTheme.colors.onSurfaceVariant,
                 )
             }
-        }
-        if (overview.isEmpty || state.currency == null) {
-            item(key = "empty") {
-                val label = periodLabel(LocalContext.current, state.period, overview.start, overview.end)
-                EmptyState(icon = TripIcons.Stats, title = stringResource(R.string.spo_empty, label))
-            }
-            return@LazyColumn
         }
         overviewSections(state, onIntent)
     }
 }
 
+/**
+ * No empty state in the middle of Thống kê (DESIGN "trạng thái 0"): every card stays; the paid figure turns
+ * outline, the ticket shows 0, and the two lists become hue empty cards (categories coral, trips blue).
+ */
 private fun LazyListScope.overviewSections(state: SpendingOverviewUiState, onIntent: (SpendingOverviewIntent) -> Unit) {
     val overview = requireNotNull(state.overview)
-    val currency = requireNotNull(state.currency)
+    val currency = state.currency
+    // Order (FR-14): Đã thanh toán → Chuyến đã đi → Theo danh mục → Theo chuyến đi.
     item(key = "paid") {
         PaidCard(
             period = state.period,
             spending = currency,
             currencies = if (state.showCurrencyChip) overview.currencies.map { it.currency } else emptyList(),
             selectedBar = state.selectedBar,
+            today = state.today,
             onCurrencySelected = { onIntent(SpendingOverviewIntent.CurrencySelected(it)) },
             onBarSelected = { onIntent(SpendingOverviewIntent.BarSelected(it)) },
+            isEmpty = overview.isEmpty,
         )
     }
     item(key = "travel") { TravelCard(overview.travel) }
-    if (currency.byCategory.isNotEmpty()) {
-        item(key = "category-header") {
-            SectionHeader(stringResource(R.string.spo_by_category)) { SectionHeaderValue(stringResource(R.string.spo_my_share)) }
-        }
-        item(key = "categories") {
-            Panel { currency.byCategory.forEach { CategoryMeterRow(it.category, it.amount, it.percent) } }
+    item(key = "category-header") {
+        SectionHeader(stringResource(R.string.spo_by_category)) { SectionHeaderValue(stringResource(R.string.spo_my_share)) }
+    }
+    val categories = currency.byCategory
+    item(key = "categories") {
+        if (categories.isEmpty()) {
+            val label = periodPhrase(LocalContext.current, state.period, overview.start, overview.end, state.today)
+            EmptyCard(stringResource(R.string.spo_empty_categories, label), R.drawable.illo_stats_empty_expenses_mini, TripTheme.hues.coral)
+        } else {
+            Panel { categories.forEach { CategoryMeterRow(it.category, it.amount, it.percent) } }
         }
     }
     // Trips of every currency, newest first; each row is in its trip's own base currency (FR-EXP-25).
     val trips = overview.currencies.flatMap { it.trips }.sortedByDescending { it.startDate }
-    if (trips.isNotEmpty()) {
-        item(key = "trip-header") {
-            SectionHeader(stringResource(R.string.spo_by_trip)) { SectionHeaderValue(stringResource(R.string.spo_trip_count, trips.size)) }
+    item(key = "trip-header") {
+        SectionHeader(stringResource(R.string.spo_by_trip)) {
+            // "0 chuyến" too (FR-13).
+            SectionHeaderValue(pluralStringResource(R.plurals.spo_trip_count, trips.size, trips.size))
         }
-        item(key = "trips") {
-            GroupedList(trips) { trip ->
-                TripSpendingRow(trip, Modifier.clickable { onIntent(SpendingOverviewIntent.TripTapped(trip.tripId.value)) })
+    }
+    item(key = "trips") {
+        if (trips.isEmpty()) {
+            val label = periodPhrase(LocalContext.current, state.period, overview.start, overview.end, state.today)
+            EmptyCard(stringResource(R.string.spo_empty, label), R.drawable.illo_stats_empty_trips_mini, TripTheme.hues.blue)
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(TRIP_CARD_GAP)) {
+                trips.forEach { trip ->
+                    key(trip.tripId.value) { TripSpendingCard(trip, state.period, onClick = { onIntent(SpendingOverviewIntent.TripTapped(trip.tripId.value)) }) }
+                }
             }
         }
     }
 }
+
+/** Wireframe `.tscs`: trip cards 10dp apart. */
+private val TRIP_CARD_GAP = 10.dp
 
 @TripPreviews
 @Composable

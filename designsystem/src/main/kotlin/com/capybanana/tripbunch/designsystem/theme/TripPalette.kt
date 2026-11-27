@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import com.capybanana.tripbunch.core.model.Category
 import com.capybanana.tripbunch.core.model.CategoryGroup
 import com.capybanana.tripbunch.core.model.TripColor
@@ -11,8 +12,20 @@ import com.capybanana.tripbunch.core.model.TripIcon
 import com.capybanana.tripbunch.core.model.TripIconGroup
 import com.capybanana.tripbunch.designsystem.R
 
-/** Strong trip colour: calendar bars, swatches. Values are proposals in tokens.json (`color.trip`). */
-fun TripColor.color(): Color = when (this) {
+/**
+ * Strong trip colour: calendar bars, swatches. Values are proposals in tokens.json (`color.trip`); in dark the two
+ * colours close to the background (graphite, slate) are lifted (`color.trip.dark`).
+ */
+@Composable
+fun TripColor.color(): Color = if (TripTheme.colors.isDark) darkColor() ?: lightColor() else lightColor()
+
+private fun TripColor.darkColor(): Color? = when (this) {
+    TripColor.SLATE -> Tokens.TripDark.slate
+    TripColor.GRAPHITE -> Tokens.TripDark.graphite
+    else -> null
+}
+
+private fun TripColor.lightColor(): Color = when (this) {
     TripColor.RED -> Tokens.Trip.red
     TripColor.ORANGE -> Tokens.Trip.orange
     TripColor.AMBER -> Tokens.Trip.amber
@@ -35,9 +48,69 @@ fun TripColor.color(): Color = when (this) {
     TripColor.GRAPHITE -> Tokens.Trip.graphite
 }
 
-/** Pale tint behind the trip icon: 16% of the trip colour over surface (`containerMix`). */
+/** Trip icon tile: 16% of the trip colour over the card (white); dark 26% over the dark card (`color.usage.tripIcon`). */
 @Composable
-fun TripColor.containerColor(): Color = color().copy(alpha = Tokens.Trip.CONTAINER_ALPHA).compositeOver(TripTheme.colors.surface)
+fun TripColor.containerColor(): Color {
+    val colors = TripTheme.colors
+    val alpha = if (colors.isDark) Tokens.Trip.CONTAINER_ALPHA_DARK else Tokens.Trip.CONTAINER_ALPHA
+    return color().copy(alpha = alpha).compositeOver(colors.card)
+}
+
+/** Trip icon glyph: 72% trip colour + 28% black; dark 62% + 38% white (≥ 3:1 even for yellow / lime). */
+@Composable
+fun TripColor.glyphColor(): Color =
+    if (TripTheme.colors.isDark) lerp(Color.White, color(), Tokens.Trip.GLYPH_MIX_DARK)
+    else lerp(Color.Black, color(), Tokens.Trip.GLYPH_MIX)
+
+/**
+ * Month-calendar event bar (background, ink). Light: the trip icon tint + the trip colour darkened 45%.
+ * Dark (hifi-dark.css `.mcal .ev`): ~31% trip colour over surfaceContainerLow + light ink (`calendarBarDark.text`
+ * where tokens give it, else 30% colour into white), ≥ 7.7:1.
+ */
+@Composable
+fun TripColor.calendarBarColors(): Pair<Color, Color> {
+    val colors = TripTheme.colors
+    if (!colors.isDark) return containerColor() to lerp(color(), Color.Black, BAR_INK_DARKEN)
+    val ink = when (this) {
+        TripColor.BLUE -> Tokens.TripDark.blueBarText
+        TripColor.ORANGE -> Tokens.TripDark.orangeBarText
+        TripColor.GREEN -> Tokens.TripDark.greenBarText
+        TripColor.PURPLE -> Tokens.TripDark.purpleBarText
+        else -> lerp(Color.White, color(), DARK_BAR_INK_MIX)
+    }
+    return color().copy(alpha = DARK_BAR_MIX).compositeOver(colors.surfaceContainerLow) to ink
+}
+
+// Derived colours of hifi-dark.css that tokens.json gives only in words (color.trip.calendarBarDark).
+private const val BAR_INK_DARKEN = 0.45f
+private const val DARK_BAR_MIX = 0.31f
+private const val DARK_BAR_INK_MIX = 0.3f
+
+/**
+ * Identity hue of a category thumb (tokens.json `hue.categoryMap`: food coral, drink pink, lodging violet,
+ * transport blue, sightseeing green, market pink, ticket amber, other teal).
+ */
+@Composable
+fun Category.hue(): TripHue {
+    val hues = TripTheme.hues
+    return when (this) {
+        Category.FOOD -> hues.coral
+        Category.DRINKS, Category.COFFEE, Category.GROCERIES, Category.SHOPPING, Category.GIFT -> hues.pink
+        Category.STAY -> hues.violet
+        Category.FLIGHT, Category.COACH, Category.TRANSPORT, Category.RENTAL, Category.FUEL -> hues.blue
+        Category.SIGHT, Category.TOUR -> hues.green
+        Category.ENTERTAINMENT, Category.ACTIVITY -> hues.amber
+        Category.SPA, Category.HEALTH, Category.LAUNDRY, Category.TELECOM, Category.VISA, Category.INSURANCE,
+        Category.TIPS, Category.FEES, Category.OTHER -> hues.teal
+    }
+}
+
+/** Fixed identity hue of a person (avatar), from a stable key such as the member id. */
+@Composable
+fun personHue(key: String): TripHue {
+    val all = TripTheme.hues.all
+    return all[Math.floorMod(key.hashCode(), all.size)]
+}
 
 @StringRes
 fun TripColor.labelRes(): Int = when (this) {
@@ -61,53 +134,6 @@ fun TripColor.labelRes(): Int = when (this) {
     TripColor.BROWN -> R.string.trf_color_brown
     TripColor.SLATE -> R.string.trf_color_slate
     TripColor.GRAPHITE -> R.string.trf_color_graphite
-}
-
-/**
- * Trip icon glyph. TODO(design): emoji are placeholders from wireframe 03; replace with the Design System artwork.
- * Emoji here are user-chosen content, not UI icons (DESIGN "Don't use emoji as UI icons").
- */
-fun TripIcon.glyph(): String = when (this) {
-    TripIcon.PLANE -> "✈️"
-    TripIcon.CAR -> "🚗"
-    TripIcon.MOTORBIKE -> "🛵"
-    TripIcon.BUS -> "🚌"
-    TripIcon.TRAIN -> "🚆"
-    TripIcon.SHIP -> "🚢"
-    TripIcon.BICYCLE -> "🚲"
-    TripIcon.CABLE_CAR -> "🚠"
-    TripIcon.BEACH -> "🏖️"
-    TripIcon.ISLAND -> "🏝️"
-    TripIcon.MOUNTAIN -> "⛰️"
-    TripIcon.SNOW -> "❄️"
-    TripIcon.FOREST -> "🌲"
-    TripIcon.LAKE -> "🏞️"
-    TripIcon.DESERT -> "🏜️"
-    TripIcon.COUNTRYSIDE -> "🌾"
-    TripIcon.CITY -> "🏙️"
-    TripIcon.TEMPLE -> "🛕"
-    TripIcon.CASTLE -> "🏰"
-    TripIcon.AMUSEMENT_PARK -> "🎡"
-    TripIcon.CAMPING -> "⛺"
-    TripIcon.HIKING -> "🥾"
-    TripIcon.BACKPACK -> "🎒"
-    TripIcon.FOOD -> "🍜"
-    TripIcon.COFFEE -> "☕"
-    TripIcon.SHOPPING -> "🛍️"
-    TripIcon.DIVING -> "🤿"
-    TripIcon.FISHING -> "🎣"
-    TripIcon.SKI -> "⛷️"
-    TripIcon.GOLF -> "⛳"
-    TripIcon.SPA -> "💆"
-    TripIcon.CAMERA -> "📷"
-    TripIcon.PARTY -> "🎉"
-    TripIcon.BIRTHDAY -> "🎂"
-    TripIcon.HONEYMOON -> "💑"
-    TripIcon.FAMILY -> "👨‍👩‍👧"
-    TripIcon.BUSINESS -> "💼"
-    TripIcon.GRADUATION -> "🎓"
-    TripIcon.LUNAR_NEW_YEAR -> "🧧"
-    TripIcon.CHRISTMAS -> "🎄"
 }
 
 @StringRes

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.capybanana.tripbunch.designsystem.R
+import com.capybanana.tripbunch.designsystem.component.FooterBar
 import com.capybanana.tripbunch.designsystem.component.StateIllustration
 import com.capybanana.tripbunch.designsystem.component.TripButton
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
@@ -44,6 +45,7 @@ import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
+import com.capybanana.tripbunch.designsystem.theme.tripShadow
 import kotlinx.coroutines.launch
 
 /**
@@ -65,23 +67,23 @@ internal fun ForceUpdateRoute(packageName: String) {
 
 @Composable
 internal fun ForceUpdateScreen(onUpdate: () -> Unit, snackbar: SnackbarHostState = remember { SnackbarHostState() }) {
-    Box(Modifier.fillMaxSize().background(TripTheme.colors.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Column(Modifier.fillMaxSize().padding(TripTheme.spacing.lg)) {
+    Box(Modifier.fillMaxSize().background(TripTheme.colors.surface).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Column(Modifier.fillMaxSize()) {
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(TripTheme.spacing.lg),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md, Alignment.CenterVertically),
             ) {
                 AppLogo()
                 Text(
                     stringResource(R.string.upd_title),
-                    style = TripTheme.typography.title,
+                    style = TripTheme.typography.titleLarge,
                     color = TripTheme.colors.onSurface,
                     modifier = Modifier.semantics { heading() },
                 )
-                Text(stringResource(R.string.upd_body), style = TripTheme.typography.body, color = TripTheme.colors.onSurfaceMuted, textAlign = TextAlign.Center)
+                Text(stringResource(R.string.upd_body), style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant, textAlign = TextAlign.Center)
             }
-            TripButton(stringResource(R.string.upd_button), onUpdate, Modifier.fillMaxWidth())
+            FooterBar { TripButton(stringResource(R.string.upd_button), onUpdate, Modifier.fillMaxWidth()) }
         }
         TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
@@ -94,9 +96,10 @@ private fun AppLogo() {
         runCatching { context.packageManager.getApplicationIcon(context.packageName).toBitmap().asImageBitmap() }.getOrNull()
     }
     if (bitmap == null) {
-        StateIllustration(TripIcons.PlaneTakeoff)
+        StateIllustration(R.drawable.illo_empty_trips)
     } else {
-        Image(bitmap, contentDescription = null, modifier = Modifier.size(88.dp).clip(RoundedCornerShape(percent = 22)))
+        val shape = RoundedCornerShape(percent = 22)
+        Image(bitmap, contentDescription = null, modifier = Modifier.size(88.dp).tripShadow(TripTheme.elevation.appIcon, shape).clip(shape))
     }
 }
 

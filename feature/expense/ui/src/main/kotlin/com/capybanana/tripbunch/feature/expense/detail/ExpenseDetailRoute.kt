@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +26,7 @@ import com.capybanana.tripbunch.designsystem.component.ErrorState
 import com.capybanana.tripbunch.designsystem.component.LoadingState
 import com.capybanana.tripbunch.designsystem.component.StateAction
 import com.capybanana.tripbunch.designsystem.component.TopBarIconButton
+import com.capybanana.tripbunch.designsystem.component.TripScaffold
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
 import com.capybanana.tripbunch.designsystem.component.TripTopBar
 import com.capybanana.tripbunch.designsystem.component.showActionMessage
@@ -72,7 +72,7 @@ internal fun ExpenseDetailEntry(route: ExpenseDetailRoute, deps: ExpenseDeps, on
 internal fun ExpenseDetailScreen(state: ExpenseDetailUiState, snackbar: SnackbarHostState, onIntent: (ExpenseDetailIntent) -> Unit) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val expense = state.expense
-    Scaffold(
+    TripScaffold(
         topBar = {
             TripTopBar(
                 title = expense?.title.orEmpty(),
@@ -86,7 +86,6 @@ internal fun ExpenseDetailScreen(state: ExpenseDetailUiState, snackbar: Snackbar
             )
         },
         snackbarHost = { TripSnackbarHost(snackbar) },
-        containerColor = TripTheme.colors.background,
     ) { padding ->
         val trip = state.trip
         when {
@@ -94,7 +93,7 @@ internal fun ExpenseDetailScreen(state: ExpenseDetailUiState, snackbar: Snackbar
             state.deleted || expense == null || trip == null -> ErrorState(
                 title = stringResource(R.string.exd_err_deleted),
                 body = stringResource(R.string.exd_err_deleted_body),
-                icon = TripIcons.Receipt,
+                illustration = R.drawable.illo_empty_expenses,
                 modifier = Modifier.padding(padding),
                 secondaryAction = StateAction(stringResource(R.string.action_back), { onIntent(ExpenseDetailIntent.Back) }),
             )
@@ -108,7 +107,7 @@ internal fun ExpenseDetailScreen(state: ExpenseDetailUiState, snackbar: Snackbar
                     stringResource(R.string.exd_created_by, state.nameOf(expense.createdBy)),
                     expense.note?.let { stringResource(R.string.exd_note_line, it) },
                 ).joinToString(SEP)
-                Text(meta, style = TripTheme.typography.caption, color = TripTheme.colors.onSurfaceMuted)
+                Text(meta, style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant)
                 RevisionsBlock(state.revisions, trip.timeZone) { onIntent(ExpenseDetailIntent.RetryRevisions) }
             }
         }

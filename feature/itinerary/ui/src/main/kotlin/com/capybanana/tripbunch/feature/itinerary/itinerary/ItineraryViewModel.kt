@@ -62,7 +62,8 @@ internal class ItineraryViewModel(private val tripId: TripId, private val deps: 
             is ItineraryIntent.SelectMode -> local.update { it.copy(viewMode = intent.mode) }
             is ItineraryIntent.SelectDay -> local.update { it.copy(selectedDayIndex = intent.index) }
             is ItineraryIntent.OpenDayFromOverview ->
-                local.update { it.copy(viewMode = ItineraryViewMode.DAY, selectedDayIndex = intent.index) }
+                local.update { it.copy(viewMode = ItineraryViewMode.DAY, selectedDayIndex = intent.index, sheet = null) }
+            is ItineraryIntent.OpenDaySheet -> showSheet(ItinerarySheet.Day(intent.index))
             ItineraryIntent.OpenWishlist -> {
                 dismiss()
                 send(ItineraryUiEffect.OpenWishlist)
@@ -90,8 +91,8 @@ internal class ItineraryViewModel(private val tripId: TripId, private val deps: 
             is ItineraryIntent.RequestSetTime -> showSheet(ItinerarySheet.SetTime(intent.place))
             is ItineraryIntent.SetTime -> write { deps.movePlaces(listOf(intent.place.id), intent.place.dayId, intent.time) }
             is ItineraryIntent.RequestMoveToDay -> showSheet(ItinerarySheet.MoveToDay(intent.place))
-            is ItineraryIntent.MoveToDay ->
-                write { deps.movePlaces(listOf(intent.place.id), intent.dayId, intent.place.plannedStart.takeIf { intent.dayId != null }) }
+            // "Về Muốn đi" keeps the start too: it comes back with the item when it is scheduled again (SCR-005 ITI-04).
+            is ItineraryIntent.MoveToDay -> write { deps.movePlaces(listOf(intent.place.id), intent.dayId, intent.place.plannedStart) }
             ItineraryIntent.DismissSheet -> dismiss()
             ItineraryIntent.AddDay -> addDay()
             ItineraryIntent.SetTripDates -> send(ItineraryUiEffect.EditTripDates)

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.capybanana.tripbunch.core.model.SyncStatus
 import com.capybanana.tripbunch.designsystem.R
@@ -27,7 +28,7 @@ fun SyncBadge(status: SyncStatus, modifier: Modifier = Modifier) {
 }
 
 /**
- * Trip-level badge inside the band: "{n} mục chờ đồng bộ", or "Đồng bộ đang dừng" when the queue head was rejected.
+ * Trip-level tag in the trip hero (header band): "{n} mục chờ đồng bộ", or "Đồng bộ đang dừng" when the queue head was rejected.
  * Hidden by the caller when nothing is pending. Tap → SCR-025.
  */
 @Composable
@@ -35,12 +36,12 @@ fun TripSyncChip(pendingCount: Int, isPaused: Boolean, onClick: () -> Unit, modi
     val text = if (isPaused) {
         stringResource(R.string.syn_badge_paused)
     } else {
-        stringResource(R.string.syn_badge_total, pendingCount)
+        pluralStringResource(R.plurals.syn_badge_total, pendingCount, pendingCount)
     }
     TripTag(
         text = text,
         icon = if (isPaused) TripIcons.CloudOff else TripIcons.Sync,
-        tone = TagTone.OnBrand,
+        tone = if (isPaused) TagTone.Warning else TagTone.Neutral,
         modifier = modifier.clickableTag(onClick),
     )
 }

@@ -27,8 +27,8 @@ internal object PreviewData {
     )
 
     val requests = listOf(
-        RequestItem(JoinRequestId("r1"), "Thảo Nguyễn", "Lan", null, Clock.System.now() - 5.minutes, sharesPlaceholder = true),
-        RequestItem(JoinRequestId("r2"), "Khoa Trần", null, "Khoa", Clock.System.now() - 1.hours, sharesPlaceholder = false),
+        RequestItem(JoinRequestId("r1"), "Thảo Nguyễn", "Lan", null, Clock.System.now() - 5.minutes),
+        RequestItem(JoinRequestId("r2"), "Khoa Trần", null, "Khoa", Clock.System.now() - 1.hours),
     )
 
     val ownerContent = MembersUiState(isLoading = false, tripTitle = "Đà Lạt cuối tuần", joinUrl = JOIN_URL, isOwner = true, members = members, requests = requests)

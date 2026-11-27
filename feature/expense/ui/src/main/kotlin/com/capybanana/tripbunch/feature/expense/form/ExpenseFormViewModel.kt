@@ -6,6 +6,7 @@ import com.capybanana.tripbunch.core.model.Category
 import com.capybanana.tripbunch.core.model.CurrencyCode
 import com.capybanana.tripbunch.core.model.ExpenseId
 import com.capybanana.tripbunch.core.model.TripId
+import com.capybanana.tripbunch.core.money.Decimal
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.format.MoneyFormat
 import com.capybanana.tripbunch.expense.domain.isSinglePerson
@@ -44,6 +45,8 @@ internal class ExpenseFormViewModel(
 
     private var trip: Trip? = null
     private var existing: Expense? = null
+    /** The fx fields when the user started typing a rate; restored by [ExpenseFormIntent.FxEditEnded]. */
+    private var fxBeforeEdit: ExpenseFormUiState? = null
     private val drafts = ExpenseDraftBuilder(locale)
 
     init {
@@ -132,15 +135,30 @@ internal class ExpenseFormViewModel(
     }
 
     fun onIntent(intent: ExpenseFormIntent) {
+        val isEdit = intent !is ExpenseFormIntent.Save && intent !is ExpenseFormIntent.Close &&
+            intent !is ExpenseFormIntent.KeepEditing && intent !is ExpenseFormIntent.Discard &&
+            intent !is ExpenseFormIntent.FxEditEnded
+        if (isEdit) mutableState.update { it.copy(dirty = true) }
         when (intent) {
             is ExpenseFormIntent.SetKind -> edit { it.copy(kind = intent.kind) }
             is ExpenseFormIntent.SetTitle -> edit { it.copy(title = intent.text, titleTouched = true) }
             is ExpenseFormIntent.SetAmount -> edit { it.copy(amountText = intent.text) }
             is ExpenseFormIntent.SelectCurrency -> {
+                fxBeforeEdit = null
                 edit { it.copy(currency = intent.currency, fxText = "", fxSource = FxSource.MANUAL, fxReferenceDate = null) }
                 applyDefaultRate(intent.currency)
             }
-            is ExpenseFormIntent.SetFx -> edit { it.copy(fxText = intent.text, fxSource = FxSource.MANUAL, fxReferenceDate = null) }
+            is ExpenseFormIntent.SetFx -> {
+                if (fxBeforeEdit == null) fxBeforeEdit = mutableState.value
+                edit { it.copy(fxText = intent.text, fxSource = FxSource.MANUAL, fxReferenceDate = null) }
+            }
+            ExpenseFormIntent.FxEditEnded -> {
+                val before = fxBeforeEdit?.takeIf { isValidRate(it.fxText) }
+                fxBeforeEdit = null
+                if (before != null && !isValidRate(mutableState.value.fxText)) {
+                    edit { it.copy(fxText = before.fxText, fxSource = before.fxSource, fxReferenceDate = before.fxReferenceDate) }
+                }
+            }
             is ExpenseFormIntent.SelectCategory -> edit { it.copy(category = intent.category) }
             is ExpenseFormIntent.SetDate -> edit { it.copy(spentDate = intent.date) }
             is ExpenseFormIntent.SetTime -> edit { it.copy(spentTime = intent.time) }
@@ -157,9 +175,19 @@ internal class ExpenseFormViewModel(
             is ExpenseFormIntent.SetCustomInput -> edit { it.copy(customInputs = it.customInputs + (intent.memberId to intent.text)) }
             is ExpenseFormIntent.SetNote -> edit { it.copy(note = intent.text) }
             ExpenseFormIntent.Save -> save()
-            ExpenseFormIntent.Close -> Unit
+            ExpenseFormIntent.Close -> {
+                val s = mutableState.value
+                if (s.dirty && !s.unavailable) mutableState.update { it.copy(showDiscard = true) } else viewModelScope.launch { effects.send(ExpenseFormUiEffect.Closed) }
+            }
+            ExpenseFormIntent.KeepEditing -> mutableState.update { it.copy(showDiscard = false) }
+            ExpenseFormIntent.Discard -> {
+                mutableState.update { it.copy(showDiscard = false) }
+                viewModelScope.launch { effects.send(ExpenseFormUiEffect.Closed) }
+            }
         }
     }
+
+    private fun isValidRate(text: String): Boolean = (Decimal.parse(text)?.unscaled ?: 0L) > 0L
 
     private fun edit(change: (ExpenseFormUiState) -> ExpenseFormUiState) = mutableState.update { recompute(change(it)) }
 

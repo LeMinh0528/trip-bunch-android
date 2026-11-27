@@ -7,8 +7,10 @@ import com.capybanana.tripbunch.core.model.DayId
 import com.capybanana.tripbunch.core.model.Money
 import com.capybanana.tripbunch.itinerary.domain.PlaceDraftError
 import com.capybanana.tripbunch.itinerary.domain.PlaceRules
+import com.capybanana.tripbunch.itinerary.domain.TimelineCalculator
 import com.capybanana.tripbunch.itinerary.domain.model.CostType
 import com.capybanana.tripbunch.itinerary.domain.model.EstimatedCost
+import com.capybanana.tripbunch.itinerary.domain.model.Place
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceDraft
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
 import com.capybanana.tripbunch.itinerary.domain.model.TripDay
@@ -49,6 +51,8 @@ internal data class PlaceFormUiState(
     val canChooseTarget: Boolean = false,
     val targetDayId: DayId? = null,
     val days: List<TripDay> = emptyList(),
+    /** All places of the trip, for where the start wheel opens (TimelineCalculator.suggestedStart). */
+    val places: List<Place> = emptyList(),
     val name: String = "",
     val note: String = "",
     val url: String = "",
@@ -63,9 +67,12 @@ internal data class PlaceFormUiState(
     val isLocked: Boolean = false,
     val sheet: PlaceFormSheet? = null,
     val confirmDelete: Boolean = false,
+    /** "Bỏ mục đang nhập?" / "Bỏ thay đổi?" on × / Back with unsaved input (SCR-007, wireframe 05). */
+    val showDiscard: Boolean = false,
 ) {
     val isWishlistTarget: Boolean get() = targetDayId == null
     val targetDay: TripDay? get() = days.firstOrNull { it.id == targetDayId }
+    val suggestedStart: LocalTime get() = TimelineCalculator.suggestedStart(places, targetDayId)
 
     fun toDraft(): PlaceDraft = when (kind) {
         PlaceKind.BUDGET_ITEM -> PlaceDraft(
@@ -82,7 +89,7 @@ internal data class PlaceFormUiState(
             category = category,
             address = address.trim().ifEmpty { null },
             dayId = targetDayId,
-            plannedStart = startTime.takeIf { targetDayId != null },
+            plannedStart = startTime,
             durationMin = durationMin,
             estimatedCosts = costs.map { it.toCost(withLabel = true) },
         )
@@ -115,6 +122,8 @@ internal sealed interface PlaceFormIntent {
     data object ConfirmDelete : PlaceFormIntent
     data object DismissDelete : PlaceFormIntent
     data object Close : PlaceFormIntent
+    data object KeepEditing : PlaceFormIntent
+    data object Discard : PlaceFormIntent
 }
 
 internal sealed interface PlaceFormUiEffect {

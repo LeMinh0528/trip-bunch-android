@@ -14,27 +14,30 @@ import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 
-/** Sentence-case muted label above a panel ("Từng người", "Cách chia"), with an optional right side. */
+/**
+ * Group heading above a list / card (wireframe `.k`: Title Small, primary, 8dp above, nothing below — the parent's
+ * 8dp gap separates it from the card) ("Từng người", "Cách chia"), with an optional right side.
+ */
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: (@Composable RowScope.() -> Unit)? = null) {
     Row(
-        modifier.fillMaxWidth().padding(top = TripTheme.spacing.sm, bottom = TripTheme.spacing.xs),
+        modifier.fillMaxWidth().padding(top = TripTheme.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
-            style = TripTheme.typography.label,
-            color = TripTheme.colors.onSurfaceMuted,
+            style = TripTheme.typography.titleSmall,
+            color = TripTheme.colors.primary,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
         trailing?.invoke(this)
     }
 }
 
-/** Right side of [SectionHeader] as plain muted text ("Còn lại", "2 trip"). */
+/** Right side of [SectionHeader] ("Còn lại", "2 chuyến"): wireframe draws it as a second `.k` (Title Small, primary). */
 @Composable
 fun SectionHeaderValue(text: String) {
-    Text(text, style = TripTheme.typography.label, color = TripTheme.colors.onSurfaceMuted)
+    Text(text, style = TripTheme.typography.titleSmall, color = TripTheme.colors.primary)
 }
 
 @TripPreviews

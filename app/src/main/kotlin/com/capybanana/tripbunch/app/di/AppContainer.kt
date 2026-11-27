@@ -2,6 +2,7 @@ package com.capybanana.tripbunch.app.di
 
 import android.content.Context
 import com.capybanana.tripbunch.app.BuildConfig
+import com.capybanana.tripbunch.core.model.CurrencyCode
 import com.capybanana.tripbunch.core.sync.DiscardPendingChangeUseCase
 import com.capybanana.tripbunch.core.sync.syncRepository
 import com.capybanana.tripbunch.expense.data.expenseRepository
@@ -47,6 +48,7 @@ import com.capybanana.tripbunch.trip.domain.CancelJoinRequestUseCase
 import com.capybanana.tripbunch.trip.domain.CreateTripUseCase
 import com.capybanana.tripbunch.trip.domain.DeleteTripUseCase
 import com.capybanana.tripbunch.trip.domain.EndTripUseCase
+import com.capybanana.tripbunch.trip.domain.InviteLinkParser
 import com.capybanana.tripbunch.trip.domain.LeaveTripUseCase
 import com.capybanana.tripbunch.trip.domain.MergePlaceholderUseCase
 import com.capybanana.tripbunch.trip.domain.ObserveTripListUseCase
@@ -62,6 +64,9 @@ import com.capybanana.tripbunch.trip.domain.UnarchiveTripUseCase
 import com.capybanana.tripbunch.trip.domain.UnassignMemberUseCase
 import com.capybanana.tripbunch.trip.domain.UpdateFxRateUseCase
 import com.capybanana.tripbunch.trip.domain.UpdateTripUseCase
+import com.capybanana.tripbunch.trip.domain.TripRepository
+import com.capybanana.tripbunch.trip.domain.model.TripDraft
+import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.user.data.appPreferencesRepository
 import com.capybanana.tripbunch.user.data.userRepository
 import com.capybanana.tripbunch.user.domain.DeleteAccountUseCase
@@ -75,6 +80,7 @@ import com.capybanana.tripbunch.user.domain.UpdateDisplayNameUseCase
 import com.capybanana.tripbunch.user.domain.UpdateLanguageUseCase
 import com.capybanana.tripbunch.user.domain.UpgradeGuestUseCase
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.Clock
 
 /**
@@ -82,19 +88,24 @@ import kotlinx.datetime.Clock
  * ponytail: one flat container; move to Hilt / per-feature containers when this graph gets hard to read.
  * TODO(api): swap the in-memory data builders for Room + generated OpenAPI client (:core:database, :core:network).
  */
-class AppContainer(context: Context, scope: CoroutineScope) {
+class AppContainer(context: Context, scope: CoroutineScope, val environment: AppEnvironment) {
     private val clock: Clock = Clock.System
+    val inviteLinks = InviteLinkParser(environment.webBaseUrl)
     private val connectivity = connectivityFlow(context.applicationContext, scope)
 
     // Data (in-memory placeholders).
     val userRepository = userRepository(clock)
     val preferences = appPreferencesRepository()
-    private val trip = tripData(clock)
-    private val tripRepository = trip.trips
+    private val trip = tripData(inviteLinks, clock, debugSamples = BuildConfig.DEBUG)
+    // TODO(api): the server moves places off dropped days itself and returns them in updateTrip's `moved_to_wishlist`.
+    private val tripRepository: TripRepository = object : TripRepository by trip.trips {
+        override suspend fun updateTrip(tripId: TripId, draft: TripDraft): List<String> =
+            trip.trips.updateTrip(tripId, draft) + itineraryRepository.applyDateChange(tripId)
+    }
     private val memberRepository = trip.members
     private val joinRepository = trip.join
     private val itineraryRepository = itineraryRepository(tripRepository, clock)
-    private val expenseRepository = expenseRepository(clock)
+    private val expenseRepository = expenseRepository(clock, debugSamples = BuildConfig.DEBUG)
     private val settlementRepository = settlementRepository(clock)
     private val historyRepository = historyRepository(clock)
     private val syncRepository = syncRepository(clock)
@@ -139,6 +150,7 @@ class AppContainer(context: Context, scope: CoroutineScope) {
         observeTripList = ObserveTripListUseCase(tripRepository, clock),
         createTrip = CreateTripUseCase(tripRepository),
         updateTrip = UpdateTripUseCase(tripRepository),
+        previewDateChange = itineraryRepository::previewDateChange,
         deleteTrip = DeleteTripUseCase(tripRepository),
         setFavorite = SetTripFavoriteUseCase(tripRepository),
         startTrip = StartTripUseCase(tripRepository),
@@ -207,6 +219,7 @@ class AppContainer(context: Context, scope: CoroutineScope) {
         sendJoinRequest = SendJoinRequestUseCase(joinRepository),
         cancelJoinRequest = CancelJoinRequestUseCase(joinRepository),
         connectivity = connectivity,
+        inviteLinks = inviteLinks,
     )
 
     val historyDeps = HistoryDeps(
@@ -216,7 +229,12 @@ class AppContainer(context: Context, scope: CoroutineScope) {
         connectivity = connectivity,
     )
 
-    val statsDeps = StatsDeps(expenseRepository = expenseRepository, connectivity = connectivity, clock = clock)
+    val statsDeps = StatsDeps(
+        expenseRepository = expenseRepository,
+        connectivity = connectivity,
+        clock = clock,
+        defaultCurrency = userRepository.observeCurrentUser().map { it?.defaultCurrency ?: CurrencyCode.VND },
+    )
 
     val syncDeps = SyncDeps(
         syncRepository = syncRepository,

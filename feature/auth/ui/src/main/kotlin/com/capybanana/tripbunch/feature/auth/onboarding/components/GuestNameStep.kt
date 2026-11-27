@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -21,7 +22,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.ErrorBox
 import com.capybanana.tripbunch.designsystem.component.OfflineNote
-import com.capybanana.tripbunch.designsystem.component.TopBarIconButton
+import com.capybanana.tripbunch.designsystem.component.TripTopBar
+import com.capybanana.tripbunch.designsystem.component.FooterBar
 import com.capybanana.tripbunch.designsystem.component.TripBanner
 import com.capybanana.tripbunch.designsystem.component.TripButton
 import com.capybanana.tripbunch.designsystem.component.TripTextField
@@ -37,14 +39,15 @@ import com.capybanana.tripbunch.user.domain.model.DisplayNameRules
 @Composable
 internal fun GuestNameStep(state: OnboardingUiState, onIntent: (OnboardingIntent) -> Unit) {
     Column(Modifier.fillMaxSize().imePadding()) {
-        TopBarIconButton(TripIcons.Back, stringResource(R.string.action_back), { onIntent(OnboardingIntent.BackClicked) })
+        TripTopBar("", { onIntent(OnboardingIntent.BackClicked) }, containerColor = Color.Transparent)
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = TripTheme.spacing.lg),
+            Modifier.weight(1f).verticalScroll(rememberScrollState())
+                .padding(start = TripTheme.spacing.lg, end = TripTheme.spacing.lg, top = TripTheme.spacing.xs, bottom = TripTheme.spacing.lg),
             verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
         ) {
             Text(
                 stringResource(R.string.onb_guest_title),
-                style = TripTheme.typography.headline,
+                style = TripTheme.typography.headlineMedium,
                 color = TripTheme.colors.onSurface,
                 modifier = Modifier.semantics { heading() },
             )
@@ -52,14 +55,15 @@ internal fun GuestNameStep(state: OnboardingUiState, onIntent: (OnboardingIntent
                 value = state.displayName,
                 onValueChange = { onIntent(OnboardingIntent.NameChanged(it.take(DisplayNameRules.MAX_LENGTH + 1))) },
                 label = stringResource(R.string.onb_display_name_label),
-                placeholder = stringResource(R.string.onb_display_name_placeholder),
+                placeholder = stringResource(R.string.onb_display_name_hint),
                 counter = "${state.displayName.trim().length} / ${DisplayNameRules.MAX_LENGTH}",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onIntent(OnboardingIntent.ContinueClicked) }),
+                modifier = Modifier.padding(top = TripTheme.spacing.md),
             )
             TripBanner(stringResource(R.string.onb_guest_note))
         }
-        Column(Modifier.padding(TripTheme.spacing.lg), verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
+        FooterBar {
             state.failure?.let { ErrorBox(stringResource(R.string.onb_err_guest_title), stringResource(it.guestReason), icon = TripIcons.WifiOff) }
             if (!state.isOnline) OfflineNote(stringResource(R.string.onb_error_offline))
             TripButton(

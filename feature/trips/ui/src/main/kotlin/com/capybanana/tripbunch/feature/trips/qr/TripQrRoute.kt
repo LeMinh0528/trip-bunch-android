@@ -11,6 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.capybanana.tripbunch.designsystem.component.FooterBar
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,44 +70,52 @@ internal fun TripQrRoute(viewModel: TripQrViewModel, onClose: () -> Unit) {
 @Composable
 internal fun TripQrScreen(state: TripQrUiState, onIntent: (TripQrIntent) -> Unit) {
     val trip = state.trip
-    Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(TripTheme.spacing.lg),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
-    ) {
+    Column(Modifier.fillMaxSize().background(TripTheme.colors.surface).statusBarsPadding()) {
         if (trip == null) {
             LoadingState(Modifier.weight(1f))
         } else {
+            // Wireframe: QR 220dp with a 1dp outline-variant ring, 40dp trip icon tile + 18/400 name, `.m` dates.
             Column(
-                Modifier.weight(1f),
+                Modifier.weight(1f).fillMaxWidth().padding(TripTheme.spacing.lg),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md, Alignment.CenterVertically),
             ) {
                 val url = state.joinUrl
                 if (url != null) {
-                    QrCodeImage(url, stringResource(R.string.gap_inv_qr_description, trip.title), size = QR_SIZE)
+                    QrCodeImage(
+                        url,
+                        stringResource(R.string.gap_inv_qr_description, trip.title),
+                        size = QR_SIZE,
+                        modifier = Modifier.border(1.dp, TripTheme.colors.outlineVariant, RoundedCornerShape(TripTheme.radius.sm)),
+                    )
                 } else if (state.linkUnavailable) {
                     OfflineNote(stringResource(R.string.inv_need_network))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
-                    TripThumb(trip.icon, trip.color, size = 32.dp)
-                    Text(trip.title, style = TripTheme.typography.title, color = TripTheme.colors.onSurface)
+                Row(
+                    Modifier.padding(top = TripTheme.spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
+                ) {
+                    TripThumb(trip.icon, trip.color)
+                    Text(trip.title, style = TripTheme.typography.titleLarge.copy(fontSize = 18.sp), color = TripTheme.colors.onSurface)
                 }
-                state.today?.let { Text(trip.dateText(it), style = TripTheme.typography.body, color = TripTheme.colors.onSurfaceMuted) }
+                state.today?.let { Text(trip.dateText(it), style = TripTheme.typography.moneySmall, color = TripTheme.colors.onSurfaceVariant) }
             }
         }
-        TripButton(
-            stringResource(R.string.inv_share_qr_image),
-            { onIntent(TripQrIntent.Share) },
-            icon = TripIcons.Share,
-            enabled = state.joinUrl != null,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        TripButton(stringResource(R.string.inv_qr_close), { onIntent(TripQrIntent.Close) }, style = TripButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
+        FooterBar {
+            TripButton(
+                stringResource(R.string.inv_share_qr_image),
+                { onIntent(TripQrIntent.Share) },
+                icon = TripIcons.Share,
+                enabled = state.joinUrl != null,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TripButton(stringResource(R.string.inv_qr_close), { onIntent(TripQrIntent.Close) }, style = TripButtonStyle.Ghost, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 
-private val QR_SIZE = 240.dp
+private val QR_SIZE = 220.dp
 
 @TripPreviews
 @Composable

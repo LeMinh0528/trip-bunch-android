@@ -2,6 +2,7 @@ package com.capybanana.tripbunch.app
 
 import android.app.Application
 import com.capybanana.tripbunch.app.di.AppContainer
+import com.capybanana.tripbunch.app.di.AppEnvironment
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,6 +18,6 @@ class TripBunchApplication : Application() {
         super.onCreate()
         // TODO(setup): Firebase Crashlytics init (MOBILE §3) once google-services is configured.
         // TODO(setup): WorkManager SyncWorker (network constraint) once :core:sync has a real engine.
-        container = AppContainer(this, appScope)
+        container = AppContainer(this, appScope, AppEnvironment.fromBuildConfig())
     }
 }

@@ -1,5 +1,6 @@
 package com.capybanana.tripbunch.feature.trips.detail
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,11 +14,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.ConfirmDialog
+import com.capybanana.tripbunch.designsystem.component.IconTileTone
+import com.capybanana.tripbunch.designsystem.component.ContentTray
 import com.capybanana.tripbunch.designsystem.component.ErrorState
 import com.capybanana.tripbunch.designsystem.component.LoadingState
 import com.capybanana.tripbunch.designsystem.component.StateAction
@@ -27,7 +31,7 @@ import com.capybanana.tripbunch.designsystem.component.showActionMessage
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
-import com.capybanana.tripbunch.designsystem.theme.tripTween
+import com.capybanana.tripbunch.designsystem.theme.tripFade
 import com.capybanana.tripbunch.feature.trips.common.resolve
 import com.capybanana.tripbunch.feature.trips.common.shareText
 import com.capybanana.tripbunch.feature.trips.detail.components.CreatedDialog
@@ -88,12 +92,12 @@ internal fun TripDetailScreen(
             else -> Column(Modifier.fillMaxSize()) {
                 TripHeroHeader(state, onIntent)
                 // Archived notice and past-end prompt live inside the Chi phí tab content (wireframe 04/05, SCR-010).
-                Box(Modifier.weight(1f)) {
-                    Crossfade(targetState = state.selectedTab, animationSpec = tripTween(), label = "trip-tab") { tab -> tabContent(tab) }
+                ContentTray(Modifier.weight(1f)) {
+                    Crossfade(targetState = state.selectedTab, animationSpec = tripFade(), label = "trip-tab") { tab -> tabContent(tab) }
                 }
             }
         }
-        TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
     TripDetailOverlays(state, onIntent)
 }
@@ -102,16 +106,24 @@ internal fun TripDetailScreen(
 private fun LoadError(error: TripLoadError?, onIntent: (TripDetailIntent) -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TripTopBar(title = "", onNavigate = { onIntent(TripDetailIntent.Back) })
-        if (error == TripLoadError.OFFLINE) {
-            // Retry happens by itself: the screen reloads as soon as the network or the data comes back.
-            ErrorState(title = stringResource(R.string.trd_err_load_title), body = stringResource(R.string.trd_err_load_offline))
-        } else {
-            ErrorState(
-                title = stringResource(R.string.trf_err_not_found_title),
-                body = stringResource(R.string.trf_err_not_found_body),
-                icon = TripIcons.LinkOff,
-                secondaryAction = StateAction(stringResource(R.string.action_back), { onIntent(TripDetailIntent.Back) }),
-            )
+        ContentTray(Modifier.weight(1f)) {
+            Column(Modifier.fillMaxSize()) {
+                if (error == TripLoadError.OFFLINE) {
+                    // Retry happens by itself: the screen reloads as soon as the network or the data comes back.
+                    ErrorState(
+                        title = stringResource(R.string.trd_err_load_title),
+                        body = stringResource(R.string.trd_err_load_offline),
+                        illustration = R.drawable.illo_offline,
+                    )
+                } else {
+                    ErrorState(
+                        title = stringResource(R.string.trf_err_not_found_title),
+                        body = stringResource(R.string.trf_err_not_found_body),
+                        illustration = R.drawable.illo_link_expired,
+                        secondaryAction = StateAction(stringResource(R.string.action_back), { onIntent(TripDetailIntent.Back) }),
+                    )
+                }
+            }
         }
     }
 }
@@ -130,16 +142,18 @@ private fun TripDetailOverlays(state: TripDetailUiState, onIntent: (TripDetailIn
         )
     }
     if (state.showCreatedDialog) {
-        CreatedDialog(trip, onShare = { onIntent(TripDetailIntent.InviteFromCreated) }, onLater = { onIntent(TripDetailIntent.DismissCreated) })
+        CreatedDialog(onShare = { onIntent(TripDetailIntent.InviteFromCreated) }, onLater = { onIntent(TripDetailIntent.DismissCreated) })
     }
     if (state.showEndConfirm) {
+        val unsynced = state.pendingSyncCount.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ext_end_confirm_unsynced, it, it) }
         ConfirmDialog(
             title = stringResource(R.string.ext_end_confirm_title),
-            text = stringResource(R.string.ext_end_confirm_body),
+            text = listOfNotNull(stringResource(R.string.ext_end_confirm_body), unsynced).joinToString("\n\n"),
             confirmText = stringResource(R.string.ext_end_confirm),
             onConfirm = { onIntent(TripDetailIntent.ConfirmEnd) },
             onDismiss = { onIntent(TripDetailIntent.DismissEnd) },
             icon = TripIcons.Flag,
+            iconTone = IconTileTone.Neutral, // wireframe `.dic.brand`
         )
     }
 }

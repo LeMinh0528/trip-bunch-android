@@ -18,6 +18,8 @@ internal data class PlaceDetailUiState(
     val place: Place? = null,
     val day: TripDay? = null,
     val days: List<TripDay> = emptyList(),
+    /** Places per day, for the day picker rows ("Langbiang · 5 điểm"). */
+    val dayPlaceCounts: Map<DayId, Int> = emptyMap(),
     val timeZone: TimeZone = TimeZone.UTC,
     val myMemberId: MemberId? = null,
     val voters: List<PersonUi> = emptyList(),
@@ -40,6 +42,8 @@ internal sealed interface PlaceDetailIntent {
     data class MoveTo(val dayId: DayId) : PlaceDetailIntent
     data object OpenMap : PlaceDetailIntent
     data object OpenUrl : PlaceDetailIntent
+    /** "Đặt ngày đi" in the day picker of a trip without dates. */
+    data object SetTripDates : PlaceDetailIntent
     data object DismissDialog : PlaceDetailIntent
 }
 
@@ -48,5 +52,6 @@ internal sealed interface PlaceDetailUiEffect {
     data object Edit : PlaceDetailUiEffect
     data class OpenMap(val address: String) : PlaceDetailUiEffect
     data class OpenUrl(val url: String) : PlaceDetailUiEffect
+    data object EditTripDates : PlaceDetailUiEffect
     data class Message(@StringRes val text: Int) : PlaceDetailUiEffect
 }

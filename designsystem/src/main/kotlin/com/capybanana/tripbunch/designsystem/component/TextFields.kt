@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -28,21 +27,40 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.composed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
+import com.capybanana.tripbunch.designsystem.theme.TripComponents
 
 /**
- * Text field (DESIGN "Inputs"): white, hairline, 12dp radius; focus = teal border; error = red border,
- * red-soft fill and the message right under it (E1). Label above is optional; helper / counter below.
+ * Tap on empty space = clear focus (closes the keyboard). Taps that a child consumes (buttons, rows, text fields)
+ * and drags (scroll) never reach it, so they work as before. Set on the app root and inside every sheet / dialog
+ * (separate windows, own focus manager).
+ */
+fun Modifier.clearFocusOnTap(): Modifier = composed {
+    val focusManager = LocalFocusManager.current
+    pointerInput(focusManager) { detectTapGestures { focusManager.clearFocus() } }
+}
+
+/**
+ * TripBunch text field (DESIGN "Inputs", not the M3 outlined one): white, 1dp outline-variant, 16dp corners, the
+ * [label] (Label Medium) sits inside at the top-left above the Body Large value. Focus = 2dp primary border and
+ * primary label; error = 2dp error border, error-container wash, error label and the message right under it (E1).
+ * [compact] = two fields side by side (12dp padding, Body Medium).
  */
 @Composable
 fun TripTextField(
@@ -61,15 +79,16 @@ fun TripTextField(
     minLines: Int = 1,
     enabled: Boolean = true,
     readOnly: Boolean = false,
-    textStyle: TextStyle = TripTheme.typography.body,
+    compact: Boolean = false,
+    textStyle: TextStyle = if (compact) TripTheme.typography.bodyMedium else TripTheme.typography.bodyLarge,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val errorText = error
+    val clear: @Composable () -> Unit = { ClearButton { onValueChange("") } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
-        label?.let { FieldLabel(it, trailing = labelTrailing) }
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
@@ -84,17 +103,21 @@ fun TripTextField(
             interactionSource = interaction,
             modifier = Modifier.fillMaxWidth().semantics { errorText?.let { error(it) } },
             decorationBox = { inner ->
-                FieldFrame(focused = focused, isError = error != null, enabled = enabled) {
-                    leadingIcon?.let { Icon(it, contentDescription = null, tint = TripTheme.colors.onSurfaceMuted, modifier = Modifier.size(FIELD_ICON)) }
-                    Box(Modifier.weight(1f)) {
+                FieldFrame(
+                    focused = focused,
+                    isError = error != null,
+                    enabled = enabled,
+                    label = label,
+                    labelTrailing = labelTrailing,
+                    compact = compact,
+                    leading = leadingIcon?.let { icon -> @Composable { FieldIcon(icon) } },
+                    trailing = trailing ?: if (focused && value.isNotEmpty() && enabled && !readOnly) clear else null,
+                ) {
+                    Box {
                         if (value.isEmpty() && placeholder != null) {
-                            Text(placeholder, style = textStyle, color = TripTheme.colors.onSurfaceMuted)
+                            Text(placeholder, style = textStyle, color = TripTheme.colors.onSurfaceVariant, maxLines = if (singleLine) 1 else Int.MAX_VALUE)
                         }
                         inner()
-                    }
-                    when {
-                        trailing != null -> trailing()
-                        focused && value.isNotEmpty() && enabled && !readOnly -> ClearButton { onValueChange("") }
                     }
                 }
             },
@@ -106,84 +129,133 @@ fun TripTextField(
     }
 }
 
-/** The bordered box shared by text fields, select fields and the amount field. */
+/**
+ * The white box shared by text fields, select fields and the amount field: optional [label] inside (top-left),
+ * [value] below it, optional [leading] / [trailing] slots centred vertically.
+ */
 @Composable
 internal fun FieldFrame(
     focused: Boolean,
     isError: Boolean,
     enabled: Boolean,
     modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit,
+    label: String? = null,
+    labelTrailing: String? = null,
+    compact: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    value: @Composable () -> Unit,
 ) {
     val colors = TripTheme.colors
-    val shape = RoundedCornerShape(TripTheme.radius.md)
+    val shape = RoundedCornerShape(TripTheme.radius.textField)
+    val strong = focused || isError
     val borderColor = when {
-        isError -> colors.negative
+        isError -> colors.error
         focused -> colors.primary
-        else -> colors.outline
+        else -> colors.outlineVariant
     }
+    val ground = if (isError) {
+        colors.errorContainer.copy(alpha = if (colors.isDark) TripComponents.TextField.errorWashDark else TripComponents.TextField.errorWash).compositeOver(colors.surfaceContainerLowest)
+    } else {
+        colors.surfaceContainerLowest
+    }
+    val horizontal = if (compact) TripTheme.spacing.md else TripTheme.spacing.lg
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = FIELD_HEIGHT)
+            .heightIn(min = if (label != null) TripComponents.TextField.labelledHeight else TripTheme.sizes.textField)
             .clip(shape)
-            .background(if (isError) colors.negativeContainer else colors.surface)
-            .border(if (focused || isError) 1.5.dp else 1.dp, borderColor, shape)
-            .then(if (enabled) Modifier else Modifier.alpha(DISABLED_FIELD_ALPHA))
-            .padding(horizontal = TripTheme.spacing.md, vertical = TripTheme.spacing.sm),
+            .background(ground)
+            .border(if (strong) TripComponents.TextField.strongBorder else 1.dp, borderColor, shape)
+            .then(if (enabled) Modifier else Modifier.alpha(TripTheme.stateLayer.disabledContent))
+            .padding(start = horizontal, end = if (trailing != null) TripTheme.spacing.xs else horizontal),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
-        content = content,
-    )
+        horizontalArrangement = Arrangement.spacedBy(if (compact) TripTheme.spacing.sm else TripTheme.spacing.md),
+    ) {
+        leading?.invoke()
+        Column(Modifier.weight(1f).padding(vertical = TripTheme.spacing.sm)) {
+            if (label != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        label,
+                        style = TripTheme.typography.labelMedium,
+                        color = when {
+                            isError -> colors.error
+                            focused -> colors.primary
+                            else -> colors.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    labelTrailing?.let {
+                        Text(
+                            it,
+                            style = TripTheme.typography.labelMedium,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = TripTheme.spacing.sm),
+                        )
+                    }
+                }
+                Box(Modifier.padding(top = TripComponents.TextField.labelGap)) { value() }
+            } else {
+                value()
+            }
+        }
+        trailing?.invoke()
+    }
+}
+
+@Composable
+internal fun FieldIcon(icon: ImageVector) {
+    Icon(icon, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant, modifier = Modifier.size(TripTheme.sizes.icon))
 }
 
 @Composable
 private fun ClearButton(onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(FIELD_ICON + TripTheme.spacing.md)) {
-        Icon(TripIcons.Clear, contentDescription = stringResource(R.string.ds_clear_text), tint = TripTheme.colors.onSurfaceMuted)
+    IconButton(onClick = onClick) {
+        Icon(TripIcons.Clear, contentDescription = stringResource(R.string.ds_clear_text), tint = TripTheme.colors.onSurfaceVariant)
     }
 }
 
-/** Field label above an input (13 / 600, ink) with optional "Tuỳ chọn" on the right. */
+/** Label above a non-text input group (icon picker, colour row, split list): Label Large, on-surface. */
 @Composable
 fun FieldLabel(text: String, modifier: Modifier = Modifier, trailing: String? = null) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = TripTheme.typography.label, color = TripTheme.colors.onSurface, modifier = Modifier.weight(1f))
-        trailing?.let { Text(it, style = TripTheme.typography.caption, color = TripTheme.colors.onSurfaceMuted) }
+        Text(text, style = TripTheme.typography.labelLarge, color = TripTheme.colors.onSurface, modifier = Modifier.weight(1f))
+        trailing?.let { Text(it, style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant) }
     }
 }
 
-/** Info line under a field: hint on the left, counter ("6 / 100") on the right. */
+/** Info line under a field: 14dp info icon + hint on the left, counter ("6 / 100") on the right. */
 @Composable
 fun HelpText(text: String?, counter: String? = null, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(TripComponents.TextField.helpGap)) {
         if (text != null) {
-            Icon(TripIcons.Info, contentDescription = null, tint = TripTheme.colors.onSurfaceMuted, modifier = Modifier.size(14.dp).padding(top = 2.dp))
-            Text(text, style = TripTheme.typography.caption, color = TripTheme.colors.onSurfaceMuted, modifier = Modifier.weight(1f))
+            Icon(TripIcons.Info, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant, modifier = Modifier.padding(top = 1.dp).size(TripComponents.TextField.helpIcon))
+            Text(text, style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant, modifier = Modifier.weight(1f))
         } else {
             Box(Modifier.weight(1f))
         }
-        counter?.let { Text(it, style = TripTheme.typography.caption, color = TripTheme.colors.onSurfaceMuted) }
+        counter?.let { Text(it, style = TripTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = TripTheme.colors.onSurfaceVariant) }
     }
 }
 
-/** Red message right under the faulty field (E1). */
+/** Error message right under the faulty field (E1), aligned with the field text. */
 @Composable
 fun ErrorText(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = TripTheme.typography.caption, color = TripTheme.colors.negative, modifier = modifier)
+    Text(text, style = TripTheme.typography.bodySmall, color = TripTheme.colors.error, modifier = modifier.padding(start = TripTheme.spacing.lg))
 }
 
-internal val FIELD_HEIGHT = 48.dp
-internal val FIELD_ICON = 20.dp
-private const val DISABLED_FIELD_ALPHA = 0.5f
 
 @TripPreviews
 @Composable
 private fun TextFieldsPreview() = TripPreview {
     Column(Modifier.padding(TripTheme.spacing.lg), verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md)) {
         TripTextField("", {}, label = "Tiêu đề", placeholder = "Tên nơi muốn đến")
-        TripTextField("Đà Lạt", {}, label = "Điểm đến", labelTrailing = "Tuỳ chọn", helper = "Hiện trên thẻ trip.", counter = "6 / 100")
-        TripTextField("Lan", {}, error = "Tên này đã có trong nhóm", leadingIcon = TripIcons.UserPlus)
+        TripTextField("Đà Lạt", {}, label = "Điểm đến", labelTrailing = "Tuỳ chọn", helper = "Hiện trên thẻ chuyến đi.", counter = "6 / 100")
+        TripTextField("Lan", {}, label = "Tên", error = "Tên này đã có trong nhóm", leadingIcon = TripIcons.UserPlus)
         TripTextField("", {}, placeholder = "Ghi chú", singleLine = false, minLines = 3)
     }
 }

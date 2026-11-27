@@ -1,6 +1,7 @@
 package com.capybanana.tripbunch.feature.expense.tab.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.KeyValueRow
@@ -16,10 +17,14 @@ import com.capybanana.tripbunch.feature.expense.common.PreviewData
 @Composable
 internal fun SummaryCard(summary: ExpenseSummary, showDetails: Boolean) {
     Panel {
-        KeyValueRow(stringResource(R.string.ext_total_spent)) { MoneyText(summary.totalSpent, style = TripTheme.typography.moneyStrong) }
+        // Wireframe: three `.row.between.m` lines (12/16, muted), the total in 500.
+        val muted = TripTheme.colors.onSurfaceVariant
+        KeyValueRow(stringResource(R.string.ext_total_spent)) {
+            MoneyText(summary.totalSpent, style = TripTheme.typography.moneySmall.copy(fontWeight = FontWeight.Medium), color = muted)
+        }
         if (showDetails) {
-            KeyValueRow(stringResource(R.string.ext_total_fund)) { MoneyText(summary.totalFund) }
-            KeyValueRow(stringResource(R.string.ext_avg_per_person)) { MoneyText(summary.averagePerPerson) }
+            KeyValueRow(stringResource(R.string.ext_total_fund)) { MoneyText(summary.totalFund, style = TripTheme.typography.moneySmall, color = muted) }
+            KeyValueRow(stringResource(R.string.ext_avg_per_person)) { MoneyText(summary.averagePerPerson, style = TripTheme.typography.moneySmall, color = muted) }
         }
     }
 }

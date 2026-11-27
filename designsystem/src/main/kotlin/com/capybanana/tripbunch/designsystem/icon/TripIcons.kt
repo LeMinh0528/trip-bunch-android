@@ -1,227 +1,135 @@
 package com.capybanana.tripbunch.designsystem.icon
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.Login
-import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.Badge
-import androidx.compose.material.icons.outlined.Balance
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Bed
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Cancel
-import androidx.compose.material.icons.outlined.CarRental
-import androidx.compose.material.icons.outlined.CardGiftcard
-import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Coffee
-import androidx.compose.material.icons.outlined.ConfirmationNumber
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.ContentPaste
-import androidx.compose.material.icons.outlined.Contrast
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DirectionsBus
-import androidx.compose.material.icons.outlined.DoneAll
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Drafts
-import androidx.compose.material.icons.outlined.DragIndicator
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.EditCalendar
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.FlashlightOn
-import androidx.compose.material.icons.outlined.Flight
-import androidx.compose.material.icons.outlined.FlightTakeoff
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.LinkOff
-import androidx.compose.material.icons.outlined.LocalDrink
-import androidx.compose.material.icons.outlined.LocalGasStation
-import androidx.compose.material.icons.outlined.LocalLaundryService
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Mail
-import androidx.compose.material.icons.outlined.ManageAccounts
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.Medication
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Museum
-import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.NoPhotography
-import androidx.compose.material.icons.outlined.NorthEast
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.PersonOff
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material.icons.outlined.Receipt
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Restaurant
-import androidx.compose.material.icons.outlined.Route
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.ShoppingBag
-import androidx.compose.material.icons.outlined.ShoppingBasket
-import androidx.compose.material.icons.outlined.SimCard
-import androidx.compose.material.icons.outlined.Smartphone
-import androidx.compose.material.icons.outlined.SouthWest
-import androidx.compose.material.icons.outlined.Spa
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.TableChart
-import androidx.compose.material.icons.outlined.Tour
-import androidx.compose.material.icons.outlined.Train
-import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.capybanana.tripbunch.core.model.Category
 
 /**
- * One place for every UI icon, named after the Lucide icon used in the wireframes so iOS can mirror it.
- * Android renders Material Symbols (outlined) as the nearest equivalent (design-system README §4).
+ * One place for every UI icon: Material Symbols Rounded (FILL 0, wght 400, GRAD 0, opsz 24), as in the wireframes
+ * and DESIGN.md. `*Filled` = FILL 1 for selected states (navigation bar, category tile, favourite).
+ * The glyphs live in the generated [Symbols] (tools/generate_icons.py reads the Symbols names used below).
+ * Names stay the Lucide names of the wireframe HTML so iOS can mirror them.
  */
 object TripIcons {
-    val Back: ImageVector = Icons.AutoMirrored.Outlined.ArrowBack
-    val Close: ImageVector = Icons.Outlined.Close
-    val ChevronRight: ImageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight
-    val ChevronLeft: ImageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft
-    val ChevronDown: ImageVector = Icons.Outlined.KeyboardArrowDown
-    val ChevronUp: ImageVector = Icons.Outlined.KeyboardArrowUp
-    val ArrowRight: ImageVector = Icons.AutoMirrored.Outlined.ArrowForward
-    val ArrowUpRight: ImageVector = Icons.Outlined.NorthEast
-    val ArrowDownLeft: ImageVector = Icons.Outlined.SouthWest
-    val Transfer: ImageVector = Icons.Outlined.SwapHoriz
-    val Plus: ImageVector = Icons.Outlined.Add
-    val More: ImageVector = Icons.Outlined.MoreVert
-    val Edit: ImageVector = Icons.Outlined.Edit
-    val Delete: ImageVector = Icons.Outlined.Delete
-    val Share: ImageVector = Icons.Outlined.Share
-    val Send: ImageVector = Icons.AutoMirrored.Outlined.Send
-    val Copy: ImageVector = Icons.Outlined.ContentCopy
-    val Paste: ImageVector = Icons.Outlined.ContentPaste
-    val Link: ImageVector = Icons.Outlined.Link
-    val LinkOff: ImageVector = Icons.Outlined.LinkOff
-    val QrCode: ImageVector = Icons.Outlined.QrCode2
-    val ScanQr: ImageVector = Icons.Outlined.QrCodeScanner
-    val Search: ImageVector = Icons.Outlined.Search
-    val Clear: ImageVector = Icons.Outlined.Cancel
-    val Info: ImageVector = Icons.Outlined.Info
-    val Warning: ImageVector = Icons.Outlined.WarningAmber
-    val Alert: ImageVector = Icons.Outlined.ErrorOutline
-    val Check: ImageVector = Icons.Outlined.Check
-    val CheckDouble: ImageVector = Icons.Outlined.DoneAll
-    val Sync: ImageVector = Icons.Outlined.Sync
-    val CloudOff: ImageVector = Icons.Outlined.CloudOff
-    val WifiOff: ImageVector = Icons.Outlined.WifiOff
-    val Retry: ImageVector = Icons.Outlined.Refresh
-    val Star: ImageVector = Icons.Outlined.StarOutline
-    val StarFilled: ImageVector = Icons.Filled.Star
-    val Heart: ImageVector = Icons.Outlined.FavoriteBorder
-    val HeartFilled: ImageVector = Icons.Filled.Favorite
-    val Home: ImageVector = Icons.Outlined.Home
-    val Stats: ImageVector = Icons.Outlined.BarChart
-    val Settings: ImageVector = Icons.Outlined.Settings
-    val Calendar: ImageVector = Icons.Outlined.CalendarMonth
-    val CalendarDay: ImageVector = Icons.Outlined.Event
-    val CalendarPlus: ImageVector = Icons.Outlined.EditCalendar
-    val Clock: ImageVector = Icons.Outlined.Schedule
-    val MapPin: ImageVector = Icons.Outlined.Place
-    val Map: ImageVector = Icons.Outlined.Map
-    val Route: ImageVector = Icons.Outlined.Route
-    val Grip: ImageVector = Icons.Outlined.DragIndicator
-    val Grid: ImageVector = Icons.Outlined.GridView
-    val Globe: ImageVector = Icons.Outlined.Public
-    val Wallet: ImageVector = Icons.Outlined.AccountBalanceWallet
-    val Receipt: ImageVector = Icons.Outlined.Receipt
-    val ReceiptText: ImageVector = Icons.AutoMirrored.Outlined.ReceiptLong
-    val Chart: ImageVector = Icons.Outlined.BarChart
-    val Download: ImageVector = Icons.Outlined.Download
-    val Spreadsheet: ImageVector = Icons.Outlined.TableChart
-    val Flag: ImageVector = Icons.Outlined.Flag
-    val Play: ImageVector = Icons.Outlined.PlayArrow
-    val Archive: ImageVector = Icons.Outlined.Archive
-    val Lock: ImageVector = Icons.Outlined.Lock
-    val History: ImageVector = Icons.Outlined.History
-    val Users: ImageVector = Icons.Outlined.Group
-    val User: ImageVector = Icons.Outlined.Person
-    val UserPlus: ImageVector = Icons.Outlined.PersonAdd
-    val UserX: ImageVector = Icons.Outlined.PersonOff
-    val UserCog: ImageVector = Icons.Outlined.ManageAccounts
-    val Scale: ImageVector = Icons.Outlined.Balance
-    val Key: ImageVector = Icons.Outlined.Key
-    val Languages: ImageVector = Icons.Outlined.Translate
-    val Appearance: ImageVector = Icons.Outlined.Contrast
-    val Smartphone: ImageVector = Icons.Outlined.Smartphone
-    val Sun: ImageVector = Icons.Outlined.LightMode
-    val Moon: ImageVector = Icons.Outlined.DarkMode
-    val LogOut: ImageVector = Icons.AutoMirrored.Outlined.Logout
-    val LogIn: ImageVector = Icons.AutoMirrored.Outlined.Login
-    val Mail: ImageVector = Icons.Outlined.Mail
-    val MailOpen: ImageVector = Icons.Outlined.Drafts
-    val Flashlight: ImageVector = Icons.Outlined.FlashlightOn
-    val Images: ImageVector = Icons.Outlined.PhotoLibrary
-    val CameraOff: ImageVector = Icons.Outlined.NoPhotography
-    val Plane: ImageVector = Icons.Outlined.Flight
-    val PlaneTakeoff: ImageVector = Icons.Outlined.FlightTakeoff
+    val Back: ImageVector get() = Symbols.arrowBack
+    val Close: ImageVector get() = Symbols.close
+    val ChevronRight: ImageVector get() = Symbols.chevronRight
+    val ChevronLeft: ImageVector get() = Symbols.chevronLeft
+    val ChevronDown: ImageVector get() = Symbols.expandMore
+    val ChevronUp: ImageVector get() = Symbols.expandLess
+    val ArrowRight: ImageVector get() = Symbols.arrowForward
+    val ArrowUpRight: ImageVector get() = Symbols.northEast
+    val ArrowDownLeft: ImageVector get() = Symbols.southWest
+    val Transfer: ImageVector get() = Symbols.swapHoriz
+    val Plus: ImageVector get() = Symbols.add
+    val More: ImageVector get() = Symbols.moreVert
+    val Edit: ImageVector get() = Symbols.edit
+    val Delete: ImageVector get() = Symbols.delete
+    val Share: ImageVector get() = Symbols.share
+    val Send: ImageVector get() = Symbols.send
+    val Copy: ImageVector get() = Symbols.contentCopy
+    val Paste: ImageVector get() = Symbols.contentPaste
+    val Link: ImageVector get() = Symbols.link
+    val LinkOff: ImageVector get() = Symbols.linkOff
+    val QrCode: ImageVector get() = Symbols.qrCode
+    val ScanQr: ImageVector get() = Symbols.qrCodeScanner
+    val Search: ImageVector get() = Symbols.search
+    val Clear: ImageVector get() = Symbols.cancel
+    val Info: ImageVector get() = Symbols.info
+    val Warning: ImageVector get() = Symbols.warning
+    val Alert: ImageVector get() = Symbols.error
+    val Check: ImageVector get() = Symbols.check
+    val CheckDouble: ImageVector get() = Symbols.doneAll
+    val Sync: ImageVector get() = Symbols.sync
+    val CloudOff: ImageVector get() = Symbols.cloudOff
+    val WifiOff: ImageVector get() = Symbols.wifiOff
+    val Retry: ImageVector get() = Symbols.refresh
+    val Star: ImageVector get() = Symbols.star
+    val StarFilled: ImageVector get() = Symbols.starFilled
+    val Heart: ImageVector get() = Symbols.favorite
+    val HeartFilled: ImageVector get() = Symbols.favoriteFilled
+    val Home: ImageVector get() = Symbols.home
+    val HomeFilled: ImageVector get() = Symbols.homeFilled
+    val Stats: ImageVector get() = Symbols.barChart
+    val StatsFilled: ImageVector get() = Symbols.barChartFilled
+    val Settings: ImageVector get() = Symbols.settings
+    val SettingsFilled: ImageVector get() = Symbols.settingsFilled
+    val Calendar: ImageVector get() = Symbols.calendarMonth
+    val CalendarDay: ImageVector get() = Symbols.calendarToday
+    val CalendarCheck: ImageVector get() = Symbols.eventAvailable
+    val CalendarPlus: ImageVector get() = Symbols.calendarAddOn
+    val Clock: ImageVector get() = Symbols.schedule
+    val Hourglass: ImageVector get() = Symbols.hourglassEmpty
+    val MapPin: ImageVector get() = Symbols.locationOn
+    val Map: ImageVector get() = Symbols.map
+    val Route: ImageVector get() = Symbols.route
+    val Grip: ImageVector get() = Symbols.dragIndicator
+    val Grid: ImageVector get() = Symbols.gridView
+    val Globe: ImageVector get() = Symbols.public
+    val Wallet: ImageVector get() = Symbols.accountBalanceWallet
+    val Bank: ImageVector get() = Symbols.accountBalance
+    val Receipt: ImageVector get() = Symbols.receipt
+    val ReceiptText: ImageVector get() = Symbols.receiptLong
+    val Chart: ImageVector get() = Symbols.barChart
+    val Download: ImageVector get() = Symbols.download
+    val Spreadsheet: ImageVector get() = Symbols.tableView
+    val Flag: ImageVector get() = Symbols.flag
+    val Play: ImageVector get() = Symbols.playArrow
+    val Archive: ImageVector get() = Symbols.archive
+    val Lock: ImageVector get() = Symbols.lock
+    val History: ImageVector get() = Symbols.history
+    val Users: ImageVector get() = Symbols.group
+    val User: ImageVector get() = Symbols.person
+    val UserPlus: ImageVector get() = Symbols.personAdd
+    val UserX: ImageVector get() = Symbols.personRemove
+    val UserCog: ImageVector get() = Symbols.manageAccounts
+    val Shield: ImageVector get() = Symbols.verifiedUser
+    val Approval: ImageVector get() = Symbols.approval
+    val Scale: ImageVector get() = Symbols.balance
+    val Key: ImageVector get() = Symbols.key
+    val Keyboard: ImageVector get() = Symbols.keyboard
+    val Languages: ImageVector get() = Symbols.translate
+    val Appearance: ImageVector get() = Symbols.contrast
+    val Smartphone: ImageVector get() = Symbols.smartphone
+    val Sun: ImageVector get() = Symbols.lightMode
+    val Moon: ImageVector get() = Symbols.darkMode
+    val LogOut: ImageVector get() = Symbols.logout
+    val LogIn: ImageVector get() = Symbols.login
+    val Mail: ImageVector get() = Symbols.mail
+    val MailOpen: ImageVector get() = Symbols.drafts
+    val Flashlight: ImageVector get() = Symbols.flashlightOn
+    val Images: ImageVector get() = Symbols.photoLibrary
+    val CameraOff: ImageVector get() = Symbols.noPhotography
+    val Plane: ImageVector get() = Symbols.flight
+    val PlaneTakeoff: ImageVector get() = Symbols.flightTakeoff
+    val Sparkle: ImageVector get() = Symbols.autoAwesome
+    val Rotate: ImageVector get() = Symbols.rotateRight
 }
 
-/** Category icon (Lucide in the wireframe → Material equivalent). */
-fun Category.icon(): ImageVector = when (this) {
-    Category.FOOD -> Icons.Outlined.Restaurant
-    Category.DRINKS -> Icons.Outlined.LocalDrink
-    Category.COFFEE -> Icons.Outlined.Coffee
-    Category.GROCERIES -> Icons.Outlined.ShoppingBasket
-    Category.STAY -> Icons.Outlined.Bed
-    Category.FLIGHT -> Icons.Outlined.Flight
-    Category.COACH -> Icons.Outlined.Train
-    Category.TRANSPORT -> Icons.Outlined.DirectionsBus
-    Category.RENTAL -> Icons.Outlined.CarRental
-    Category.FUEL -> Icons.Outlined.LocalGasStation
-    Category.SIGHT -> Icons.Outlined.Museum
-    Category.ENTERTAINMENT -> Icons.Outlined.MusicNote
-    Category.ACTIVITY -> Icons.Outlined.ConfirmationNumber
-    Category.TOUR -> Icons.Outlined.Tour
-    Category.SHOPPING -> Icons.Outlined.ShoppingBag
-    Category.GIFT -> Icons.Outlined.CardGiftcard
-    Category.SPA -> Icons.Outlined.Spa
-    Category.HEALTH -> Icons.Outlined.Medication
-    Category.LAUNDRY -> Icons.Outlined.LocalLaundryService
-    Category.TELECOM -> Icons.Outlined.SimCard
-    Category.VISA -> Icons.Outlined.Badge
-    Category.INSURANCE -> Icons.Outlined.VerifiedUser
-    Category.TIPS -> Icons.Outlined.Payments
-    Category.FEES -> Icons.Outlined.Receipt
-    Category.OTHER -> Icons.Outlined.Category
+/** Category icon (Material Symbols Rounded); [filled] = FILL 1 for the selected category tile. */
+fun Category.icon(filled: Boolean = false): ImageVector = when (this) {
+    Category.FOOD -> if (filled) Symbols.restaurantFilled else Symbols.restaurant
+    Category.DRINKS -> if (filled) Symbols.localDrinkFilled else Symbols.localDrink
+    Category.COFFEE -> if (filled) Symbols.coffeeFilled else Symbols.coffee
+    Category.GROCERIES -> if (filled) Symbols.shoppingBasketFilled else Symbols.shoppingBasket
+    Category.STAY -> if (filled) Symbols.bedFilled else Symbols.bed
+    Category.FLIGHT -> if (filled) Symbols.flightFilled else Symbols.flight
+    Category.COACH -> if (filled) Symbols.trainFilled else Symbols.train
+    Category.TRANSPORT -> if (filled) Symbols.directionsBusFilled else Symbols.directionsBus
+    Category.RENTAL -> if (filled) Symbols.carRentalFilled else Symbols.carRental
+    Category.FUEL -> if (filled) Symbols.localGasStationFilled else Symbols.localGasStation
+    Category.SIGHT -> if (filled) Symbols.museumFilled else Symbols.museum
+    Category.ENTERTAINMENT -> if (filled) Symbols.musicNoteFilled else Symbols.musicNote
+    Category.ACTIVITY -> if (filled) Symbols.confirmationNumberFilled else Symbols.confirmationNumber
+    Category.TOUR -> if (filled) Symbols.tourFilled else Symbols.tour
+    Category.SHOPPING -> if (filled) Symbols.shoppingBagFilled else Symbols.shoppingBag
+    Category.GIFT -> if (filled) Symbols.redeemFilled else Symbols.redeem
+    Category.SPA -> if (filled) Symbols.spaFilled else Symbols.spa
+    Category.HEALTH -> if (filled) Symbols.medicationFilled else Symbols.medication
+    Category.LAUNDRY -> if (filled) Symbols.localLaundryServiceFilled else Symbols.localLaundryService
+    Category.TELECOM -> if (filled) Symbols.simCardFilled else Symbols.simCard
+    Category.VISA -> if (filled) Symbols.badgeFilled else Symbols.badge
+    Category.INSURANCE -> if (filled) Symbols.verifiedUserFilled else Symbols.verifiedUser
+    Category.TIPS -> if (filled) Symbols.paymentsFilled else Symbols.payments
+    Category.FEES -> if (filled) Symbols.receiptFilled else Symbols.receipt
+    Category.OTHER -> if (filled) Symbols.categoryFilled else Symbols.category
 }

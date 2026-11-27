@@ -9,7 +9,6 @@ import com.capybanana.tripbunch.feature.members.common.asAppException
 import com.capybanana.tripbunch.feature.members.common.e3
 import com.capybanana.tripbunch.feature.members.common.text
 import com.capybanana.tripbunch.feature.members.navigation.MembersDeps
-import com.capybanana.tripbunch.trip.domain.InviteLinkParser
 import com.capybanana.tripbunch.trip.domain.MemberNameError
 import com.capybanana.tripbunch.trip.domain.TripRules
 import com.capybanana.tripbunch.trip.domain.model.JoinPreview
@@ -58,7 +57,7 @@ internal class JoinViewModel(private val token: String, private val deps: Member
 
     private fun load() {
         // Malformed token never reaches the API (SRS-SCR-016-FR-14).
-        if (InviteLinkParser.parse(InviteLinkParser.linkFor(token)) != token) {
+        if (deps.inviteLinks.parse(deps.inviteLinks.linkFor(token)) != token) {
             mutableState.update { it.copy(phase = JoinPhase.INVALID) }
             return
         }

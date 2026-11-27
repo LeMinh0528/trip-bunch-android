@@ -18,6 +18,9 @@ internal sealed interface ItinerarySheet {
     /** "Khoản dự kiến", whole trip ([dayId] null) or one day (budget chip). */
     data class Budget(val dayId: DayId?) : ItinerarySheet
     data class Overlap(val overflow: TimelineOverflow, val day: ItineraryDay) : ItinerarySheet
+
+    /** "Toàn chuyến" day row tapped: that day's schedule (FR-39); by index so it follows live data. */
+    data class Day(val dayIndex: Int) : ItinerarySheet
     data class PlaceActions(val place: Place) : ItinerarySheet
     data class SetTime(val place: Place) : ItinerarySheet
     data class MoveToDay(val place: Place) : ItinerarySheet
@@ -50,6 +53,9 @@ internal data class ItineraryUiState(
 internal sealed interface ItineraryIntent {
     data class SelectMode(val mode: ItineraryViewMode) : ItineraryIntent
     data class SelectDay(val index: Int) : ItineraryIntent
+    data class OpenDaySheet(val index: Int) : ItineraryIntent
+
+    /** "Xem trên trục giờ": close the day sheet and show that day in "Theo ngày". */
     data class OpenDayFromOverview(val index: Int) : ItineraryIntent
     data object OpenWishlist : ItineraryIntent
     data class OpenPlace(val placeId: PlaceId) : ItineraryIntent

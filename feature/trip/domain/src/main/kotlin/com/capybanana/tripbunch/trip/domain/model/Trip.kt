@@ -40,6 +40,10 @@ data class Trip(
     val version: Int,
     /** Sync state of my pending favourite toggle (the only offline write on a trip). */
     val favoriteSyncStatus: SyncStatus = SyncStatus.SYNCED,
+    /** `Trip.member_count`: active members, placeholders included. */
+    val memberCount: Int = 0,
+    /** `Trip.member_preview[]`: ≤ 3 active members, Owner first then `joined_at` (SCR-003 FR-16). */
+    val memberPreview: List<MemberPreview> = emptyList(),
 ) {
     val isArchived: Boolean get() = archivedAt != null
     val isOwner: Boolean get() = myRole == MemberRole.OWNER
@@ -73,6 +77,8 @@ data class Trip(
     fun isPastEndDate(today: LocalDate): Boolean =
         status == TripStatus.ONGOING && !isArchived && endDate != null && today > endDate
 }
+
+data class MemberPreview(val memberId: MemberId, val displayName: String, val isPlaceholder: Boolean)
 
 enum class TripPhase { ONGOING, UPCOMING, PAST }
 
@@ -108,6 +114,12 @@ data class TripDraft(
     /** Create mode only: placeholder members added with the trip. */
     val placeholderNames: List<String> = emptyList(),
 )
+
+/**
+ * What new trip dates do to the itinerary (SCR-004): days follow their order (Day 1 stays Day 1, only its date
+ * moves); trailing days past [newDayCount] are dropped and their [placesToWishlist] places go back to the Wishlist.
+ */
+data class DateChangeImpact(val newDayCount: Int, val droppedDays: Int, val placesToWishlist: Int)
 
 data class FxRate(
     val currency: CurrencyCode,

@@ -21,6 +21,6 @@ annotation class TripPreviews
 fun TripPreview(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
     val dark = darkTheme ?: ((LocalConfiguration.current.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
     TripBunchTheme(darkTheme = dark) {
-        Box(Modifier.background(TripTheme.colors.background)) { content() }
+        Box(Modifier.background(TripTheme.colors.contentTray)) { content() }
     }
 }

@@ -2,7 +2,10 @@ package com.capybanana.tripbunch.designsystem.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,11 +24,22 @@ import com.capybanana.tripbunch.core.money.Currencies
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.format.MoneyFormat
 import com.capybanana.tripbunch.designsystem.format.appLocale
+import com.capybanana.tripbunch.designsystem.format.matchesSearch
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
+import com.capybanana.tripbunch.designsystem.theme.TripComponents
 
-/** "Thường dùng" before the A–Z list (default currency first, then common travel currencies). */
+/** Fixed fill-up list of "Thường dùng" (SCR-004 FR-16). */
 val FrequentCurrencies = listOf("VND", "USD", "EUR", "THB", "JPY").map(::CurrencyCode)
+
+/**
+ * "Thường dùng" (SCR-004 FR-16): [default] first, then the base currencies of my trips (newest trip first,
+ * [tripCurrencies] already in that order), filled up from [FrequentCurrencies]; at most 5, no duplicates.
+ */
+fun frequentCurrencies(default: CurrencyCode?, tripCurrencies: List<CurrencyCode>): List<CurrencyCode> =
+    (listOfNotNull(default) + tripCurrencies + FrequentCurrencies).distinct().take(FREQUENT_MAX)
+
+private const val FREQUENT_MAX = 5
 
 /**
  * Full-screen currency picker (SCR-004 base currency, SCR-011 / SCR-007 amounts, SCR-022 fx, SCR-024 default).
@@ -42,37 +56,49 @@ fun CurrencyPickerSheet(
     val locale = appLocale()
     var query by rememberSaveable { mutableStateOf("") }
     val all = remember { Currencies.all() }
-    val matches: (CurrencyCode) -> Boolean = { code ->
-        query.isBlank() || code.code.contains(query.trim(), ignoreCase = true) ||
-            MoneyFormat.displayName(code, locale).contains(query.trim(), ignoreCase = true)
-    }
-    FullScreenSheet(title = title, onClose = onDismiss) {
-        TripTextField(value = query, onValueChange = { query = it }, placeholder = stringResource(R.string.ds_currency_search), leadingIcon = TripIcons.Search)
-        val frequentShown = frequent.filter(matches)
-        if (frequentShown.isNotEmpty()) {
-            SectionHeader(stringResource(R.string.ds_currency_frequent))
-            frequentShown.forEach { CurrencyRow(it, it == selected, onSelect) }
+    val matches: (CurrencyCode) -> Boolean = { code -> matchesSearch(query, code.code, MoneyFormat.displayName(code, locale)) }
+    FullScreenSheet(title = title, onClose = onDismiss, scrollable = false) {
+        TripTextField(value = query, onValueChange = { query = it }, placeholder = stringResource(R.string.trf_currency_search_hint), leadingIcon = TripIcons.Search)
+        // ~160 ISO codes: listed lazily.
+        LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+            if (query.isNotBlank()) {
+                // Searching: no section titles, one list of matches (FR-16).
+                val found = (frequent + all.filter { it !in frequent }).filter(matches)
+                if (found.isEmpty()) {
+                    item(key = "none") {
+                        Text(stringResource(R.string.trf_currency_no_result), style = TripTheme.typography.bodyMedium, color = TripTheme.colors.onSurfaceVariant)
+                    }
+                }
+                itemsIndexed(found, key = { _, c -> c.code }) { i, c -> CurrencyRow(c, c == selected, onSelect, divider = i > 0) }
+            } else {
+                item(key = "frequent") { SectionHeader(stringResource(R.string.trf_currency_frequent)) }
+                itemsIndexed(frequent, key = { _, c -> "f-${c.code}" }) { i, c -> CurrencyRow(c, c == selected, onSelect, divider = i > 0) }
+                item(key = "all") { SectionHeader(stringResource(R.string.trf_currency_all)) }
+                itemsIndexed(all.filter { it !in frequent }, key = { _, c -> c.code }) { i, c -> CurrencyRow(c, c == selected, onSelect, divider = i > 0) }
+            }
         }
-        SectionHeader(stringResource(R.string.ds_currency_all))
-        all.filter { it !in frequent && matches(it) }.forEach { CurrencyRow(it, it == selected, onSelect) }
     }
 }
 
 @Composable
-private fun CurrencyRow(code: CurrencyCode, selected: Boolean, onSelect: (CurrencyCode) -> Unit) {
+private fun CurrencyRow(code: CurrencyCode, selected: Boolean, onSelect: (CurrencyCode) -> Unit, divider: Boolean) {
     val locale = appLocale()
+    // Wireframe: code tile left, name + full name, radio at the end; rows split by outline-variant dividers.
+    if (divider) ListDivider()
     RadioRow(
         selected = selected,
         onClick = { onSelect(code) },
         title = code.code,
         subtitle = MoneyFormat.displayName(code, locale),
+        radioAtEnd = true,
         leading = {
             Box(
-                Modifier.size(36.dp).clip(RoundedCornerShape(TripTheme.radius.icon)).background(TripTheme.colors.background),
+                Modifier.size(TripComponents.CodeTile.width, TripComponents.CodeTile.height).clip(RoundedCornerShape(TripComponents.CodeTile.radius)).background(TripTheme.colors.run { if (isDark) surfaceContainerHigh else surface }),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(MoneyFormat.symbol(code, locale), style = TripTheme.typography.label, color = TripTheme.colors.onSurface, maxLines = 1)
+                Text(MoneyFormat.symbol(code, locale), style = TripTheme.typography.labelMedium, color = TripTheme.colors.onPrimaryContainer, maxLines = 1)
             }
         },
     )
 }
+

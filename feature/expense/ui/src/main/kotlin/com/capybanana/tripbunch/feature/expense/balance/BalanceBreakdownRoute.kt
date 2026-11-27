@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,10 +26,12 @@ import com.capybanana.tripbunch.designsystem.component.IconTile
 import com.capybanana.tripbunch.designsystem.component.KeyValueRow
 import com.capybanana.tripbunch.designsystem.component.ListDivider
 import com.capybanana.tripbunch.designsystem.component.ListRow
+import com.capybanana.tripbunch.designsystem.component.ListRowKind
 import com.capybanana.tripbunch.designsystem.component.LoadingState
 import com.capybanana.tripbunch.designsystem.component.MemberAvatar
 import com.capybanana.tripbunch.designsystem.component.MoneyText
 import com.capybanana.tripbunch.designsystem.component.StateAction
+import com.capybanana.tripbunch.designsystem.component.TripScaffold
 import com.capybanana.tripbunch.designsystem.component.TripTopBar
 import com.capybanana.tripbunch.designsystem.format.formatDayMonth
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
@@ -62,18 +63,17 @@ internal fun BalanceBreakdownEntry(route: BalanceBreakdownRoute, deps: ExpenseDe
 @Composable
 internal fun BalanceBreakdownScreen(state: BalanceBreakdownUiState, onIntent: (BalanceBreakdownIntent) -> Unit) {
     val breakdown = state.breakdown
-    Scaffold(
+    TripScaffold(
         topBar = {
             TripTopBar(title = breakdown?.balance?.member?.displayName.orEmpty(), onNavigate = { onIntent(BalanceBreakdownIntent.Back) })
         },
-        containerColor = TripTheme.colors.background,
     ) { padding ->
         when {
             state.loading -> LoadingState(Modifier.padding(padding))
             breakdown == null -> ErrorState(
                 title = stringResource(R.string.err_forbidden_title),
                 body = stringResource(R.string.err_forbidden_body),
-                icon = TripIcons.UserX,
+                illustration = R.drawable.illo_request_declined,
                 modifier = Modifier.padding(padding),
                 secondaryAction = StateAction(stringResource(R.string.action_back), { onIntent(BalanceBreakdownIntent.Back) }),
             )
@@ -95,21 +95,25 @@ private fun BreakdownContent(breakdown: BalanceBreakdown, zone: TimeZone, onInte
         leading = { MemberAvatar(member.displayName, member.id.value, isPlaceholder = member.isPlaceholder) },
     )
     GroupedSection {
-        KeyValueRow(stringResource(R.string.ext_col_paid)) { MoneyText(b.paid) }
-        KeyValueRow(stringResource(R.string.ext_col_share)) { MoneyText(b.share) }
-        KeyValueRow(stringResource(R.string.ext_col_settled)) { BalanceText(b.settledNet) }
+        // Wireframe `.group > .row`: 56dp rows, a divider under each but the last.
+        val row = TripTheme.sizes.listItemOneLine
+        KeyValueRow(stringResource(R.string.ext_col_paid), minHeight = row) { MoneyText(b.paid) }
         ListDivider()
-        KeyValueRow(stringResource(R.string.ext_col_remaining), strong = true) { BalanceText(b.balance) }
+        KeyValueRow(stringResource(R.string.ext_col_share), minHeight = row) { MoneyText(b.share) }
+        ListDivider()
+        KeyValueRow(stringResource(R.string.ext_col_settled), minHeight = row) { BalanceText(b.settledNet, style = TripTheme.typography.money) }
+        ListDivider()
+        KeyValueRow(stringResource(R.string.ext_col_remaining), strong = true, minHeight = row) { BalanceText(b.balance) }
     }
     if (breakdown.items.isEmpty() && breakdown.settlements.isEmpty()) {
-        Text(stringResource(R.string.bal_empty), style = TripTheme.typography.body, color = TripTheme.colors.onSurfaceMuted)
+        Text(stringResource(R.string.bal_empty), style = TripTheme.typography.bodyMedium, color = TripTheme.colors.onSurfaceVariant)
         return
     }
     GroupedList(breakdown.items) { item -> ItemRow(item, zone) { onIntent(BalanceBreakdownIntent.OpenExpense(item.expenseId.value)) } }
     if (breakdown.settlements.isNotEmpty()) {
         GroupedList(breakdown.settlements) { s ->
             ListRow(
-                title = stringResource(R.string.bal_settlement_row, s.counterpart.displayName),
+                title = stringResource(if (s.isOutgoing) R.string.bal_settlement_row_sent else R.string.bal_settlement_row_other, s.counterpart.displayName),
                 subtitle = s.paidAt?.toLocalDateTime(zone)?.date?.formatDayMonth(),
                 leading = { IconTile(TripIcons.Transfer) },
                 // The payer's balance goes up by what they sent, the receiver's goes down.
@@ -128,11 +132,13 @@ private fun ItemRow(item: BreakdownItem, zone: TimeZone, onClick: () -> Unit) {
         title = item.title,
         subtitle = listOfNotNull(date, paidBy).joinToString(SEP),
         onClick = onClick,
+        kind = ListRowKind.List, // wireframe `.list > .row`
         leading = { item.category?.let { CategoryThumb(it) } ?: IconTile(TripIcons.Transfer) },
         trailing = {
+            // `.num`: 14/20 regular.
             Column(horizontalAlignment = Alignment.End) {
-                if (item.paid.isPositive) BalanceText(item.paid)
-                if (item.share.isPositive) BalanceText(-item.share)
+                if (item.paid.isPositive) BalanceText(item.paid, style = TripTheme.typography.money)
+                if (item.share.isPositive) BalanceText(-item.share, style = TripTheme.typography.money)
             }
         },
     )

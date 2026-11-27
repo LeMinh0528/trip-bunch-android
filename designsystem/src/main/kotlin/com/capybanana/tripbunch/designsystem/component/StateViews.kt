@@ -1,26 +1,32 @@
 package com.capybanana.tripbunch.designsystem.component
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -28,78 +34,103 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.capybanana.tripbunch.core.model.TripColor
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
+import com.capybanana.tripbunch.designsystem.theme.TripComponents
+import com.capybanana.tripbunch.designsystem.theme.TripHue
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
-import com.capybanana.tripbunch.designsystem.theme.color
 
 /** Button of an empty / error state. */
 data class StateAction(val text: String, val onClick: () -> Unit, val icon: ImageVector? = null)
 
-/** Small coloured glyph orbiting the illustration ("sat" in the wireframe). */
-data class Satellite(val icon: ImageVector, val color: TripColor)
-
-/** Illustration built from icons, no bitmaps: teal-mist disc, centre tile, up to two satellites. Decorative. */
+/**
+ * Hand-drawn illustration (docs/design-system/illustrations → res/drawable/illo_*.xml, tools/svg_to_vector.py) in
+ * its 136×116 frame, [scale]d (members empty state: 0.7). Decorative.
+ */
 @Composable
-fun StateIllustration(icon: ImageVector, modifier: Modifier = Modifier, satellites: List<Satellite> = emptyList()) {
-    Box(modifier.size(ILLUSTRATION).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(ILLUSTRATION).clip(CircleShape).background(TripTheme.colors.primaryContainer))
-        Box(
-            Modifier.size(TILE).clip(RoundedCornerShape(TripTheme.radius.lg)).background(TripTheme.colors.surface),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = TripTheme.colors.primary, modifier = Modifier.size(32.dp))
-        }
-        satellites.take(2).forEachIndexed { index, satellite ->
-            val offset = if (index == 0) SatelliteOffset(-38.dp, -30.dp) else SatelliteOffset(38.dp, 30.dp)
-            Box(
-                Modifier
-                    .offset(offset.x, offset.y)
-                    .size(SATELLITE)
-                    .clip(CircleShape)
-                    .background(TripTheme.colors.surface),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(satellite.icon, contentDescription = null, tint = satellite.color.color(), modifier = Modifier.size(16.dp))
-            }
-        }
-    }
+fun StateIllustration(@DrawableRes illustration: Int, modifier: Modifier = Modifier, scale: Float = 1f) {
+    Image(
+        painterResource(illustration),
+        contentDescription = null,
+        modifier = modifier.size(TripComponents.Illustration.frameWidth * scale, TripComponents.Illustration.frameHeight * scale),
+    )
 }
 
-private data class SatelliteOffset(val x: Dp, val y: Dp)
-
-/** Empty state: illustration, title, body, up to two actions (primary + ghost). */
+/** Empty state: illustration, title, body, up to two actions (filled + tonal). */
 @Composable
 fun EmptyState(
-    icon: ImageVector,
+    @DrawableRes illustration: Int,
     title: String,
     modifier: Modifier = Modifier,
     body: String? = null,
-    satellites: List<Satellite> = emptyList(),
+    illustrationScale: Float = 1f,
     primaryAction: StateAction? = null,
     secondaryAction: StateAction? = null,
 ) {
     Column(
-        modifier.fillMaxWidth().padding(horizontal = TripTheme.spacing.xl, vertical = TripTheme.spacing.xl),
+        modifier.fillMaxWidth().padding(horizontal = TripTheme.spacing.lg, vertical = TripTheme.spacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
     ) {
-        StateIllustration(icon, satellites = satellites)
+        StateIllustration(illustration, scale = illustrationScale)
+        // Wireframe `.empty`: title `.b` 14/500, body `.m` 12/16.
         Text(
             title,
-            style = TripTheme.typography.title,
+            style = TripTheme.typography.titleSmall,
             color = TripTheme.colors.onSurface,
             textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() },
         )
-        body?.let { Text(it, style = TripTheme.typography.body, color = TripTheme.colors.onSurfaceMuted, textAlign = TextAlign.Center) }
-        primaryAction?.let {
-            TripButton(it.text, it.onClick, icon = it.icon, modifier = Modifier.fillMaxWidth().padding(top = TripTheme.spacing.sm))
-        }
-        secondaryAction?.let { TripButton(it.text, it.onClick, icon = it.icon, style = TripButtonStyle.Ghost, modifier = Modifier.fillMaxWidth()) }
+        body?.let { Text(it, style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant, textAlign = TextAlign.Center) }
+        primaryAction?.let { TripButton(it.text, it.onClick, icon = it.icon) }
+        secondaryAction?.let { TripButton(it.text, it.onClick, icon = it.icon, style = TripButtonStyle.Ghost) }
+    }
+}
+
+/**
+ * Empty card (Thống kê, DESIGN "thẻ trống"): one row on the [hue] at 38% over the card (dark 30%), 1.5dp dashed
+ * border in the hue ink at 30% (dark 22%), no shadow; the 60×56 mini [illustration] (illo_stats_empty_*_mini) and a
+ * single 15/21 600 sentence. No button.
+ */
+@Composable
+fun EmptyCard(text: String, @DrawableRes illustration: Int, hue: TripHue, modifier: Modifier = Modifier) {
+    val colors = TripTheme.colors
+    val radius = TripTheme.radius.md
+    val ink = hue.content
+    val wash = if (colors.isDark) TripComponents.EmptyCard.washDark else TripComponents.EmptyCard.wash
+    val borderAlpha = if (colors.isDark) TripComponents.EmptyCard.borderAlphaDark else TripComponents.EmptyCard.borderAlpha
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(radius))
+            .background(hue.container.copy(alpha = wash).compositeOver(colors.card))
+            .drawBehind {
+                drawRoundRect(
+                    color = ink.copy(alpha = borderAlpha),
+                    cornerRadius = CornerRadius(radius.toPx()),
+                    style = Stroke(
+                        width = TripComponents.EmptyCard.border.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(TripComponents.EmptyCard.dash.toPx(), TripComponents.EmptyCard.dashGap.toPx())),
+                    ),
+                )
+            }
+            .padding(TripTheme.spacing.lg),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.lg),
+    ) {
+        Image(
+            painterResource(illustration),
+            contentDescription = null,
+            modifier = Modifier.size(TripComponents.EmptyCard.miniWidth, TripComponents.EmptyCard.miniHeight),
+        )
+        Text(
+            text,
+            style = TripTheme.typography.emptyCardText,
+            color = colors.onSurface,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -109,18 +140,21 @@ fun ErrorState(
     title: String,
     body: String,
     modifier: Modifier = Modifier,
-    icon: ImageVector = TripIcons.CloudOff,
+    @DrawableRes illustration: Int = R.drawable.illo_load_error,
     onRetry: (() -> Unit)? = null,
     secondaryAction: StateAction? = null,
 ) {
-    EmptyState(
-        icon = icon,
-        title = title,
-        body = body,
-        modifier = modifier,
-        primaryAction = onRetry?.let { StateAction(stringResource(R.string.action_retry), it, TripIcons.Retry) },
-        secondaryAction = secondaryAction,
-    )
+    // E7 is a whole-screen state: centred in the space it gets (wireframe `.empty` flex: 1). In a scrolling parent
+    // the height is unbounded and this is a plain column.
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        EmptyState(
+            illustration = illustration,
+            title = title,
+            body = body,
+            primaryAction = onRetry?.let { StateAction(stringResource(R.string.action_retry), it, TripIcons.Retry) },
+            secondaryAction = secondaryAction,
+        )
+    }
 }
 
 /** First-load spinner, centred in the available space. */
@@ -139,14 +173,10 @@ fun SkeletonBlock(width: Dp, height: Dp = 12.dp, modifier: Modifier = Modifier) 
             .width(width)
             .height(height)
             .clip(RoundedCornerShape(TripTheme.radius.sm))
-            .background(TripTheme.colors.outline)
+            .background(TripTheme.colors.outlineVariant)
             .clearAndSetSemantics { },
     )
 }
-
-private val ILLUSTRATION = 120.dp
-private val TILE = 64.dp
-private val SATELLITE = 32.dp
 
 
 @TripPreviews
@@ -154,14 +184,14 @@ private val SATELLITE = 32.dp
 private fun StateViewsPreview() = TripPreview {
     Column {
         EmptyState(
-            icon = TripIcons.PlaneTakeoff,
+            illustration = R.drawable.illo_empty_trips,
             title = "Chưa có chuyến đi nào",
             body = "Tạo chuyến đi đầu tiên rồi mời bạn bè tham gia bằng link hoặc mã QR",
-            satellites = listOf(Satellite(TripIcons.MapPin, TripColor.ORANGE), Satellite(TripIcons.Users, TripColor.BLUE)),
             primaryAction = StateAction("Tạo trip", {}, TripIcons.Plus),
             secondaryAction = StateAction("Tham gia bằng mã QR", {}, TripIcons.ScanQr),
         )
-        ErrorState("Không tải được trip", "Trip này chưa có trên máy và đang không có mạng.", onRetry = {})
+        ErrorState("Không tải được chuyến đi", "Chuyến đi này chưa có trên máy và đang không có mạng.", onRetry = {})
+        EmptyCard("Chưa có khoản chi nào trong kỳ này", R.drawable.illo_stats_empty_expenses_mini, TripTheme.hues.coral, Modifier.padding(TripTheme.spacing.lg))
         SkeletonBlock(width = 120.dp)
     }
 }

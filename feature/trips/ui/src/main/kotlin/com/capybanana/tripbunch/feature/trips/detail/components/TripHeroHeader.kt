@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,8 +24,12 @@ import com.capybanana.tripbunch.designsystem.component.BandTab
 import com.capybanana.tripbunch.designsystem.component.BandTabRow
 import com.capybanana.tripbunch.designsystem.component.BrandBand
 import com.capybanana.tripbunch.designsystem.component.FavoriteStar
+import com.capybanana.tripbunch.designsystem.component.TripMenu
+import com.capybanana.tripbunch.designsystem.component.TripMenuDivider
+import com.capybanana.tripbunch.designsystem.component.TripMenuItem
 import com.capybanana.tripbunch.designsystem.component.TripSyncChip
 import com.capybanana.tripbunch.designsystem.component.TripThumb
+import com.capybanana.tripbunch.designsystem.component.TripThumbSize
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
@@ -38,7 +40,7 @@ import com.capybanana.tripbunch.feature.trips.detail.TripDetailIntent
 import com.capybanana.tripbunch.feature.trips.detail.TripDetailUiState
 
 /**
- * Band header shared by all tabs: actions row (back, favourite, share, edit for Owner, ⋯), hero (icon, title,
+ * Band header shared by all tabs: actions row (back, favourite, edit for Owner, ⋯ with Mời bạn bè · Lịch sử · Cài đặt), hero (icon, title,
  * dates · status, sync chip) and the 3 tabs with the pending-join badge (Owner only).
  */
 @Composable
@@ -46,48 +48,43 @@ internal fun TripHeroHeader(state: TripDetailUiState, onIntent: (TripDetailInten
     val trip = state.trip ?: return
     Column(modifier) {
         BrandBand {
-            Row(Modifier.fillMaxWidth().padding(horizontal = TripTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = TripTheme.sizes.topAppBar).padding(horizontal = TripTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 BandIconButton(TripIcons.Back, stringResource(R.string.action_back), { onIntent(TripDetailIntent.Back) })
                 Spacer(Modifier.weight(1f))
-                FavoriteStar(trip.isFavorite, { onIntent(TripDetailIntent.ToggleFavorite) }, onBrand = true)
-                // Archived: still tappable so the reason is announced (E2), drawn dimmed.
-                BandIconButton(
-                    TripIcons.Share,
-                    stringResource(R.string.inv_share),
-                    { onIntent(TripDetailIntent.Share) },
-                    modifier = if (trip.isArchived) Modifier.alpha(DIMMED) else Modifier,
-                )
+                FavoriteStar(trip.isFavorite, { onIntent(TripDetailIntent.ToggleFavorite) })
                 if (trip.isOwner) {
                     BandIconButton(TripIcons.Edit, stringResource(R.string.trd_edit), { onIntent(TripDetailIntent.Edit) })
                 }
                 Box {
                     BandIconButton(TripIcons.More, stringResource(R.string.ds_more_actions), { onIntent(TripDetailIntent.OpenMenu) })
-                    DropdownMenu(expanded = state.isMenuOpen, onDismissRequest = { onIntent(TripDetailIntent.CloseMenu) }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.trd_menu_history)) },
-                            leadingIcon = { Icon(TripIcons.History, contentDescription = null) },
-                            onClick = { onIntent(TripDetailIntent.OpenHistory) },
+                    TripMenu(expanded = state.isMenuOpen, onDismiss = { onIntent(TripDetailIntent.CloseMenu) }) {
+                        // "Mời bạn bè" (2026-11-25, replaces the top-bar Share). Archived: still tappable so the
+                        // reason is announced (E2), drawn dimmed.
+                        TripMenuItem(
+                            TripIcons.UserPlus,
+                            stringResource(R.string.mem_invite),
+                            { onIntent(TripDetailIntent.Share) },
+                            modifier = if (trip.isArchived) Modifier.alpha(DIMMED) else Modifier,
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.trd_menu_settings)) },
-                            leadingIcon = { Icon(TripIcons.Settings, contentDescription = null) },
-                            onClick = { onIntent(TripDetailIntent.OpenSettings) },
-                        )
+                        TripMenuDivider()
+                        TripMenuItem(TripIcons.History, stringResource(R.string.trd_menu_history), { onIntent(TripDetailIntent.OpenHistory) })
+                        TripMenuItem(TripIcons.Settings, stringResource(R.string.trd_menu_settings), { onIntent(TripDetailIntent.OpenSettings) })
                     }
                 }
             }
+            // Medium flexible top app bar hero: 48dp thumb + Headline Small name + status line.
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = TripTheme.spacing.lg),
+                Modifier.fillMaxWidth().padding(start = TripTheme.spacing.lg, end = TripTheme.spacing.md, top = TripTheme.spacing.xs, bottom = TripTheme.spacing.md),
                 horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                TripThumb(trip.icon, trip.color)
+                TripThumb(trip.icon, trip.color, size = TripThumbSize.Hero)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         trip.title,
-                        style = TripTheme.typography.titleHero,
-                        color = TripTheme.colors.onPrimary,
-                        maxLines = 2,
+                        style = TripTheme.typography.headlineSmall,
+                        color = TripTheme.colors.onSurface,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.semantics { heading() },
                     )
@@ -96,12 +93,17 @@ internal fun TripHeroHeader(state: TripDetailUiState, onIntent: (TripDetailInten
                     if (today != null && status != null) {
                         Text(
                             "${trip.dateText(today)} · ${stringResource(status.labelRes())}",
-                            style = TripTheme.typography.caption,
-                            color = TripTheme.colors.onPrimaryMuted,
+                            style = TripTheme.typography.bodySmall,
+                            color = TripTheme.colors.onSurfaceVariant,
                         )
                     }
                     if (state.pendingSyncCount > 0) {
-                        TripSyncChip(state.pendingSyncCount, state.syncPaused, { onIntent(TripDetailIntent.OpenSyncStatus) })
+                        TripSyncChip(
+                            state.pendingSyncCount,
+                            state.syncPaused,
+                            { onIntent(TripDetailIntent.OpenSyncStatus) },
+                            Modifier.padding(top = TripTheme.spacing.xs),
+                        )
                     }
                 }
             }
@@ -118,7 +120,9 @@ internal fun TripHeroHeader(state: TripDetailUiState, onIntent: (TripDetailInten
     }
 }
 
-private const val DIMMED = 0.4f
+private const val DIMMED = 0.38f
+
+/** DESIGN "Top Bar Ladder Rule": 48dp hero thumb. */
 
 @TripPreviews
 @Composable

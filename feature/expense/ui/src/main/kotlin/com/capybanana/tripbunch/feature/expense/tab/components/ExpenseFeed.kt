@@ -18,10 +18,10 @@ import com.capybanana.tripbunch.designsystem.theme.labelRes
 import com.capybanana.tripbunch.expense.domain.ExpenseFilter
 import com.capybanana.tripbunch.expense.domain.model.Expense
 import com.capybanana.tripbunch.expense.domain.model.ExpenseKind
+import com.capybanana.tripbunch.expense.domain.model.ExpenseShare
 import com.capybanana.tripbunch.expense.domain.myDelta
 import com.capybanana.tripbunch.feature.expense.common.ARROW
 import com.capybanana.tripbunch.feature.expense.common.PreviewData
-import com.capybanana.tripbunch.feature.expense.common.SEP
 import com.capybanana.tripbunch.feature.expense.common.labelRes
 import com.capybanana.tripbunch.trip.domain.model.Member
 
@@ -57,15 +57,27 @@ internal fun FeedFilters(
 @Composable
 internal fun ExpenseFeedItem(expense: Expense, members: List<Member>, me: MemberId, onClick: () -> Unit) {
     fun name(id: MemberId) = members.firstOrNull { it.id == id }?.displayName.orEmpty()
-    val payers = expense.payers.joinToString(", ") { name(it.memberId) }
     val transfer = expense.kind == ExpenseKind.TRANSFER
+    // Biggest payer first, ties A–Z (SRS-SCR-010-FR-13).
+    val payers = expense.payers.sortedWith(compareByDescending<ExpenseShare> { it.amountBase }.thenBy { name(it.memberId) }).map { name(it.memberId) }
     val subtitle = if (transfer) {
-        payers + ARROW + expense.splits.joinToString(", ") { name(it.memberId) }
+        payers.joinToString(", ") + ARROW + expense.splits.joinToString(", ") { name(it.memberId) }
     } else {
-        listOfNotNull(expense.category?.let { stringResource(it.labelRes()) }, stringResource(R.string.exp_paid_by, payers)).joinToString(SEP)
+        val category = expense.category?.let { stringResource(it.labelRes()) }.orEmpty()
+        when (payers.size) {
+            0, 1 -> stringResource(R.string.ext_row_meta, category, payers.firstOrNull().orEmpty())
+            2 -> stringResource(R.string.ext_row_meta_two_payers, category, payers[0], payers[1])
+            else -> stringResource(R.string.ext_row_meta_many_payers, category, payers[0], (payers.size - 1).toString())
+        }
     }
+    // Zero parts are hidden; not involved → no line (FR-13).
     val delta = expense.takeIf { !transfer }?.myDelta(me)?.let {
-        stringResource(R.string.ext_row_my_delta, it.paid.format(), it.share.format())
+        when {
+            it.paid.isZero && it.share.isZero -> null
+            it.paid.isZero -> stringResource(R.string.ext_row_my_delta_share_only, it.share.format())
+            it.share.isZero -> stringResource(R.string.ext_row_my_delta_paid_only, it.paid.format())
+            else -> stringResource(R.string.ext_row_my_delta, it.paid.format(), it.share.format())
+        }
     }
     ExpenseRow(
         title = expense.title,

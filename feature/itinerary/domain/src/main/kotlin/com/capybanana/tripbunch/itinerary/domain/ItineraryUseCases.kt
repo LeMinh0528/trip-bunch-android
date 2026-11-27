@@ -147,16 +147,19 @@ class DeletePlaceUseCase(private val repository: ItineraryRepository) {
 }
 
 class TogglePlaceVoteUseCase(private val repository: ItineraryRepository) {
-    suspend operator fun invoke(place: Place, memberId: MemberId) =
+    suspend operator fun invoke(place: Place, memberId: MemberId) {
+        // "Muốn đi" only on Wishlist items (the UI also hides it while settling, ItineraryPermissions.canVote).
+        if (!place.isInWishlist) return
         repository.setVote(place.id, memberId, voted = memberId !in place.voterIds)
+    }
 }
 
-/** "Đưa n mục vào lịch trình" / "Chuyển sang ngày…" / "Đặt giờ…" / drag from the tray. Start rounds to 15 min. */
+/** "Đưa n mục vào lịch trình" / "Chuyển sang ngày…" / "Đặt giờ…" / drag from the tray. Start rounds down to 5 min. */
 class MovePlacesUseCase(private val repository: ItineraryRepository) {
-    suspend operator fun invoke(placeIds: List<PlaceId>, dayId: DayId?, start: LocalTime? = null) {
+    suspend operator fun invoke(placeIds: List<PlaceId>, dayId: DayId?, start: LocalTime? = null, keepStart: Boolean = false) {
         if (placeIds.isEmpty()) return
-        val rounded = start?.let { LocalTime(it.hour, it.minute / 15 * 15) }
-        repository.movePlaces(placeIds, dayId, rounded)
+        val rounded = start?.let { LocalTime(it.hour, it.minute / 5 * 5) }
+        repository.movePlaces(placeIds, dayId, rounded, keepStart)
     }
 }
 

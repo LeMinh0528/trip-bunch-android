@@ -1,8 +1,10 @@
 package com.capybanana.tripbunch.designsystem.theme
 
 import android.provider.Settings
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -17,9 +19,24 @@ fun isReducedMotion(): Boolean {
     }
 }
 
-/** Token-driven tween that becomes a snap under reduced motion. */
+/**
+ * Token tween for movement, size and colour changes (DESIGN "Chuyển động"); a snap under reduced motion.
+ * Defaults: short4, standard easing.
+ */
 @Composable
-fun <T> tripTween(medium: Boolean = false): FiniteAnimationSpec<T> {
+fun <T> tripTween(duration: Int = TripTheme.motion.short4, easing: Easing = TripTheme.motion.standard, delay: Int = 0): FiniteAnimationSpec<T> =
+    if (isReducedMotion()) snap() else tween(duration, delay, easing)
+
+/** Fades survive reduced motion, capped at short3 (150ms) and without delay. */
+@Composable
+fun <T> tripFade(duration: Int = TripTheme.motion.short3, easing: Easing = TripTheme.motion.standard, delay: Int = 0): FiniteAnimationSpec<T> {
     val motion = TripTheme.motion
-    return if (isReducedMotion()) snap() else tween(if (medium) motion.medium else motion.short)
+    return if (isReducedMotion()) tween(minOf(duration, motion.short3), easing = easing) else tween(duration, delay, easing)
+}
+
+/** The TripBunch spring (ζ 0.8, stiffness 380 ≈ response 0.35s): FAB "+" ↔ "×", FAB menu items. */
+@Composable
+fun <T> tripSpring(): FiniteAnimationSpec<T> {
+    val motion = TripTheme.motion
+    return if (isReducedMotion()) snap() else spring(motion.springDamping, motion.springStiffness)
 }

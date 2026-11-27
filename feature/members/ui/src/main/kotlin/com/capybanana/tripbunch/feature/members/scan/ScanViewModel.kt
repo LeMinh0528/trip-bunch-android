@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.feature.members.common.text
 import com.capybanana.tripbunch.feature.members.navigation.MembersDeps
-import com.capybanana.tripbunch.trip.domain.InviteLinkParser
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,7 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** SCR-031 scan: parsing and toasts only; frames and images never leave the device (FR-11). */
-internal class ScanViewModel(deps: MembersDeps) : ViewModel() {
+internal class ScanViewModel(private val deps: MembersDeps) : ViewModel() {
 
     private val mutableState = MutableStateFlow(ScanUiState())
     val state: StateFlow<ScanUiState> = mutableState.asStateFlow()
@@ -43,7 +42,7 @@ internal class ScanViewModel(deps: MembersDeps) : ViewModel() {
             toast(R.string.jsc_image_no_qr)
             return
         }
-        val token = InviteLinkParser.parse(content)
+        val token = deps.inviteLinks.parse(content)
         when {
             token == null -> {
                 // Same non-invite QR is reported at most once per 3 s while the camera keeps scanning (FR-04).

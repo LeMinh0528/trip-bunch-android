@@ -1,6 +1,7 @@
 package com.capybanana.tripbunch.feature.trips.settings.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.ConfirmDialog
@@ -12,6 +13,7 @@ import com.capybanana.tripbunch.designsystem.format.format
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.feature.trips.settings.SettingsDialog
 import com.capybanana.tripbunch.feature.trips.settings.TripSettingsIntent
+import com.capybanana.tripbunch.designsystem.component.DialogArt
 
 /** Confirmations (E-free) and E4 explanations of SCR-022. */
 @Composable
@@ -22,7 +24,7 @@ internal fun SettingsDialogs(dialog: SettingsDialog, tripTitle: String, onIntent
         is SettingsDialog.ConfirmEnd -> ConfirmDialog(
             title = stringResource(R.string.ext_end_confirm_title),
             text = if (dialog.pendingExpenses > 0) {
-                stringResource(R.string.tse_end_pending_warning)
+                pluralStringResource(R.plurals.ext_end_confirm_unsynced, dialog.pendingExpenses, dialog.pendingExpenses)
             } else {
                 stringResource(R.string.ext_end_confirm_body)
             },
@@ -30,6 +32,7 @@ internal fun SettingsDialogs(dialog: SettingsDialog, tripTitle: String, onIntent
             onConfirm = { onIntent(TripSettingsIntent.ConfirmEnd) },
             onDismiss = dismiss,
             icon = TripIcons.Flag,
+            iconTone = IconTileTone.Neutral, // wireframe `.dic.brand`
         )
         SettingsDialog.ConfirmArchive -> ConfirmDialog(
             title = stringResource(R.string.tse_archive),
@@ -72,8 +75,8 @@ internal fun SettingsDialogs(dialog: SettingsDialog, tripTitle: String, onIntent
             } else {
                 stringResource(R.string.tse_err_leave_owed, dialog.balance.format())
             },
-            icon = TripIcons.Scale,
-            iconTone = IconTileTone.Warning,
+            art = DialogArt.Balance,
+            stacked = true,
             onDismiss = dismiss,
             confirm = StateAction(stringResource(R.string.tse_view_my_balance), { onIntent(TripSettingsIntent.ViewMyBalance) }),
             dismiss = close,
@@ -81,7 +84,7 @@ internal fun SettingsDialogs(dialog: SettingsDialog, tripTitle: String, onIntent
         SettingsDialog.TripChanged -> TripDialog(
             title = stringResource(R.string.err_trip_changed_title),
             text = stringResource(R.string.err_trip_changed_unknown),
-            icon = TripIcons.Sync,
+            art = DialogArt.TripChanged,
             onDismiss = dismiss,
             confirm = StateAction(stringResource(R.string.action_ok), dismiss),
         )

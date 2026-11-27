@@ -13,21 +13,34 @@ import com.capybanana.tripbunch.trip.domain.TripRepository
 import com.capybanana.tripbunch.trip.domain.model.FxRate
 import com.capybanana.tripbunch.trip.domain.model.FxReference
 import com.capybanana.tripbunch.trip.domain.model.Member
+import com.capybanana.tripbunch.trip.domain.model.MemberPreview
 import com.capybanana.tripbunch.trip.domain.model.Trip
 import com.capybanana.tripbunch.trip.domain.model.TripDraft
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.datetime.todayIn
 
 internal class InMemoryTripRepository(private val store: TripStore) : TripRepository {
 
-    // TODO(api): listTrips (+ Room `trips` Flow)
-    override fun observeTrips(): Flow<List<Trip>> = store.trips
+    // TODO(api): listTrips (+ Room `trips` Flow); the server sends member_count / member_preview with each Trip.
+    override fun observeTrips(): Flow<List<Trip>> = combine(store.trips, store.members) { trips, members ->
+        trips.map { it.withMembers(members) }
+    }
 
     // TODO(api): getTrip
-    override fun observeTrip(tripId: TripId): Flow<Trip?> = store.trips.map { list -> list.firstOrNull { it.id == tripId } }
+    override fun observeTrip(tripId: TripId): Flow<Trip?> = observeTrips().map { list -> list.firstOrNull { it.id == tripId } }
+
+    /** What the server computes for `Trip.member_count` / `member_preview` (Owner first, then join order). */
+    private fun Trip.withMembers(all: List<Member>): Trip {
+        val active = all.filter { it.tripId == id && it.isActive }.sortedByDescending { it.isOwner }
+        return copy(
+            memberCount = active.size,
+            memberPreview = active.take(MEMBER_PREVIEW_MAX).map { MemberPreview(it.id, it.displayName, it.isPlaceholder) },
+        )
+    }
 
     // TODO(api): createTrip
     override suspend fun createTrip(tripId: TripId, draft: TripDraft): Trip {
@@ -50,7 +63,7 @@ internal class InMemoryTripRepository(private val store: TripStore) : TripReposi
             myRole = MemberRole.OWNER,
             isFavorite = false,
             favoritedAt = null,
-            joinUrl = "https://tripbunchapp.com/i/${UuidV7.generate().replace("-", "").take(22)}",
+            joinUrl = store.inviteLinks.linkFor(UuidV7.generate().replace("-", "").take(22)),
             hasExpenses = false,
             version = 1,
         )
@@ -187,3 +200,5 @@ internal class InMemoryTripRepository(private val store: TripStore) : TripReposi
         const val OWNER_NAME = "Minh"
     }
 }
+
+private const val MEMBER_PREVIEW_MAX = 3

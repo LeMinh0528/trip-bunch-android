@@ -5,16 +5,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -26,15 +32,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.capybanana.tripbunch.core.model.TripColor
 import com.capybanana.tripbunch.designsystem.R
+import com.capybanana.tripbunch.designsystem.component.FooterBar
 import com.capybanana.tripbunch.designsystem.component.HelpText
 import com.capybanana.tripbunch.designsystem.component.OfflineNote
-import com.capybanana.tripbunch.designsystem.component.Satellite
 import com.capybanana.tripbunch.designsystem.component.StateIllustration
 import com.capybanana.tripbunch.designsystem.component.TripButton
 import com.capybanana.tripbunch.designsystem.component.TripButtonSize
 import com.capybanana.tripbunch.designsystem.component.TripButtonStyle
+import com.capybanana.tripbunch.designsystem.component.TripScaffold
 import com.capybanana.tripbunch.designsystem.component.TripTextField
 import com.capybanana.tripbunch.designsystem.component.TripTopBar
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
@@ -73,45 +79,54 @@ internal fun PasteLinkScreen(
     onBack: () -> Unit,
     onOpenScan: () -> Unit,
 ) {
-    Scaffold(
+    TripScaffold(
         topBar = { TripTopBar(stringResource(R.string.jsc_link_title), onBack) },
-        containerColor = TripTheme.colors.background,
         bottomBar = {
-            TripButton(
-                stringResource(R.string.jsc_continue),
-                { onIntent(PasteLinkIntent.Continue) },
-                Modifier.fillMaxWidth().padding(TripTheme.spacing.lg).navigationBarsPadding(),
-                enabled = state.token != null,
-            )
+            FooterBar {
+                TripButton(
+                    stringResource(R.string.jsc_continue),
+                    { onIntent(PasteLinkIntent.Continue) },
+                    Modifier.fillMaxWidth(),
+                    size = TripButtonSize.Medium,
+                    enabled = state.token != null,
+                )
+            }
         },
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(TripTheme.spacing.xl),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
-        ) {
-            StateIllustration(
-                TripIcons.Link,
-                satellites = listOf(Satellite(TripIcons.Plane, TripColor.ORANGE), Satellite(TripIcons.Users, TripColor.BLUE)),
-            )
-            Text(stringResource(R.string.jsc_link_heading), style = TripTheme.typography.title, color = TripTheme.colors.onSurface)
-            Text(
-                stringResource(R.string.jsc_link_body),
-                style = TripTheme.typography.body,
-                color = TripTheme.colors.onSurfaceMuted,
-                textAlign = TextAlign.Center,
-            )
-            LinkField(state, onIntent, onPaste)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.jsc_link_have_qr), style = TripTheme.typography.body, color = TripTheme.colors.onSurfaceMuted)
-                TripButton(
-                    stringResource(R.string.jsc_link_scan),
-                    onOpenScan,
-                    style = TripButtonStyle.Ghost,
-                    size = TripButtonSize.Small,
-                    icon = TripIcons.ScanQr,
-                    modifier = Modifier.padding(start = TripTheme.spacing.sm),
+        // Wireframe `.joinlink`: 16dp sides, 34dp top, 10dp gaps; title 22/28; body `.m`; field 10dp lower;
+        // "Có mã QR? ⌗ Quét mã QR" as a 13px line with a primary link at the bottom.
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = TripTheme.spacing.lg)) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 34.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                StateIllustration(R.drawable.illo_paste_link)
+                Text(stringResource(R.string.jsc_link_heading), style = TripTheme.typography.titleLarge, color = TripTheme.colors.onSurface)
+                Text(
+                    stringResource(R.string.jsc_link_body),
+                    style = TripTheme.typography.bodySmall,
+                    color = TripTheme.colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = 260.dp),
                 )
+                Box(Modifier.padding(top = 10.dp)) { LinkField(state, onIntent, onPaste) }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = TripTheme.spacing.lg),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val alt = TripTheme.typography.bodyMedium.copy(fontSize = 14.sp, letterSpacing = 0.sp)
+                Text(stringResource(R.string.jsc_link_have_qr), style = alt, color = TripTheme.colors.onSurfaceVariant)
+                Row(
+                    Modifier.clickable(role = Role.Button, onClick = onOpenScan).padding(vertical = TripTheme.spacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(TripIcons.ScanQr, contentDescription = null, tint = TripTheme.colors.primary, modifier = Modifier.size(16.dp))
+                    Text(stringResource(R.string.jsc_link_scan), style = alt.copy(fontWeight = FontWeight.Medium), color = TripTheme.colors.primary)
+                }
             }
         }
     }
@@ -134,10 +149,10 @@ private fun LinkField(state: PasteLinkUiState, onIntent: (PasteLinkIntent) -> Un
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (state.token != null) {
-                            Icon(TripIcons.Check, contentDescription = stringResource(R.string.jsc_link_valid), tint = TripTheme.colors.positive)
+                            Icon(TripIcons.Check, contentDescription = stringResource(R.string.jsc_link_valid), tint = TripTheme.colors.success)
                         }
                         IconButton(onClick = { onIntent(PasteLinkIntent.Clear) }) {
-                            Icon(TripIcons.Clear, contentDescription = stringResource(R.string.jsc_link_clear), tint = TripTheme.colors.onSurfaceMuted)
+                            Icon(TripIcons.Clear, contentDescription = stringResource(R.string.jsc_link_clear), tint = TripTheme.colors.onSurfaceVariant)
                         }
                     }
                 }

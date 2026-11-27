@@ -27,10 +27,18 @@ import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.unit.sp
+import com.capybanana.tripbunch.designsystem.theme.TripComponents
 
 enum class BannerTone { Info, Warning, Danger }
 
-/** Inline banner (12dp radius). Info = teal mist, Warning = amber, Danger = red (sync paused, E5). */
+/** Inline banner (12dp, 12/16 padding, Body Medium). Info = secondary container, Warning = warning, Danger = error (E5). */
 @Composable
 fun TripBanner(
     text: String,
@@ -42,9 +50,9 @@ fun TripBanner(
 ) {
     val colors = TripTheme.colors
     val (container, content) = when (tone) {
-        BannerTone.Info -> colors.primaryContainer to colors.onPrimaryContainer
+        BannerTone.Info -> colors.secondaryContainer to colors.onSecondaryContainer
         BannerTone.Warning -> colors.warningContainer to colors.onWarningContainer
-        BannerTone.Danger -> colors.negativeContainer to colors.negative
+        BannerTone.Danger -> colors.errorContainer to colors.onErrorContainer
     }
     Row(
         modifier
@@ -52,32 +60,64 @@ fun TripBanner(
             .clip(RoundedCornerShape(TripTheme.radius.md))
             .background(container)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(TripTheme.spacing.md)
+            .padding(horizontal = TripTheme.spacing.lg, vertical = TripTheme.spacing.md)
             .semantics { if (tone == BannerTone.Danger) liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
     ) {
         Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(BANNER_ICON))
-        Text(text, style = TripTheme.typography.body, color = content, modifier = Modifier.weight(1f))
+        Text(text, style = TripTheme.typography.bodyMedium, color = content, modifier = Modifier.weight(1f))
         when {
-            action != null -> Text(action, style = TripTheme.typography.bodyStrong, color = content)
+            action != null -> Text(action, style = TripTheme.typography.labelLarge, color = content)
             onClick != null -> Icon(TripIcons.ChevronRight, contentDescription = null, tint = content)
         }
     }
 }
 
-/** Permanent guest banner (FR-USER-12): not dismissible; tap → SCR-002 upgrade. */
+/**
+ * Permanent guest banner (FR-USER-12, SCR-003 FR-05): not dismissible; one row = info icon, "Chỉ lưu trên máy này"
+ * (wraps on narrow screens), primary pill "Đăng nhập" → SCR-002 upgrade ([onClick]); `component.guestBanner`.
+ */
 @Composable
 fun GuestBanner(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    TripBanner(stringResource(R.string.trl_guest_banner), modifier, onClick = onClick)
+    val colors = TripTheme.colors
+    val c = TripComponents.GuestBanner
+    val ground = if (colors.isDark) {
+        colors.secondaryContainer.copy(alpha = 0.40f).compositeOver(colors.surfaceContainer)
+    } else {
+        colors.secondaryContainer.copy(alpha = 0.55f).compositeOver(colors.surfaceContainerLowest)
+    }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = c.height)
+            .clip(RoundedCornerShape(c.radius))
+            .background(ground)
+            .padding(start = c.paddingStart, end = c.paddingEnd, top = c.paddingY, bottom = c.paddingY),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(c.gap),
+    ) {
+        Icon(TripIcons.Info, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(BANNER_ICON))
+        Text(stringResource(R.string.trl_guest_banner), style = TripTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp), color = colors.onSurface, modifier = Modifier.weight(1f))
+        Button(
+            onClick = onClick,
+            modifier = Modifier.heightIn(min = c.buttonHeight),
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+            contentPadding = PaddingValues(horizontal = c.buttonPaddingX),
+            elevation = null,
+        ) {
+            Text(stringResource(R.string.trl_guest_sign_in), style = TripTheme.typography.labelLarge, maxLines = 1)
+        }
+    }
 }
 
 /** E2: "Cần mạng để …" right under a disabled online-only action. */
 @Composable
 fun OfflineNote(text: String, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
-        Icon(TripIcons.CloudOff, contentDescription = null, tint = TripTheme.colors.onSurfaceMuted, modifier = Modifier.size(16.dp))
-        Text(text, style = TripTheme.typography.caption, color = TripTheme.colors.onSurfaceMuted)
+        Icon(TripIcons.CloudOff, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant, modifier = Modifier.size(NOTE_ICON))
+        Text(text, style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant)
     }
 }
 
@@ -88,15 +128,15 @@ fun ErrorBox(title: String, body: String, modifier: Modifier = Modifier, icon: I
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(TripTheme.radius.md))
-            .background(TripTheme.colors.negativeContainer)
-            .padding(TripTheme.spacing.md)
+            .background(TripTheme.colors.errorContainer)
+            .padding(TripTheme.spacing.lg)
             .semantics { liveRegion = LiveRegionMode.Assertive },
-        horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
     ) {
-        Icon(icon, contentDescription = null, tint = TripTheme.colors.negative, modifier = Modifier.size(BANNER_ICON))
+        Icon(icon, contentDescription = null, tint = TripTheme.colors.onErrorContainer, modifier = Modifier.size(BANNER_ICON))
         Column(Modifier.weight(1f)) {
-            Text(title, style = TripTheme.typography.bodyStrong, color = TripTheme.colors.onSurface)
-            Text(body, style = TripTheme.typography.body, color = TripTheme.colors.onSurface)
+            Text(title, style = TripTheme.typography.titleSmall, color = TripTheme.colors.onErrorContainer)
+            Text(body, style = TripTheme.typography.bodyMedium, color = TripTheme.colors.onErrorContainer)
         }
     }
 }
@@ -107,16 +147,16 @@ fun BlockError(title: String, modifier: Modifier = Modifier, body: String? = nul
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(TripTheme.radius.md))
-            .background(TripTheme.colors.surface)
-            .padding(TripTheme.spacing.md),
+            .cardSurface()
+            .padding(TripTheme.spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
     ) {
-        Icon(TripIcons.CloudOff, contentDescription = null, tint = TripTheme.colors.onSurfaceMuted)
+        Icon(TripIcons.CloudOff, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant, modifier = Modifier.size(TripTheme.sizes.icon))
         Column(Modifier.weight(1f)) {
-            Text(title, style = TripTheme.typography.bodyStrong, color = TripTheme.colors.onSurface)
-            body?.let { Text(it, style = TripTheme.typography.caption, color = TripTheme.colors.onSurfaceMuted) }
+            Text(title, style = TripTheme.typography.titleSmall, color = TripTheme.colors.onSurface)
+            // `.blockerr`: body 14/20 muted.
+            body?.let { Text(it, style = TripTheme.typography.bodyMedium, color = TripTheme.colors.onSurfaceVariant) }
         }
         onRetry?.let {
             TripButton(stringResource(R.string.action_retry), it, style = TripButtonStyle.Ghost, size = TripButtonSize.Small)
@@ -125,6 +165,7 @@ fun BlockError(title: String, modifier: Modifier = Modifier, body: String? = nul
 }
 
 private val BANNER_ICON = 20.dp
+private val NOTE_ICON = 14.dp
 
 @TripPreviews
 @Composable

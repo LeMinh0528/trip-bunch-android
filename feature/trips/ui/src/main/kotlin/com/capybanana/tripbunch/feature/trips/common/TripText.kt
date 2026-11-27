@@ -34,7 +34,7 @@ internal fun MemberRole.labelRes(): Int = when (this) {
     MemberRole.PARTICIPANT -> R.string.mem_role_participant
 }
 
-/** "12/12 – 14/12", "03/2025" for an old single-month past trip, or "Chưa có ngày". */
+/** "12/12 – 14/12", "10/03/2025 – 13/03/2025" when an end is outside this year (FR-17), or "Chưa có ngày". */
 @Composable
 @ReadOnlyComposable
 internal fun Trip.dateText(today: LocalDate): String {

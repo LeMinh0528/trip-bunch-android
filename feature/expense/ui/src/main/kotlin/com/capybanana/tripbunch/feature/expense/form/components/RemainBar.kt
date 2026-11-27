@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -43,7 +44,9 @@ internal fun RemainBar(status: RemainStatus, modifier: Modifier = Modifier) {
         is RemainStatus.Shares -> if (status.perShare == null) {
             stringResource(R.string.exf_err_split_shares) to ""
         } else {
-            stringResource(R.string.exf_split_shares_total, halves(status.totalHalves)) to
+            pluralStringResource(
+                R.plurals.exf_split_shares_total, shareQuantity(status.totalHalves), halves(status.totalHalves),
+            ) to
                 stringResource(R.string.exf_split_share_value, status.perShare.format())
         }
     }
@@ -51,13 +54,13 @@ internal fun RemainBar(status: RemainStatus, modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(TripTheme.radius.md))
-            .background(if (status.isBalanced) colors.primaryContainer else colors.warningContainer)
+            .background(if (status.isBalanced) colors.secondaryContainer else colors.warningContainer)
             .padding(TripTheme.spacing.md)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        val ink = if (status.isBalanced) colors.onPrimaryContainer else colors.onWarningContainer
-        Text(left, style = TripTheme.typography.label, color = ink)
+        val ink = if (status.isBalanced) colors.onSecondaryContainer else colors.onWarningContainer
+        Text(left, style = TripTheme.typography.labelLarge, color = ink)
         Text(right, style = TripTheme.typography.moneyStrong, color = ink)
     }
 }
@@ -69,6 +72,9 @@ private fun percent(hundredths: Long): String {
     val frac = abs % 100
     return if (frac == 0L) whole.toString() else "$whole.${frac.toString().padStart(2, '0').trimEnd('0')}"
 }
+
+/** Plural quantity for a share total in halves: 1 only for exactly one share; "2.5" picks "other". */
+private fun shareQuantity(count: Long): Int = if (count == 2L) 1 else 2
 
 private fun halves(count: Long): String = if (count % 2 == 0L) (count / 2).toString() else "${count / 2}.5"
 

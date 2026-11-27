@@ -36,8 +36,8 @@ internal fun PeriodStepper(
         BandIconButton(TripIcons.ChevronLeft, stringResource(R.string.spo_prev_period), onPrevious)
         Text(
             text = label,
-            style = TripTheme.typography.bodyStrong.copy(fontFeatureSettings = "tnum"),
-            color = TripTheme.colors.onPrimary,
+            style = TripTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+            color = TripTheme.colors.onSurface,
             textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f).clickable(role = Role.Button, onClick = onLabelClick),
         )
@@ -52,6 +52,28 @@ internal fun periodLabel(context: Context, period: StatsPeriod, start: LocalDate
         StatsPeriod.WEEK -> context.getString(R.string.spo_range_week, TripDateFormat.dayMonth(start, locale), TripDateFormat.fullDate(end, locale))
         StatsPeriod.MONTH -> context.getString(R.string.spo_range_month, start.monthNumber, start.year)
         StatsPeriod.YEAR -> context.getString(R.string.spo_range_year, start.year)
+    }
+}
+
+/**
+ * The period inside a sentence ({period} of `spo_empty`, `spo_err_*`): "tuần này" / "tháng này" / "năm này" for
+ * the current period, else "tuần 09/11–15/11", "tháng 8/2026", "năm 2025" (FR-13).
+ */
+internal fun periodPhrase(context: Context, period: StatsPeriod, start: LocalDate, end: LocalDate, today: LocalDate?): String {
+    val locale = context.resources.configuration.locales[0]
+    val current = today != null && today in start..end
+    return when (period) {
+        StatsPeriod.WEEK -> if (current) {
+            context.getString(R.string.spo_period_this_week)
+        } else {
+            context.getString(R.string.spo_period_in_week, TripDateFormat.dayMonth(start, locale), TripDateFormat.dayMonth(end, locale))
+        }
+        StatsPeriod.MONTH -> if (current) {
+            context.getString(R.string.spo_period_this_month)
+        } else {
+            context.getString(R.string.spo_period_in_month, start.monthNumber.toString(), start.year.toString())
+        }
+        StatsPeriod.YEAR -> if (current) context.getString(R.string.spo_period_this_year) else context.getString(R.string.spo_period_in_year, start.year.toString())
     }
 }
 

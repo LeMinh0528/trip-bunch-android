@@ -1,6 +1,20 @@
 package com.capybanana.tripbunch.feature.itinerary.placeform
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import com.capybanana.tripbunch.designsystem.component.ListDivider
+import com.capybanana.tripbunch.feature.itinerary.common.minuteOfDay
+import com.capybanana.tripbunch.feature.itinerary.common.minuteToTime
+import com.capybanana.tripbunch.itinerary.domain.TimelineCalculator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,7 +22,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -17,6 +30,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -29,7 +51,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.CategoryField
+import com.capybanana.tripbunch.designsystem.component.ContentTray
+import com.capybanana.tripbunch.designsystem.component.DiscardDialog
 import com.capybanana.tripbunch.designsystem.component.FieldLabel
+import com.capybanana.tripbunch.designsystem.component.FooterBar
 import com.capybanana.tripbunch.designsystem.component.HelpText
 import com.capybanana.tripbunch.designsystem.component.LoadingState
 import com.capybanana.tripbunch.designsystem.component.SegmentedControl
@@ -37,6 +62,7 @@ import com.capybanana.tripbunch.designsystem.component.SelectField
 import com.capybanana.tripbunch.designsystem.component.TopBarIconButton
 import com.capybanana.tripbunch.designsystem.component.TopBarNavigation
 import com.capybanana.tripbunch.designsystem.component.TripButton
+import com.capybanana.tripbunch.designsystem.component.TripButtonSize
 import com.capybanana.tripbunch.designsystem.component.TripButtonStyle
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
 import com.capybanana.tripbunch.designsystem.component.TripTextField
@@ -96,28 +122,40 @@ internal fun PlaceFormScreen(
                     }
                 },
             )
-            if (state.isLoading) {
-                LoadingState()
-            } else {
-                Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(TripTheme.spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
-                ) {
-                    if (state.canChooseKind) {
-                        SegmentedControl(
-                            options = listOf(stringResource(R.string.psr_mode_item), stringResource(R.string.psr_mode_budget_item)),
-                            selectedIndex = state.kind.ordinal,
-                            onSelect = { onIntent(PlaceFormIntent.SelectKind(PlaceKind.entries[it])) },
-                        )
+            ContentTray(Modifier.weight(1f), bottomInset = false) {
+                Column(Modifier.fillMaxSize()) {
+                    if (state.isLoading) {
+                        LoadingState()
+                    } else {
+                        Column(
+                            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(TripTheme.spacing.lg),
+                            verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
+                        ) {
+                            if (state.canChooseKind) {
+                                SegmentedControl(
+                                    options = listOf(stringResource(R.string.psr_mode_item), stringResource(R.string.psr_mode_budget_item)),
+                                    selectedIndex = state.kind.ordinal,
+                                    onSelect = { onIntent(PlaceFormIntent.SelectKind(PlaceKind.entries[it])) },
+                                )
+                            }
+                            if (budget) BudgetItemFields(state, onIntent) else PlaceFields(state, onIntent)
+                        }
+                        SaveFooter(state, onSave = { onIntent(PlaceFormIntent.Save) })
                     }
-                    if (budget) BudgetItemFields(state, onIntent) else PlaceFields(state, onIntent)
                 }
-                SaveFooter(state, onSave = { onIntent(PlaceFormIntent.Save) })
             }
         }
-        TripSnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
+        TripSnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
     PlaceFormSheets(state, onIntent)
+    BackHandler(enabled = state.sheet == null) { onIntent(PlaceFormIntent.Close) }
+    if (state.showDiscard) {
+        DiscardDialog(
+            title = stringResource(if (state.isEdit) R.string.form_discard_title_edit else R.string.psr_discard_title),
+            onKeepEditing = { onIntent(PlaceFormIntent.KeepEditing) },
+            onDiscard = { onIntent(PlaceFormIntent.Discard) },
+        )
+    }
 }
 
 /** Top-bar subtitle "Ngày 2 ▾" / "Wishlist"; tappable only for the Owner. */
@@ -128,8 +166,8 @@ private fun TargetLabel(state: PlaceFormUiState, onClick: () -> Unit) {
         Modifier.then(if (state.canChooseTarget) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = TripTheme.typography.caption, color = TripTheme.colors.onSurfaceMuted)
-        if (state.canChooseTarget) Icon(TripIcons.ChevronDown, contentDescription = null, tint = TripTheme.colors.onSurfaceMuted)
+        Text(text, style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant)
+        if (state.canChooseTarget) Icon(TripIcons.ChevronDown, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant)
     }
 }
 
@@ -140,12 +178,14 @@ private fun PlaceFields(state: PlaceFormUiState, onIntent: (PlaceFormIntent) -> 
         value = state.name,
         onValueChange = { onIntent(PlaceFormIntent.NameChanged(it)) },
         label = stringResource(R.string.psr_field_title),
+        placeholder = stringResource(R.string.psr_field_title_placeholder),
         error = nameError(errors),
     )
     TripTextField(
         value = state.note,
         onValueChange = { onIntent(PlaceFormIntent.NoteChanged(it)) },
         label = stringResource(R.string.psr_field_note),
+        placeholder = stringResource(R.string.psr_field_note_placeholder),
         singleLine = false,
         minLines = 3,
     )
@@ -163,27 +203,15 @@ private fun PlaceFields(state: PlaceFormUiState, onIntent: (PlaceFormIntent) -> 
         onSeeAll = { onIntent(PlaceFormIntent.OpenSheet(PlaceFormSheet.Category)) },
         label = stringResource(R.string.psr_field_category),
     )
-    TripTextField(value = state.address, onValueChange = { onIntent(PlaceFormIntent.AddressChanged(it)) }, label = stringResource(R.string.psr_field_address))
-    Row(horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
-        if (!state.isWishlistTarget) {
-            SelectField(
-                value = state.startTime?.formatTime(),
-                placeholder = stringResource(R.string.psr_duration_none),
-                onClick = { onIntent(PlaceFormIntent.OpenSheet(PlaceFormSheet.StartTime)) },
-                label = stringResource(R.string.psr_field_start_time),
-                modifier = Modifier.weight(1f),
-            )
-        }
-        SelectField(
-            value = state.durationMin?.let { durationText(it) },
-            placeholder = stringResource(R.string.psr_duration_none),
-            onClick = { onIntent(PlaceFormIntent.OpenSheet(PlaceFormSheet.Duration)) },
-            label = stringResource(if (state.isWishlistTarget) R.string.psr_field_duration_suggested else R.string.psr_field_duration),
-            error = if (PlaceDraftError.DURATION_INVALID in errors) stringResource(R.string.psr_error_duration) else null,
-            modifier = Modifier.weight(1f),
-        )
-    }
-    FieldLabel(stringResource(R.string.psr_field_cost))
+    TripTextField(
+        value = state.address,
+        onValueChange = { onIntent(PlaceFormIntent.AddressChanged(it)) },
+        label = stringResource(R.string.psr_field_address),
+        placeholder = stringResource(R.string.psr_field_address_placeholder),
+        singleLine = false,
+    )
+    TimeCard(state, onIntent)
+    FieldLabel(stringResource(R.string.psr_field_cost), trailing = stringResource(R.string.psr_field_optional))
     if (state.isWishlistTarget) HelpText(stringResource(R.string.psr_cost_wishlist_hint))
     state.costs.forEach { line ->
         CostLineEditor(
@@ -197,27 +225,137 @@ private fun PlaceFields(state: PlaceFormUiState, onIntent: (PlaceFormIntent) -> 
         )
     }
     if (state.costs.size < PlaceRules.MAX_COSTS) {
-        TripButton(
-            text = stringResource(R.string.psr_cost_add_line),
-            onClick = { onIntent(PlaceFormIntent.AddCost) },
-            style = TripButtonStyle.Ghost,
-            icon = TripIcons.Plus,
-            modifier = Modifier.fillMaxWidth(),
+        AddLineButton(stringResource(R.string.psr_cost_add_line), onClick = { onIntent(PlaceFormIntent.AddCost) })
+    }
+}
+
+/**
+ * Wireframe `.group.timeset`: "Giờ bắt đầu" and "Thời lượng" in one card, always shown (Wishlist too). Each row is
+ * a button that opens its wheel sheet; the value chip turns primary container while that sheet is open.
+ */
+@Composable
+private fun TimeCard(state: PlaceFormUiState, onIntent: (PlaceFormIntent) -> Unit) {
+    val shape = RoundedCornerShape(TripTheme.radius.textField)
+    val start = state.startTime
+    val duration = state.durationMin ?: TimelineCalculator.DEFAULT_DURATION_MIN
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(TripTheme.colors.surfaceContainerLowest)
+            .border(1.dp, TripTheme.colors.outlineVariant, shape),
+    ) {
+        TimeRow(
+            icon = TripIcons.Clock,
+            label = stringResource(R.string.psr_field_start_time),
+            value = start?.formatTime() ?: stringResource(R.string.psr_time_unset),
+            isSet = start != null,
+            isOpen = state.sheet == PlaceFormSheet.StartTime,
+            onClick = { onIntent(PlaceFormIntent.OpenSheet(PlaceFormSheet.StartTime)) },
+        )
+        ListDivider(Modifier.padding(horizontal = TripTheme.spacing.lg))
+        TimeRow(
+            icon = TripIcons.Hourglass,
+            label = stringResource(R.string.psr_field_duration),
+            subtitle = start?.let { stringResource(R.string.psr_time_ends_at, minuteToTime(it.minuteOfDay() + duration).formatTime()) },
+            value = durationText(duration),
+            isSet = true,
+            isOpen = state.sheet == PlaceFormSheet.Duration,
+            onClick = { onIntent(PlaceFormIntent.OpenSheet(PlaceFormSheet.Duration)) },
         )
     }
 }
 
 @Composable
+private fun TimeRow(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    isSet: Boolean,
+    isOpen: Boolean,
+    onClick: () -> Unit,
+    subtitle: String? = null,
+) {
+    val colors = TripTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = TripTheme.sizes.listItemOneLine)
+            // Label + value read as one button ("Giờ bắt đầu, 12:00").
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = TripTheme.spacing.lg, vertical = TripTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
+    ) {
+        Icon(icon, contentDescription = null, tint = colors.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(label, style = TripTheme.typography.bodyMedium, color = colors.onSurface)
+            subtitle?.let { Text(it, style = TripTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
+        }
+        // Wireframe `.tchip`: 8dp pill, 16/500 tabular, min 64dp; "Chưa đặt" regular and muted.
+        Text(
+            value,
+            style = TripTheme.typography.bodyLarge.copy(
+                fontWeight = if (isSet) FontWeight.Medium else FontWeight.Normal,
+                fontFeatureSettings = "tnum",
+                textAlign = TextAlign.Center,
+            ),
+            color = when {
+                isOpen -> colors.onPrimaryContainer
+                isSet -> colors.onSurface
+                else -> colors.onSurfaceVariant
+            },
+            maxLines = 1,
+            modifier = Modifier
+                .clip(RoundedCornerShape(TripTheme.radius.sm))
+                .background(if (isOpen) colors.primaryContainer else colors.surfaceContainerHigh)
+                .widthIn(min = TIME_CHIP_MIN)
+                .padding(horizontal = TripTheme.spacing.md, vertical = 6.dp),
+        )
+    }
+}
+
+private val TIME_CHIP_MIN = 64.dp
+
+/** Wireframe `.addline`: dashed outline, 12dp corners, 10dp padding, 16dp "+" and 13/500 on-primary-container. */
+@Composable
+private fun AddLineButton(text: String, onClick: () -> Unit) {
+    val outline = TripTheme.colors.outline
+    val radius = TripTheme.radius.md
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(radius))
+            .drawBehind {
+                drawRoundRect(
+                    outline,
+                    cornerRadius = CornerRadius(radius.toPx()),
+                    style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))),
+                )
+            }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(TripIcons.Plus, contentDescription = null, tint = TripTheme.colors.onPrimaryContainer, modifier = Modifier.size(16.dp))
+        Text(text, style = TripTheme.typography.labelLarge.copy(fontSize = 14.sp, letterSpacing = 0.sp), color = TripTheme.colors.onPrimaryContainer)
+    }
+}
+
+@Composable
 private fun BudgetItemFields(state: PlaceFormUiState, onIntent: (PlaceFormIntent) -> Unit) {
+    HelpText(stringResource(R.string.psr_budget_item_info))
     TripTextField(
         value = state.name,
         onValueChange = { onIntent(PlaceFormIntent.NameChanged(it)) },
-        label = stringResource(R.string.psr_field_title),
+        label = stringResource(R.string.psr_budget_item_name),
         placeholder = stringResource(R.string.psr_budget_item_hint),
         error = nameError(state.errors),
     )
-    FieldLabel(stringResource(R.string.psr_field_cost))
     CostLineEditor(
+        amountLabel = stringResource(R.string.psr_field_cost),
         line = state.budgetCost,
         showError = state.showErrors,
         showLabel = false,
@@ -238,17 +376,15 @@ private fun nameError(errors: Set<PlaceDraftError>): String? = when {
 /** Sticky white footer with the primary action; disabled with the reason when the trip is locked. */
 @Composable
 private fun SaveFooter(state: PlaceFormUiState, onSave: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(TripTheme.spacing.lg).navigationBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs),
-    ) {
+    FooterBar {
         if (state.isLocked) HelpText(stringResource(R.string.psr_locked_hint))
         TripButton(
             text = stringResource(R.string.psr_save),
             onClick = onSave,
             enabled = !state.isLocked,
             loading = state.isSaving,
-            modifier = Modifier.fillMaxWidth(),
+            size = TripButtonSize.Medium,
+            modifier = Modifier.fillMaxWidth().padding(top = TripTheme.spacing.xs),
         )
     }
 }

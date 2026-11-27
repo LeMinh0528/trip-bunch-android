@@ -35,7 +35,6 @@ import com.capybanana.tripbunch.feature.trips.navigation.TripDetailRoute
 import com.capybanana.tripbunch.feature.trips.navigation.TripDetailTabs
 import com.capybanana.tripbunch.feature.trips.navigation.TripFormRoute
 import com.capybanana.tripbunch.feature.trips.navigation.TripListRoute
-import com.capybanana.tripbunch.feature.trips.navigation.TripQrRoute
 import com.capybanana.tripbunch.feature.trips.navigation.tripsGraph
 import kotlinx.serialization.Serializable
 
@@ -47,6 +46,9 @@ data object MainGraph
  * Wires the feature graphs together. Features never depend on each other: every cross-feature jump
  * is a callback resolved here (CODING_RULES §2.1).
  */
+/** Home tab root on top of nothing (join flows may start from any tab; only one tab lives in the back stack). */
+private fun NavHostController.resetToHome() = navigate(TripListRoute) { popUpTo<MainGraph>() }
+
 internal fun NavGraphBuilder.appGraph(navController: NavHostController, c: AppContainer) {
     authGraph(navController, c.authDeps, onAuthenticated = { token ->
         navController.navigate(MainGraph) { popUpTo(navController.graph.id) { inclusive = true } }
@@ -63,12 +65,12 @@ internal fun NavGraphBuilder.appGraph(navController: NavHostController, c: AppCo
             expenseTab = { tripId ->
                 ExpenseTab(tripId, c.expenseDeps, navController, onOpenSyncStatus = { navController.navigate(SyncStatusRoute(it)) })
             },
-            membersTab = { tripId ->
+            membersTab = { tripId, onInvite ->
                 MembersTab(
                     tripId = tripId,
                     deps = c.membersDeps,
                     onOpenBalance = { trip, member -> navController.navigate(BalanceBreakdownRoute(trip, member)) },
-                    onShowQr = { navController.navigate(TripQrRoute(it)) },
+                    onInvite = onInvite,
                 )
             },
             onOpenJoinScan = { navController.navigate(JoinScanRoute) },
@@ -77,13 +79,16 @@ internal fun NavGraphBuilder.appGraph(navController: NavHostController, c: AppCo
             onOpenHistory = { navController.navigate(HistoryRoute(it)) },
             onOpenSyncStatus = { navController.navigate(SyncStatusRoute(it)) },
         )
-        itineraryGraph(navController, c.itineraryDeps)
+        itineraryGraph(navController, c.itineraryDeps, onEditTripDates = { navController.navigate(TripFormRoute(it, editDates = true)) })
         expenseGraph(navController, c.expenseDeps)
         membersGraph(
             navController = navController,
             deps = c.membersDeps,
-            onJoined = { tripId -> navController.navigate(TripDetailRoute(tripId)) { popUpTo<TripListRoute>() } },
-            onGoHome = { navController.popBackStack<TripListRoute>(inclusive = false) },
+            onJoined = { tripId ->
+                navController.resetToHome()
+                navController.navigate(TripDetailRoute(tripId))
+            },
+            onGoHome = { navController.resetToHome() },
         )
         historyGraph(
             navController = navController,

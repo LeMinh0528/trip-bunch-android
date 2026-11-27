@@ -38,7 +38,7 @@ internal fun PlaceActionsSheet(
             ListRow(
                 title = action.label,
                 onClick = action.run,
-                leading = { Icon(action.icon, contentDescription = null, tint = TripTheme.colors.onSurfaceMuted) },
+                leading = { Icon(action.icon, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant) },
             )
         }
     }
@@ -56,7 +56,7 @@ internal fun SlotSheet(startMinute: Int, onAddNew: () -> Unit, onFromWishlist: (
             ListRow(
                 title = action.label,
                 onClick = action.run,
-                leading = { Icon(action.icon, contentDescription = null, tint = TripTheme.colors.onSurfaceMuted) },
+                leading = { Icon(action.icon, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant) },
             )
         }
     }

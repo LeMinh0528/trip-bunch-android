@@ -2,22 +2,12 @@
 <!-- TODO(design): copy gaps of SCR-026 (spo_*) and SCR-025 (syn_*) missing from localization.json.
      Move them into localization.json, regenerate strings.xml, then delete this file. -->
 <resources>
-    <string name="spo_prev_period">Kỳ trước</string>
-    <string name="spo_next_period">Kỳ sau</string>
-    <string name="spo_by_category">Theo danh mục</string>
-    <string name="spo_by_trip">Theo chuyến đi</string>
-    <string name="spo_trip_count">%1$s trip</string>
-    <string name="spo_month_short">T%1$s</string>
     <string name="spo_row_paid">Đã thanh toán %1$s</string>
     <string name="spo_row_share">Phần phải chịu %1$s</string>
     <string name="spo_chart_entry">%1$s: %2$s</string>
-    <string name="syn_title">Đồng bộ</string>
-    <string name="syn_offline">Đang offline</string>
     <string name="syn_section_rejected">Bị từ chối (%1$s)</string>
     <string name="syn_section_pending">Chờ đồng bộ (%1$s)</string>
     <string name="syn_trip_items">%1$s mục</string>
-    <string name="syn_discard_confirm_title">Huỷ thay đổi này?</string>
-    <string name="syn_discard_confirm_body">Bản nháp trên máy sẽ bị xoá và không được gửi lên nữa.</string>
     <string name="syn_unknown_trip">Trip không còn trên máy</string>
     <string name="syn_item_label">%1$s \"%2$s\"</string>
 </resources>

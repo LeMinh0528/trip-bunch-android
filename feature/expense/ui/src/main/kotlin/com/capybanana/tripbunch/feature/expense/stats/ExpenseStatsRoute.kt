@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.LoadingState
+import com.capybanana.tripbunch.designsystem.component.TripScaffold
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
 import com.capybanana.tripbunch.designsystem.component.TripTopBar
 import com.capybanana.tripbunch.designsystem.component.showActionMessage
@@ -37,6 +37,11 @@ import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDeps
 import com.capybanana.tripbunch.feature.expense.navigation.ExpenseStatsRoute
 import com.capybanana.tripbunch.feature.expense.stats.components.ChartBlock
 import com.capybanana.tripbunch.feature.expense.stats.components.ExportBlock
+import com.capybanana.tripbunch.designsystem.component.FooterBar
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.capybanana.tripbunch.feature.expense.stats.components.TotalCard
 import kotlinx.coroutines.launch
 
@@ -56,7 +61,7 @@ internal fun ExpenseStatsEntry(route: ExpenseStatsRoute, deps: ExpenseDeps, onBa
                     if (snackbar.showActionMessage(e3Message(context, locale, effect.what, effect.code), retry)) viewModel.onIntent(effect.retry)
                 }
                 is ExpenseStatsUiEffect.ShareCsv -> {
-                    if (effect.unsyncedCount > 0) launch { snackbar.showActionMessage(context.getString(R.string.csv_info_unsynced, effect.unsyncedCount)) }
+                    if (effect.unsyncedCount > 0) launch { snackbar.showActionMessage(context.resources.getQuantityString(R.plurals.csv_info_unsynced, effect.unsyncedCount, effect.unsyncedCount)) }
                     context.shareCsv(effect.fileName, effect.content)
                 }
             }
@@ -78,30 +83,48 @@ internal fun ExpenseStatsEntry(route: ExpenseStatsRoute, deps: ExpenseDeps, onBa
 
 @Composable
 internal fun ExpenseStatsScreen(state: ExpenseStatsUiState, snackbar: SnackbarHostState, onIntent: (ExpenseStatsIntent) -> Unit) {
-    Scaffold(
+    val money = state.money
+    // Selected day bar (UI only): tapping it again or anywhere outside the chart goes back to the peak day.
+    var selectedDay by remember(state.chart) { mutableStateOf<Int?>(null) }
+    TripScaffold(
         topBar = { TripTopBar(title = stringResource(R.string.sta_title), onNavigate = { onIntent(ExpenseStatsIntent.Back) }) },
+        bottomBar = {
+            if (!state.loading && money != null) {
+                FooterBar {
+                    ExportBlock(
+                        pdf = state.pdf,
+                        isOnline = state.isOnline,
+                        onPdf = { onIntent(ExpenseStatsIntent.ExportPdf) },
+                        onPdfOffline = { onIntent(ExpenseStatsIntent.ExplainOffline(UiText(R.string.sta_pdf_need_network))) },
+                        onOpenPdf = { onIntent(ExpenseStatsIntent.OpenPdf(it)) },
+                        onCsv = { onIntent(ExpenseStatsIntent.RequestCsv) },
+                    )
+                }
+            }
+        },
         snackbarHost = { TripSnackbarHost(snackbar) },
-        containerColor = TripTheme.colors.background,
     ) { padding ->
-        val money = state.money
         if (state.loading || money == null) {
             LoadingState(Modifier.padding(padding))
-            return@Scaffold
+            return@TripScaffold
         }
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(TripTheme.spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
+            Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .pointerInput(Unit) { detectTapGestures { selectedDay = null } }
+                .verticalScroll(rememberScrollState())
+                .padding(TripTheme.spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
         ) {
             TotalCard(money.summary.totalSpent, state.budget?.total)
-            ChartBlock(state.chart) { onIntent(ExpenseStatsIntent.RetryChart) }
-            ExportBlock(
-                pdf = state.pdf,
-                isOnline = state.isOnline,
-                onPdf = { onIntent(ExpenseStatsIntent.ExportPdf) },
-                onPdfOffline = { onIntent(ExpenseStatsIntent.ExplainOffline(UiText(R.string.sta_pdf_need_network))) },
-                onOpenPdf = { onIntent(ExpenseStatsIntent.OpenPdf(it)) },
-                onCsv = { onIntent(ExpenseStatsIntent.RequestCsv) },
-            )
+            ChartBlock(
+                chart = state.chart,
+                tripStart = money.trip.startDate,
+                tripEnd = money.trip.endDate,
+                selectedDay = selectedDay,
+                onSelectDay = { selectedDay = if (selectedDay == it) null else it },
+            ) { onIntent(ExpenseStatsIntent.RetryChart) }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.capybanana.tripbunch.feature.trips.settings
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.capybanana.tripbunch.core.model.CurrencyCode
 import com.capybanana.tripbunch.designsystem.R
+import com.capybanana.tripbunch.designsystem.component.ContentTray
 import com.capybanana.tripbunch.designsystem.component.ErrorState
 import com.capybanana.tripbunch.designsystem.component.GroupedList
 import com.capybanana.tripbunch.designsystem.component.GroupedSection
@@ -105,27 +107,31 @@ internal fun TripSettingsScreen(state: TripSettingsUiState, onIntent: (TripSetti
                     }
                 },
             )
-            when {
-                state.isLoading -> LoadingState()
-                trip == null -> ErrorState(
-                    title = stringResource(R.string.trf_err_not_found_title),
-                    body = stringResource(R.string.trf_err_not_found_body),
-                    icon = TripIcons.LinkOff,
-                    secondaryAction = StateAction(stringResource(R.string.action_back), { onIntent(TripSettingsIntent.Back) }),
-                )
-                else -> Column(
-                    Modifier.verticalScroll(rememberScrollState()).padding(TripTheme.spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
-                ) {
-                    InfoCard(trip, state)
-                    if (!state.isOnline) OfflineNote(stringResource(R.string.tse_need_network))
-                    LifecycleSection(state, onIntent)
-                    FxSection(trip, state, onIntent)
-                    ManageSection(trip, state, onIntent)
+            ContentTray(Modifier.weight(1f)) {
+                Column(Modifier.fillMaxSize()) {
+                    when {
+                        state.isLoading -> LoadingState()
+                        trip == null -> ErrorState(
+                            title = stringResource(R.string.trf_err_not_found_title),
+                            body = stringResource(R.string.trf_err_not_found_body),
+                            illustration = R.drawable.illo_link_expired,
+                            secondaryAction = StateAction(stringResource(R.string.action_back), { onIntent(TripSettingsIntent.Back) }),
+                        )
+                        else -> Column(
+                            Modifier.verticalScroll(rememberScrollState()).padding(TripTheme.spacing.lg),
+                            verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
+                        ) {
+                            InfoCard(trip, state)
+                            if (!state.isOnline) OfflineNote(stringResource(R.string.tse_need_network))
+                            LifecycleSection(state, onIntent)
+                            FxSection(trip, state, onIntent)
+                            ManageSection(trip, state, onIntent)
+                        }
+                    }
                 }
             }
         }
-        TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
     if (trip != null) {
         state.dialog?.let { SettingsDialogs(it, trip.title, onIntent) }
@@ -143,10 +149,10 @@ private fun InfoCard(trip: Trip, state: TripSettingsUiState) {
             lines = listOfNotNull(state.today?.let { trip.dateDestinationLine(it) }),
             trailing = { state.today?.let { TripTag(stringResource(trip.statusLabel(it).labelRes())) } },
         )
-        Text("${trip.baseCurrency.code} · ${trip.timeZone.id}", style = TripTheme.typography.caption, color = TripTheme.colors.onSurfaceMuted)
+        Text("${trip.baseCurrency.code} · ${trip.timeZone.id}", style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant)
         if (trip.description.isNotBlank()) {
             ListDivider()
-            Text(trip.description, style = TripTheme.typography.body, color = TripTheme.colors.onSurfaceMuted)
+            Text(trip.description, style = TripTheme.typography.bodyMedium, color = TripTheme.colors.onSurfaceVariant)
         }
     }
 }
@@ -196,8 +202,8 @@ private fun FxRow(rate: FxRate, base: CurrencyCode, locale: Locale, onClick: (()
                 rate.referenceRate?.let {
                     Text(
                         stringResource(R.string.gap_tse_fx_reference, formatRate(it, base, locale)),
-                        style = TripTheme.typography.caption,
-                        color = TripTheme.colors.onSurfaceMuted,
+                        style = TripTheme.typography.bodySmall,
+                        color = TripTheme.colors.onSurfaceVariant,
                         textAlign = TextAlign.End,
                     )
                 }
@@ -223,7 +229,7 @@ private fun ManageSection(trip: Trip, state: TripSettingsUiState, onIntent: (Tri
         SettingsRow(TripIcons.LogOut, stringResource(R.string.tse_leave), { onIntent(TripSettingsIntent.Leave) }, enabled = enabled)
         if (trip.isOwner) {
             ListDivider()
-            SettingsRow(TripIcons.Delete, stringResource(R.string.tse_delete), { onIntent(TripSettingsIntent.Delete) }, danger = true, enabled = enabled)
+            SettingsRow(TripIcons.Delete, stringResource(R.string.tse_delete), { onIntent(TripSettingsIntent.Delete) }, enabled = enabled) // wireframe: neutral row (danger styling only in the confirm dialog)
         }
     }
 }

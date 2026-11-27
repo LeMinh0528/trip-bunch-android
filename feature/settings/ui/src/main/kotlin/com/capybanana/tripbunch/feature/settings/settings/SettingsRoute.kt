@@ -1,5 +1,7 @@
 package com.capybanana.tripbunch.feature.settings.settings
 
+import androidx.compose.foundation.layout.padding
+import com.capybanana.tripbunch.designsystem.component.navBarClearance
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -33,14 +35,26 @@ internal fun SettingsRoute(
     onUpgradeAccount: () -> Unit,
     onSignedOut: () -> Unit,
     onLanguageChanged: (String) -> Unit,
+    onEditProfile: () -> Unit,
+    profileSaved: Boolean,
+    onProfileSavedShown: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
+    // "Đã lưu" after returning from Sửa hồ sơ (FR-18).
+    LaunchedEffect(profileSaved) {
+        if (profileSaved) {
+            // Reset only after showing: resetting first would change the key and cancel this effect.
+            snackbar.showActionMessage(context.getString(R.string.prf_saved))
+            onProfileSavedShown()
+        }
+    }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 SettingsUiEffect.OpenUpgrade -> onUpgradeAccount()
+                SettingsUiEffect.OpenEditProfile -> onEditProfile()
                 SettingsUiEffect.SignedOut -> onSignedOut()
                 is SettingsUiEffect.LanguageChanged -> onLanguageChanged(effect.tag)
                 is SettingsUiEffect.OpenUrl -> if (!startView(context, effect.url)) {
@@ -67,9 +81,9 @@ internal fun SettingsRoute(
             }
         }
     }
-    Box(Modifier.fillMaxSize().background(TripTheme.colors.background)) {
+    Box(Modifier.fillMaxSize().background(TripTheme.colors.contentTray)) {
         SettingsScreen(state, viewModel::onIntent)
-        TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = navBarClearance()))
     }
 }
 

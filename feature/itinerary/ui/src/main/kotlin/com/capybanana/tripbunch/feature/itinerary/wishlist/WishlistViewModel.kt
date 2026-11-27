@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.feature.itinerary.navigation.ItineraryDeps
 import com.capybanana.tripbunch.itinerary.domain.ItineraryPermissions
+import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -45,7 +46,7 @@ internal class WishlistViewModel(private val tripId: TripId, private val deps: I
             wishlist = data,
             myMemberId = trip.myMemberId,
             memberNames = members.associate { it.id to it.displayName },
-            dayPlaceCounts = places.mapNotNull { it.dayId }.groupingBy { it }.eachCount(),
+            dayPlaceCounts = places.filter { it.kind == PlaceKind.PLACE }.mapNotNull { it.dayId }.groupingBy { it }.eachCount(),
             canAdd = permissions.canAddToWishlist,
             canVote = permissions.canVote,
             canMove = permissions.canEditItinerary,
@@ -77,6 +78,7 @@ internal class WishlistViewModel(private val tripId: TripId, private val deps: I
             WishlistIntent.ExitSelection -> exitSelection()
             WishlistIntent.ToggleScheduled -> local.update { it.copy(showScheduled = !it.showScheduled) }
             is WishlistIntent.MoveTo -> move(intent)
+            WishlistIntent.SetTripDates -> send(WishlistUiEffect.EditTripDates)
         }
     }
 
@@ -85,7 +87,8 @@ internal class WishlistViewModel(private val tripId: TripId, private val deps: I
         val dayIndex = state.value.wishlist?.days?.firstOrNull { it.id == intent.dayId }?.index ?: return
         local.update { it.copy(sheet = null, isMoving = true) }
         write {
-            deps.movePlaces(ids, intent.dayId)
+            // Timed items land at their own start; the rest go to "Chưa xếp giờ" (SCR-029).
+            deps.movePlaces(ids, intent.dayId, keepStart = true)
             exitSelection()
             send(WishlistUiEffect.Moved(ids.size, dayIndex))
         }

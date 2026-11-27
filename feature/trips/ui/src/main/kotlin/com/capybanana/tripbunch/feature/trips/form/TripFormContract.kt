@@ -8,11 +8,13 @@ import com.capybanana.tripbunch.feature.trips.common.ErrorMessage
 import com.capybanana.tripbunch.trip.domain.MemberNameError
 import com.capybanana.tripbunch.trip.domain.TripDraftError
 import com.capybanana.tripbunch.trip.domain.TripRules
+import com.capybanana.tripbunch.trip.domain.model.DateChangeImpact
 import com.capybanana.tripbunch.trip.domain.model.TripDraft
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
-internal enum class TripFormSheet { ICON, CURRENCY, START_DATE, END_DATE }
+internal enum class TripFormSheet { ICON, CURRENCY, DATES, TIME_ZONE }
 
 internal data class TripFormUiState(
     val isEdit: Boolean = false,
@@ -30,6 +32,8 @@ internal data class TripFormUiState(
     val timeZone: TimeZone = TimeZone.currentSystemDefault(),
     val baseCurrency: CurrencyCode = CurrencyCode.VND,
     val baseCurrencyLocked: Boolean = false,
+    /** Settling trip: start / end dates can no longer change (the rest of the form stays as is). */
+    val datesLocked: Boolean = false,
     val ownerName: String = "",
     val placeholders: List<String> = emptyList(),
     val memberInput: String = "",
@@ -39,6 +43,15 @@ internal data class TripFormUiState(
     val isOnline: Boolean = true,
     val sheet: TripFormSheet? = null,
     val today: LocalDate? = null,
+    /** Earliest day of the "Chọn ngày đi" sheet: today − 2 months, or the saved start when earlier (FR-14). */
+    val minPickDate: LocalDate? = null,
+    val weekStart: DayOfWeek = DayOfWeek.MONDAY,
+    /** "Thường dùng" of the currency sheet (FR-16). */
+    val frequentCurrencies: List<CurrencyCode> = emptyList(),
+    /** "Bỏ chuyến đi đang tạo?" / "Bỏ thay đổi?" (FR-20). */
+    val showDiscard: Boolean = false,
+    /** "Chuyến đi còn n ngày" / "Bỏ ngày của chuyến đi?": new dates drop days that hold places; asked before saving. */
+    val dateChange: DateChangeImpact? = null,
 ) {
     fun draft() = TripDraft(
         title = title,
@@ -63,8 +76,8 @@ internal sealed interface TripFormIntent {
     data class ColorSelected(val color: TripColor) : TripFormIntent
     data class DescriptionChanged(val value: String) : TripFormIntent
     data class DestinationChanged(val value: String) : TripFormIntent
-    data class StartDateSelected(val date: LocalDate?) : TripFormIntent
-    data class EndDateSelected(val date: LocalDate?) : TripFormIntent
+    data class DatesSelected(val start: LocalDate?, val end: LocalDate?) : TripFormIntent
+    data class TimeZoneSelected(val zone: TimeZone) : TripFormIntent
     data class CurrencySelected(val currency: CurrencyCode) : TripFormIntent
     data class MemberInputChanged(val value: String) : TripFormIntent
     data object AddMember : TripFormIntent
@@ -74,6 +87,10 @@ internal sealed interface TripFormIntent {
     data object ToggleDetails : TripFormIntent
     data object Save : TripFormIntent
     data object Close : TripFormIntent
+    data object KeepEditing : TripFormIntent
+    data object Discard : TripFormIntent
+    data object ConfirmDateChange : TripFormIntent
+    data object CancelDateChange : TripFormIntent
 }
 
 internal sealed interface TripFormEffect {

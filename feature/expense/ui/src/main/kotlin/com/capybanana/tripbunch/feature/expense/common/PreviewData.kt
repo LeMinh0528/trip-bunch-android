@@ -116,7 +116,7 @@ internal object PreviewData {
     }
 
     val budget: PlannedBudget = run {
-        val day = TripDay(DayId("d2"), TripId("trip-dalat"), LocalDate(2026, 12, 13), 2, "Langbiang", null)
+        val day = TripDay(DayId("d2"), TripId("trip-dalat"), LocalDate(2026, 12, 13), 2, null, null)
         val gate = EstimatedCost("Vé vào cổng", vnd(30_000), CostType.PER_PERSON)
         val bike = EstimatedCost(null, vnd(400_000), CostType.TOTAL)
         val place = Place(

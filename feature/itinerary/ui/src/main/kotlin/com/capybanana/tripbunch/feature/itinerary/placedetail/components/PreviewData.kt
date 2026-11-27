@@ -21,7 +21,7 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 
 internal object PreviewData {
-    val day = TripDay(DayId("d2"), TripId("trip-dalat"), LocalDate(2026, 12, 13), 2, "Langbiang", null)
+    val day = TripDay(DayId("d2"), TripId("trip-dalat"), LocalDate(2026, 12, 13), 2, null, null)
 
     val place = Place(
         id = PlaceId("p1"), tripId = TripId("trip-dalat"), dayId = day.id, position = 1, name = "Đỉnh Langbiang",

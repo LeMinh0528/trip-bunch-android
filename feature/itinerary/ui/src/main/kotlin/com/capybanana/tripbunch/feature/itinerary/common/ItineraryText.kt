@@ -1,6 +1,8 @@
 package com.capybanana.tripbunch.feature.itinerary.common
 
 import androidx.compose.runtime.Composable
+import com.capybanana.tripbunch.designsystem.format.appLocale
+import com.capybanana.tripbunch.designsystem.format.TripDateFormat
 import androidx.compose.ui.res.stringResource
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.format.formatDayMonth
@@ -19,13 +21,15 @@ internal fun durationText(minutes: Int): String {
     }
 }
 
-/** Day title, or "Ngày n" when the Owner gave none. */
+/** "Ngày n" (days have no title in the product). */
 @Composable
-internal fun dayTitle(day: TripDay): String = day.title ?: stringResource(R.string.iti_day_label, day.index)
+internal fun dayTitle(day: TripDay): String = stringResource(R.string.iti_day_label, day.index)
 
 /** "Ngày 2 · 13/12". */
 @Composable
-internal fun dayWithDate(day: TripDay): String = stringResource(R.string.wsh_pick_day_row, day.index, day.date.formatDayMonth())
+internal fun dayWithDate(day: TripDay): String =
+    // "Ngày 1 · T7 12/12" (wireframe).
+    stringResource(R.string.wsh_pick_day_row, day.index, TripDateFormat.weekdayShort(day.date, appLocale()) + " " + day.date.formatDayMonth())
 
 @Composable
 internal fun joinDot(first: String, second: String): String = stringResource(R.string.iti_join_dot, first, second)

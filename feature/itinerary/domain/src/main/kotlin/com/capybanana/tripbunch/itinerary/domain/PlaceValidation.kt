@@ -5,7 +5,7 @@ import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
 
 enum class PlaceDraftError {
     NAME_REQUIRED, NAME_TOO_LONG, NOTE_TOO_LONG, URL_INVALID, ADDRESS_TOO_LONG, DURATION_INVALID,
-    COST_LABEL_REQUIRED, COST_AMOUNT_INVALID, TOO_MANY_COSTS, BUDGET_ITEM_NEEDS_DAY, BUDGET_ITEM_NEEDS_ONE_COST,
+    COST_LABEL_REQUIRED, COST_AMOUNT_INVALID, TOO_MANY_COSTS, BUDGET_ITEM_NEEDS_ONE_COST,
 }
 
 /** SCR-007 §2 validation rules. */
@@ -36,7 +36,6 @@ object PlaceRules {
                 add(PlaceDraftError.COST_LABEL_REQUIRED)
             }
             PlaceKind.BUDGET_ITEM -> {
-                if (draft.dayId == null) add(PlaceDraftError.BUDGET_ITEM_NEEDS_DAY)
                 if (draft.estimatedCosts.size != 1) add(PlaceDraftError.BUDGET_ITEM_NEEDS_ONE_COST)
             }
         }

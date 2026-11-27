@@ -2,16 +2,10 @@
 <!-- TODO(design): see values/strings_trips_gaps.xml -->
 <resources>
     <string name="gap_trl_title">Trips</string>
-    <string name="gap_optional">Optional</string>
     <string name="gap_counter">%1$s / %2$s</string>
-    <string name="gap_trf_icon_sheet_title">Choose an icon</string>
-    <string name="gap_trf_icon_all">See all icons</string>
-    <string name="gap_trf_preview">Trip card preview</string>
     <string name="gap_trf_member_placeholder">Travel companion\'s name</string>
     <string name="gap_trf_remove_member">Remove %1$s</string>
     <string name="gap_trf_title_required">Enter a trip title</string>
-    <string name="gap_trf_end_before_start">End date must be on or after the start date</string>
-    <string name="gap_trf_pick_date">Pick a date</string>
     <string name="gap_tse_lifecycle">Lifecycle</string>
     <string name="gap_tse_add_currency">Add currency</string>
     <string name="gap_tse_fx_reference">reference %1$s</string>
@@ -20,4 +14,6 @@
     <string name="gap_tse_transfer_hint">Choose who becomes Owner. You will become a Participant.</string>
     <string name="gap_tse_no_candidates">No member can receive the Owner role yet</string>
     <string name="gap_inv_qr_description">Join QR code for %1$s</string>
+    <string name="gap_trf_date_unavailable">not available</string>
+    <string name="gap_trf_date_in_range">in the selected range</string>
 </resources>

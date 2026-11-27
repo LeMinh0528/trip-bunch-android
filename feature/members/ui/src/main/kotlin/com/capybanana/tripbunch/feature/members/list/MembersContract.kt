@@ -28,8 +28,6 @@ internal data class RequestItem(
     val claimName: String?,
     val newName: String?,
     val createdAt: Instant,
-    /** Another pending request claims the same placeholder (FR-MEM-17). */
-    val sharesPlaceholder: Boolean,
 )
 
 /** Overlays owned by the screen (sheets / dialogs are not routes, CODING_RULES §7.3). */
@@ -58,8 +56,10 @@ internal data class MembersUiState(
     val isArchived: Boolean = false,
     val isOnline: Boolean = true,
     val members: List<MemberItem> = emptyList(),
-    /** Null when not Owner (block hidden). */
+    /** Newest first; null when not Owner or offline (entry card hidden). */
     val requests: List<RequestItem>? = null,
+    /** Full-screen "Chờ duyệt" sheet open (SCR-015 FR-22). */
+    val showPending: Boolean = false,
     val busyRequestIds: Set<JoinRequestId> = emptySet(),
     val overlay: MembersOverlay? = null,
 ) {
@@ -71,9 +71,11 @@ internal data class MembersUiState(
 }
 
 internal sealed interface MembersIntent {
-    data object ShowQr : MembersIntent
+    data object Invite : MembersIntent
     data object CopyLink : MembersIntent
     data object ShareLink : MembersIntent
+    data object OpenPending : MembersIntent
+    data object ClosePending : MembersIntent
     data class Approve(val request: RequestItem) : MembersIntent
     data class Reject(val request: RequestItem) : MembersIntent
     data object AddPlaceholder : MembersIntent
@@ -93,6 +95,6 @@ internal sealed interface MembersEffect {
     data class Snackbar(val message: UiText, val retry: MembersIntent? = null) : MembersEffect
     data class CopyToClipboard(val url: String) : MembersEffect
     data class Share(val tripTitle: String, val url: String) : MembersEffect
-    data object ShowQr : MembersEffect
+    data object OpenInvite : MembersEffect
     data class OpenBalance(val memberId: MemberId) : MembersEffect
 }

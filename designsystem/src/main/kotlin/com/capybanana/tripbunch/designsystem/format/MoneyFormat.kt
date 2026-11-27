@@ -19,7 +19,9 @@ const val MINUS_SIGN = "−"
 
 /**
  * Money → text, last step only (CODING_RULES §6.1). Exact: minor units go through BigDecimal, never Double.
- * VND uses the bank-app format "350.000đ" (no abbreviation); other currencies use the locale currency format.
+ * Separators follow the app language, symbols do not (DESIGN "The Locale Format Rule", tokens `adaptation.numberFormat`):
+ * vi "635.000đ" · "$25,00", en "635,000₫" · "$25.00" — VND puts its sign after the number, every other currency
+ * puts its (US-English) symbol before it.
  */
 object MoneyFormat {
     fun format(money: Money, locale: Locale, signed: Boolean = false): String {
@@ -48,21 +50,22 @@ object MoneyFormat {
         return runCatching { value.movePointRight(exponent).longValueExact() }.getOrNull()
     }
 
-    fun symbol(currency: CurrencyCode, locale: Locale): String =
-        if (currency == CurrencyCode.VND) "₫" else runCatching { Currency.getInstance(currency.code).getSymbol(locale) }.getOrDefault(currency.code)
+    fun symbol(currency: CurrencyCode, locale: Locale): String = when {
+        currency != CurrencyCode.VND -> runCatching { Currency.getInstance(currency.code).getSymbol(Locale.US) }.getOrDefault(currency.code)
+        locale.language == VIETNAMESE -> "đ"
+        else -> "₫"
+    }
 
     fun displayName(currency: CurrencyCode, locale: Locale): String =
         runCatching { Currency.getInstance(currency.code).getDisplayName(locale) }.getOrDefault(currency.code)
 
     private fun formatAbsolute(amount: Long, currency: CurrencyCode, locale: Locale): String {
-        val value = BigDecimal.valueOf(amount, Currencies.exponent(currency))
-        if (currency == CurrencyCode.VND) return numberFormat(currency, locale).format(value) + "đ"
-        val format = NumberFormat.getCurrencyInstance(locale)
-        format.currency = Currency.getInstance(currency.code)
-        format.minimumFractionDigits = Currencies.exponent(currency)
-        format.maximumFractionDigits = Currencies.exponent(currency)
-        return format.format(value)
+        val number = numberFormat(currency, locale).format(BigDecimal.valueOf(amount, Currencies.exponent(currency)))
+        val symbol = symbol(currency, locale)
+        return if (currency == CurrencyCode.VND) number + symbol else symbol + number
     }
+
+    private const val VIETNAMESE = "vi"
 
     private fun numberFormat(currency: CurrencyCode, locale: Locale): DecimalFormat {
         // VND groups with "." in Vietnamese ("350.000"); other locales keep their own separators.

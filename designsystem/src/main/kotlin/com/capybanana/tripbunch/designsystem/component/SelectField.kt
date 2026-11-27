@@ -4,8 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,7 +15,7 @@ import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 
-/** Field that opens a picker (currency, date, time, day). Looks like a text field with a trailing chevron. */
+/** Field that opens a picker (currency, date, time, day): a [TripTextField]-looking box with the label inside. */
 @Composable
 fun SelectField(
     value: String?,
@@ -29,25 +27,26 @@ fun SelectField(
     trailingIcon: ImageVector? = TripIcons.ChevronDown,
     error: String? = null,
     enabled: Boolean = true,
+    compact: Boolean = false,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
-        label?.let { FieldLabel(it) }
         FieldFrame(
             focused = false,
             isError = error != null,
             enabled = enabled,
+            label = label,
+            compact = compact,
             modifier = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            leading = leadingIcon?.let { icon -> @Composable { FieldIcon(icon) } },
+            trailing = trailingIcon?.let { icon -> @Composable { FieldIcon(icon) } },
         ) {
-            leadingIcon?.let { Icon(it, contentDescription = null, tint = TripTheme.colors.onSurfaceMuted, modifier = Modifier.size(FIELD_ICON)) }
             Text(
                 text = value ?: placeholder.orEmpty(),
-                style = TripTheme.typography.body,
-                color = if (value != null) TripTheme.colors.onSurface else TripTheme.colors.onSurfaceMuted,
+                style = if (compact) TripTheme.typography.bodyMedium else TripTheme.typography.bodyLarge,
+                color = if (value != null) TripTheme.colors.onSurface else TripTheme.colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
             )
-            trailingIcon?.let { Icon(it, contentDescription = null, tint = TripTheme.colors.onSurfaceMuted, modifier = Modifier.size(FIELD_ICON)) }
         }
         error?.let { ErrorText(it) }
     }

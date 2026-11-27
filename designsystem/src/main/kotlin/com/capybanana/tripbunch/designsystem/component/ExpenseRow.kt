@@ -27,6 +27,7 @@ import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
+import com.capybanana.tripbunch.designsystem.theme.TripComponents
 
 /**
  * Expense / transfer row of "Mọi khoản chi" (SCR-010): category thumb (or transfer icon), title, unsigned total,
@@ -50,11 +51,11 @@ fun ExpenseRow(
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = ROW_HEIGHT)
-            .clip(RoundedCornerShape(TripTheme.radius.sm))
-            .then(if (rejected) Modifier.background(TripTheme.colors.negativeContainer) else Modifier)
+            // `.list > .row.rej`: the wash bleeds over the group's 16dp side padding.
+            .bleed(TripTheme.spacing.lg)
+            .then(if (rejected) Modifier.background(TripTheme.colors.errorContainer.copy(alpha = REJECTED_WASH)) else Modifier)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = TripTheme.spacing.sm),
+            .padding(horizontal = TripTheme.spacing.lg, vertical = TripTheme.spacing.md),
         horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
         verticalAlignment = Alignment.Top,
     ) {
@@ -63,11 +64,11 @@ fun ExpenseRow(
         } else {
             IconTile(TripIcons.Transfer, size = 40.dp)
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     title,
-                    style = TripTheme.typography.body,
+                    style = TripTheme.typography.bodyMedium,
                     color = TripTheme.colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -75,22 +76,26 @@ fun ExpenseRow(
                 )
                 MoneyText(amount, style = TripTheme.typography.moneyStrong)
             }
-            Text(subtitle, style = TripTheme.typography.caption, color = TripTheme.colors.onSurfaceMuted)
-            myDelta?.let { Text(it, style = TripTheme.typography.caption, color = TripTheme.colors.onSurfaceMuted) }
+            Text(subtitle, style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant)
+            myDelta?.let { Text(it, style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant) }
             if (kindTag != null || syncStatus != SyncStatus.SYNCED) {
                 Row(
                     Modifier.padding(top = TripTheme.spacing.xs),
-                    horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(TripComponents.ListRow.tagGap),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     kindTag?.let { TripTag(it) }
                     if (syncStatus != SyncStatus.SYNCED) SyncBadge(syncStatus)
-                    rejectReason?.let { Text(it, style = TripTheme.typography.caption, color = TripTheme.colors.onSurfaceMuted) }
+                    rejectReason?.let { Text(it, style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant) }
                 }
             }
         }
     }
 }
+
+
+/** E5: rejected rows are washed with error container at 40% (wireframe ".row.rej"). */
+private const val REJECTED_WASH = 0.4f
 
 @TripPreviews
 @Composable

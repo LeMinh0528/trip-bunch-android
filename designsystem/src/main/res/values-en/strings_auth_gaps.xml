@@ -1,17 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- TODO(design): see values/strings_auth_gaps.xml -->
 <resources>
-    <string name="onb_tagline">Log expenses and split the bill with your group</string>
-    <string name="onb_guest_title">Try it out</string>
-    <string name="onb_display_name_placeholder">What is your name? (1–50 characters)</string>
-    <string name="onb_continue">Continue</string>
     <string name="prf_language_vi">Tiếng Việt</string>
     <string name="prf_language_en">English</string>
     <string name="prf_save">Save</string>
     <string name="prf_display_name_invalid">Display name must be 1–50 characters</string>
-    <string name="prf_logout_pending_warning">%1$s unsynced changes on this device will be dropped when you sign out</string>
     <string name="prf_delete_account_body">Your account is deleted permanently. Expenses in trips stay under the name \"Deleted user\".</string>
     <string name="prf_delete_guest_body">Trial data on this device is deleted permanently and cannot be restored.</string>
-    <string name="prf_delete_confirm_word">XOÁ</string>
+    <string name="prf_delete_confirm_word">DELETE</string>
     <string name="upd_store_name">Google Play</string>
 </resources>

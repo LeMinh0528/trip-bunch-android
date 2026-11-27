@@ -6,7 +6,6 @@
     <string name="iti_duration_hours">%1$s giờ</string>
     <string name="iti_duration_minutes">%1$s phút</string>
     <string name="iti_duration_hours_minutes">%1$s giờ %2$s phút</string>
-    <string name="iti_cost_per_person">%1$s/người</string>
     <string name="iti_budget_line_times">%1$s × %2$s</string>
     <string name="wsh_count">%1$s mục</string>
     <string name="wsh_created_by">%1$s, %2$s</string>
@@ -14,6 +13,5 @@
     <string name="psr_title_edit">Sửa mục lịch trình</string>
     <string name="psr_error_name_required">Nhập tiêu đề</string>
     <string name="psr_duration_none">Chưa đặt</string>
-    <string name="plc_time_range">%1$s (%2$s)</string>
     <string name="iti_time_confirm">Xong</string>
 </resources>

@@ -1,7 +1,9 @@
 package com.capybanana.tripbunch.itinerary.domain
 
+import com.capybanana.tripbunch.core.model.DayId
 import com.capybanana.tripbunch.itinerary.domain.model.Place
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
+import kotlinx.datetime.LocalTime
 
 enum class TimeState { NONE, PAST, LIVE }
 
@@ -85,6 +87,17 @@ object TimelineCalculator {
             else -> TimeState.NONE
         },
     )
+
+    /**
+     * Where the start-time wheel opens for a place without a start (SCR-007): end of the last timed place of [dayId]
+     * rounded up to 5 min (≤ 23:55); 09:00 for the Wishlist (null) or a day with nothing timed.
+     */
+    fun suggestedStart(places: List<Place>, dayId: DayId?): LocalTime {
+        val last = places.filter { dayId != null && it.dayId == dayId && it.kind == PlaceKind.PLACE && it.plannedStart != null }
+            .maxWithOrNull(compareBy(::start).thenBy(::end)) ?: return LocalTime(9, 0)
+        val minute = minOf((end(last) + 4) / 5 * 5, 23 * 60 + 55)
+        return LocalTime(minute / 60, minute % 60)
+    }
 
     private fun start(p: Place): Int = requireNotNull(p.plannedStart) { "timed place" }.let { it.hour * 60 + it.minute }
 

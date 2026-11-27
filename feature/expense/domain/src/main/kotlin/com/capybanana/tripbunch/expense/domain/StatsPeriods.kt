@@ -4,6 +4,7 @@ import com.capybanana.tripbunch.expense.domain.model.StatsPeriod
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
@@ -27,6 +28,12 @@ object StatsPeriods {
         StatsPeriod.WEEK -> anchor.plus(DatePeriod(days = 7 * steps))
         StatsPeriod.MONTH -> anchor.plus(DatePeriod(months = steps))
         StatsPeriod.YEAR -> anchor.plus(DatePeriod(years = steps))
+    }
+
+    /** Start of each chart bar: one per day (week / month), one per month (year). */
+    fun bucketStarts(period: StatsPeriod, range: ClosedRange<LocalDate>): List<LocalDate> = when (period) {
+        StatsPeriod.YEAR -> (0 until 12).map { range.start.plus(DatePeriod(months = it)) }
+        else -> (0..range.start.daysUntil(range.endInclusive)).map { range.start.plus(DatePeriod(days = it)) }
     }
 
     /** "›" is disabled on the current period (`canGoNext`). */

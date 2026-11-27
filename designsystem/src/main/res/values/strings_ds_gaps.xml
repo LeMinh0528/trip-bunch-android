@@ -4,11 +4,12 @@
 <resources>
     <string name="ds_category_sheet_title">Chọn danh mục</string>
     <string name="ds_currency_sheet_title">Chọn tiền tệ</string>
-    <string name="ds_currency_search">Tìm theo mã hoặc tên</string>
-    <string name="ds_currency_frequent">Thường dùng</string>
-    <string name="ds_currency_all">Tất cả tiền tệ (A–Z)</string>
     <string name="ds_member_you">%1$s (bạn)</string>
+    <string name="ds_member_you_suffix">(bạn)</string>
+    <string name="ext_fab_add">Khoản chi</string>
+    <string name="iti_wishlist_trip_total">Cả chuyến %1$s</string>
     <string name="ds_clear_text">Xoá nội dung</string>
     <string name="ds_more_actions">Thêm</string>
     <string name="ds_selected">Đã chọn</string>
+    <string name="ds_avatar_more">+%1$d</string>
 </resources>

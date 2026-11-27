@@ -54,7 +54,6 @@ internal fun Project.configureCompose(extension: CommonExtension<*, *, *, *, *, 
         add("implementation", libs.lib("compose-ui"))
         add("implementation", libs.lib("compose-foundation"))
         add("implementation", libs.lib("compose-material3"))
-        add("implementation", libs.lib("compose-material-icons-extended"))
         add("implementation", libs.lib("compose-ui-tooling-preview"))
         add("debugImplementation", libs.lib("compose-ui-tooling"))
     }

@@ -22,11 +22,8 @@ internal object ItinerarySeed {
     private val DALAT = TripId("trip-dalat")
     private val VND = CurrencyCode.VND
 
-    val dayTitles: Map<DayId, String> = mapOf(
-        dayId(DALAT, 1) to "Đến nơi",
-        dayId(DALAT, 2) to "Langbiang",
-        dayId(DALAT, 3) to "Về",
-    )
+    /** Empty until the day-title editor exists (SCR-005): headers show "Ngày n". */
+    val dayTitles: Map<DayId, String> = emptyMap()
 
     fun dayId(tripId: TripId, index: Int) = DayId("day-${tripId.value}-$index")
 

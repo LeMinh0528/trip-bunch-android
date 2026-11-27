@@ -11,6 +11,7 @@ import com.capybanana.tripbunch.core.model.TripStatus
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.GroupedList
 import com.capybanana.tripbunch.designsystem.component.ListRow
+import com.capybanana.tripbunch.designsystem.component.ListRowKind
 import com.capybanana.tripbunch.designsystem.component.MoneyText
 import com.capybanana.tripbunch.designsystem.component.OfflineNote
 import com.capybanana.tripbunch.designsystem.component.SectionHeader
@@ -43,7 +44,7 @@ internal fun PlanSection(
     onUnmark: (PlanRow) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
         SectionHeader(stringResource(R.string.ext_plan_title)) {
             if (plan.mode == PlanMode.PROVISIONAL) TripTag(stringResource(R.string.ext_plan_provisional))
         }
@@ -56,9 +57,10 @@ internal fun PlanSection(
 private fun PlanRowItem(row: PlanRow, isOnline: Boolean, busy: Boolean, onMarkPaid: (PlanRow) -> Unit, onUnmark: (PlanRow) -> Unit) {
     ListRow(
         title = row.from.displayName + ARROW + row.to.displayName,
+        kind = ListRowKind.List,
         trailing = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
-                MoneyText(row.amount, style = TripTheme.typography.moneyStrong)
+                MoneyText(row.amount)
                 when {
                     row.canMarkPaid -> TripButton(
                         stringResource(R.string.ext_mark_complete),

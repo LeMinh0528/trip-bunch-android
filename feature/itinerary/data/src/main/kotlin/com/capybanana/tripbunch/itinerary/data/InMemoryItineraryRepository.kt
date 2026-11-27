@@ -10,17 +10,21 @@ import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.itinerary.domain.ItineraryRepository
 import com.capybanana.tripbunch.itinerary.domain.model.Place
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceDraft
+import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
 import com.capybanana.tripbunch.itinerary.domain.model.TripDay
 import com.capybanana.tripbunch.trip.domain.TripRepository
+import com.capybanana.tripbunch.trip.domain.model.DateChangeImpact
 import com.capybanana.tripbunch.trip.domain.model.Trip
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
@@ -92,17 +96,54 @@ internal class InMemoryItineraryRepository(
     }
 
     // TODO(api): updatePlace (batch, one outbox transaction)
-    override suspend fun movePlaces(placeIds: List<PlaceId>, dayId: DayId?, start: LocalTime?) {
+    override suspend fun movePlaces(placeIds: List<PlaceId>, dayId: DayId?, start: LocalTime?, keepStart: Boolean) {
         delay(LOCAL_WRITE_DELAY)
         places.update { all ->
             all.map { p ->
                 if (p.id in placeIds) {
-                    p.copy(dayId = dayId, plannedStart = start, version = p.version + 1, syncStatus = SyncStatus.PENDING)
+                    val newStart = if (keepStart) p.plannedStart else start
+                    p.copy(dayId = dayId, plannedStart = newStart, version = p.version + 1, syncStatus = SyncStatus.PENDING)
                 } else {
                     p
                 }
             }
         }
+    }
+
+    // TODO(api): computed from the local `trip_days` / `places` (Room) before calling updateTrip.
+    override suspend fun previewDateChange(tripId: TripId, start: LocalDate?, end: LocalDate?): DateChangeImpact {
+        val trip = trips.observeTrip(tripId).first() ?: return DateChangeImpact(0, 0, 0)
+        val old = daysOf(trip, extraDays.value[tripId] ?: 0, emptyMap(), emptyMap()).map { it.id }
+        val new = dayCount(start, end, extraDays.value[tripId] ?: 0)
+        val dropped = old.drop(new).toSet()
+        val moving = places.value.count { it.tripId == tripId && it.kind == PlaceKind.PLACE && it.dayId in dropped }
+        return DateChangeImpact(new, dropped.size, moving)
+    }
+
+    // TODO(api): server side of updateTrip (days follow their order, `moved_to_wishlist` in the response).
+    override suspend fun applyDateChange(tripId: TripId): List<String> {
+        val trip = trips.observeTrip(tripId).first() ?: return emptyList()
+        // Days added one by one only exist while the trip has no end date.
+        if (trip.endDate != null) extraDays.update { it - tripId }
+        val days = daysOf(trip, extraDays.value[tripId] ?: 0, emptyMap(), emptyMap()).map { it.id }
+        // Budget items always sit on the last day; with no days left (dates removed) they keep no day and still
+        // count in the trip total, then go to the last day once the trip has dates again.
+        val orphans = places.value.filter {
+            it.tripId == tripId && it.dayId !in days && (it.dayId != null || it.kind == PlaceKind.BUDGET_ITEM && days.isNotEmpty())
+        }
+        if (orphans.isEmpty()) return emptyList()
+        val moved = orphans.filter { it.kind == PlaceKind.PLACE }
+        places.update { all ->
+            all.map { p ->
+                when {
+                    p !in orphans -> p
+                    // Keeps plannedStart, duration and costs; they count again once moved back into a day.
+                    p.kind == PlaceKind.PLACE -> p.copy(dayId = null, version = p.version + 1, syncStatus = SyncStatus.PENDING)
+                    else -> p.copy(dayId = days.lastOrNull(), version = p.version + 1, syncStatus = SyncStatus.PENDING)
+                }
+            }
+        }
+        return moved.map { it.name }
     }
 
     // TODO(api): addTripDay
@@ -125,11 +166,17 @@ internal class InMemoryItineraryRepository(
 
     private fun daysOf(trip: Trip, extra: Int, titles: Map<DayId, String>, notes: Map<DayId, String>): List<TripDay> {
         val start = trip.startDate ?: return emptyList()
-        val count = (trip.endDate?.let { start.daysUntil(it) + 1 } ?: 1) + extra
-        return (1..count).map { index ->
+        return (1..dayCount(start, trip.endDate, extra)).map { index ->
             val id = ItinerarySeed.dayId(trip.id, index)
             TripDay(id, trip.id, start.plus(DatePeriod(days = index - 1)), index, titles[id], notes[id])
         }
+    }
+
+    /** Days follow their order: Day n is always `dayId(trip, n)`, whatever its date. */
+    private fun dayCount(start: LocalDate?, end: LocalDate?, extra: Int): Int = when {
+        start == null -> 0
+        end == null -> 1 + extra
+        else -> start.daysUntil(end) + 1
     }
 
     private companion object {

@@ -6,7 +6,6 @@
     <string name="mem_request_subtitle">%1$s · %2$s</string>
     <string name="mem_pending_count">Pending (%1$s)</string>
     <string name="mem_request_same_name">Several people chose this name</string>
-    <string name="mem_rename_placeholder">Rename placeholder</string>
     <string name="mem_save">Save</string>
     <string name="mem_remove_confirm_title">Remove %1$s from the trip?</string>
     <string name="mem_remove_confirm_body">Their expenses are kept. You can invite them again with the join link.</string>
@@ -14,13 +13,8 @@
     <string name="mem_unassign_confirm_body">This row becomes a placeholder again and keeps its data; the person who claimed it leaves the trip.</string>
     <string name="mem_merge_pick_title">Merge %1$s into…</string>
     <string name="mem_archived_note">The trip is archived, so members cannot change</string>
-    <string name="join_title">Join trip</string>
     <string name="join_owner_line">%1$s · Owner: %2$s</string>
     <string name="join_you_chose">You chose: %1$s</string>
-    <string name="join_step_waiting_hint">%1$s sees the request on the Members tab</string>
-    <string name="join_step_enter_hint">Open the link again or come back to the app</string>
     <string name="his_yesterday">Yesterday</string>
-    <string name="his_day_header">%1$s · %2$s</string>
-    <string name="his_filter_actor">Done by</string>
     <string name="his_load_more">Load more</string>
 </resources>

@@ -12,7 +12,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
+        android:label="${appLabel}"
         android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.TripBunch">
@@ -26,12 +26,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- App Links for join invites (MOBILE §3). TODO(setup): host assetlinks.json on tripbunchapp.com. -->
+            <!-- App Links for join invites (MOBILE §3); host per flavor. TODO(setup): host assetlinks.json on tripbunchapp.com and alpha.tripbunchapp.com. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="tripbunchapp.com" android:pathPrefix="/i/" />
+                <data android:scheme="https" android:host="${webHost}" android:pathPrefix="/i/" />
             </intent-filter>
         </activity>
 

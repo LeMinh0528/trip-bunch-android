@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +26,7 @@ import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.ConfirmDialog
 import com.capybanana.tripbunch.designsystem.component.EmptyState
 import com.capybanana.tripbunch.designsystem.component.LoadingState
+import com.capybanana.tripbunch.designsystem.component.TripScaffold
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
 import com.capybanana.tripbunch.designsystem.component.TripTopBar
 import com.capybanana.tripbunch.designsystem.component.showActionMessage
@@ -69,8 +69,7 @@ internal fun SyncStatusScreen(
     onIntent: (SyncStatusIntent) -> Unit,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    Scaffold(
-        containerColor = TripTheme.colors.background,
+    TripScaffold(
         snackbarHost = { TripSnackbarHost(snackbar) },
         topBar = {
             TripTopBar(
@@ -83,7 +82,7 @@ internal fun SyncStatusScreen(
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
                 state.isLoading -> LoadingState()
-                state.isEmpty -> EmptyState(icon = TripIcons.CheckDouble, title = stringResource(R.string.syn_empty))
+                state.isEmpty -> EmptyState(illustration = R.drawable.illo_empty_archive, title = stringResource(R.string.syn_empty))
                 else -> TripBlocks(state, onIntent)
             }
         }
@@ -113,7 +112,7 @@ private fun TripBlocks(state: SyncStatusUiState, onIntent: (SyncStatusIntent) ->
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(TripTheme.spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
     ) {
         items(state.trips, key = { it.sync.tripId.value }) { trip ->
             TripSyncCard(

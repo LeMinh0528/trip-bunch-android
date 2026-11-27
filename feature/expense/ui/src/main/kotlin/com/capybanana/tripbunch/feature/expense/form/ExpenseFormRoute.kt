@@ -5,13 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,18 +27,22 @@ import com.capybanana.tripbunch.designsystem.component.AmountField
 import com.capybanana.tripbunch.designsystem.component.CategoryField
 import com.capybanana.tripbunch.designsystem.component.CategoryPickerSheet
 import com.capybanana.tripbunch.designsystem.component.CurrencyPickerSheet
+import com.capybanana.tripbunch.designsystem.component.DiscardDialog
 import com.capybanana.tripbunch.designsystem.component.ErrorState
 import com.capybanana.tripbunch.designsystem.component.ErrorText
-import com.capybanana.tripbunch.designsystem.component.FrequentCurrencies
+import com.capybanana.tripbunch.designsystem.component.FooterBar
 import com.capybanana.tripbunch.designsystem.component.HelpText
 import com.capybanana.tripbunch.designsystem.component.LoadingState
 import com.capybanana.tripbunch.designsystem.component.SegmentedControl
 import com.capybanana.tripbunch.designsystem.component.StateAction
 import com.capybanana.tripbunch.designsystem.component.TopBarNavigation
 import com.capybanana.tripbunch.designsystem.component.TripButton
+import com.capybanana.tripbunch.designsystem.component.TripButtonSize
+import com.capybanana.tripbunch.designsystem.component.TripScaffold
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
 import com.capybanana.tripbunch.designsystem.component.TripTextField
 import com.capybanana.tripbunch.designsystem.component.TripTopBar
+import com.capybanana.tripbunch.designsystem.component.frequentCurrencies
 import com.capybanana.tripbunch.designsystem.component.showActionMessage
 import com.capybanana.tripbunch.designsystem.format.appLocale
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
@@ -70,15 +70,13 @@ internal fun ExpenseFormEntry(route: ExpenseFormRoute, deps: ExpenseDeps, onClos
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
             when (effect) {
-                ExpenseFormUiEffect.Saved -> onClose()
+                ExpenseFormUiEffect.Saved, ExpenseFormUiEffect.Closed -> onClose()
                 is ExpenseFormUiEffect.ShowError ->
                     if (snackbar.showActionMessage(effect.text.resolve(context, locale), retry)) viewModel.onIntent(ExpenseFormIntent.Save)
             }
         }
     }
-    ExpenseFormScreen(state, snackbar) { intent ->
-        if (intent == ExpenseFormIntent.Close) onClose() else viewModel.onIntent(intent)
-    }
+    ExpenseFormScreen(state, snackbar, viewModel::onIntent)
 }
 
 /** Full-screen form: closes with X / Back only, never by swipe (CODING_RULES §7.3). Saves offline. */
@@ -91,7 +89,7 @@ internal fun ExpenseFormScreen(state: ExpenseFormUiState, snackbar: SnackbarHost
     var receiverSheet by rememberSaveable { mutableStateOf(false) }
     BackHandler { onIntent(ExpenseFormIntent.Close) }
 
-    Scaffold(
+    TripScaffold(
         topBar = {
             TripTopBar(
                 title = stringResource(if (state.isEdit) R.string.exf_title_edit else R.string.exf_title_add),
@@ -101,20 +99,19 @@ internal fun ExpenseFormScreen(state: ExpenseFormUiState, snackbar: SnackbarHost
         },
         bottomBar = {
             if (!state.loading && !state.unavailable) {
-                Column(Modifier.navigationBarsPadding().imePadding()) {
-                    HorizontalDivider(color = TripTheme.colors.outline)
+                FooterBar {
                     TripButton(
                         text = stringResource(R.string.exf_save),
                         onClick = { onIntent(ExpenseFormIntent.Save) },
                         enabled = state.canSave,
                         loading = state.saving,
-                        modifier = Modifier.fillMaxWidth().padding(TripTheme.spacing.lg),
+                        size = TripButtonSize.Medium,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
         },
         snackbarHost = { TripSnackbarHost(snackbar) },
-        containerColor = TripTheme.colors.background,
     ) { padding ->
         when {
             state.loading -> LoadingState(Modifier.padding(padding))
@@ -141,7 +138,7 @@ internal fun ExpenseFormScreen(state: ExpenseFormUiState, snackbar: SnackbarHost
         CurrencyPickerSheet(selected = state.currency, onSelect = {
             currencySheet = false
             onIntent(ExpenseFormIntent.SelectCurrency(it))
-        }, onDismiss = { currencySheet = false }, frequent = frequentFor(state.base))
+        }, onDismiss = { currencySheet = false }, frequent = frequentCurrencies(state.base, emptyList()))
     }
     if (categorySheet) {
         CategoryPickerSheet(selected = state.category, onSelect = { picked ->
@@ -167,6 +164,13 @@ internal fun ExpenseFormScreen(state: ExpenseFormUiState, snackbar: SnackbarHost
             onIntent(ExpenseFormIntent.SelectReceiver(it))
         }, onDismiss = { receiverSheet = false })
     }
+    if (state.showDiscard) {
+        DiscardDialog(
+            title = stringResource(if (state.isEdit) R.string.form_discard_title_edit else R.string.exf_discard_title),
+            onKeepEditing = { onIntent(ExpenseFormIntent.KeepEditing) },
+            onDiscard = { onIntent(ExpenseFormIntent.Discard) },
+        )
+    }
 }
 
 @Composable
@@ -182,7 +186,7 @@ private fun FormBody(
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(TripTheme.spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
     ) {
         SegmentedControl(
             options = listOf(stringResource(R.string.exf_kind_expense), stringResource(R.string.exf_kind_transfer)),
@@ -205,7 +209,7 @@ private fun FormBody(
             label = stringResource(R.string.exf_field_amount),
             error = if (state.amountError) stringResource(R.string.exf_err_amount) else null,
         )
-        if (state.isForeign) FxRow(state) { onIntent(ExpenseFormIntent.SetFx(it)) }
+        if (state.isForeign) FxRow(state, { onIntent(ExpenseFormIntent.SetFx(it)) }, { onIntent(ExpenseFormIntent.FxEditEnded) })
         if (!state.isTransfer) {
             CategoryField(
                 selected = state.category,
@@ -226,9 +230,6 @@ private fun FormBody(
         )
     }
 }
-
-private fun frequentFor(base: CurrencyCode): List<CurrencyCode> =
-    (listOf(base) + FrequentCurrencies).distinct()
 
 @TripPreviews
 @Composable

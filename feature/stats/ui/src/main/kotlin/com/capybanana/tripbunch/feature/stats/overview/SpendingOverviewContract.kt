@@ -2,7 +2,10 @@ package com.capybanana.tripbunch.feature.stats.overview
 
 import com.capybanana.tripbunch.core.model.CurrencyCode
 import com.capybanana.tripbunch.core.model.ErrorCode
+import com.capybanana.tripbunch.core.model.Money
+import com.capybanana.tripbunch.expense.domain.StatsPeriods
 import com.capybanana.tripbunch.expense.domain.model.CurrencySpending
+import com.capybanana.tripbunch.expense.domain.model.SpendingBucket
 import com.capybanana.tripbunch.expense.domain.model.SpendingOverview
 import com.capybanana.tripbunch.expense.domain.model.StatsPeriod
 import kotlinx.datetime.Instant
@@ -23,9 +26,22 @@ internal data class SpendingOverviewUiState(
     /** Set when [overview] comes from the cache while offline ("Cập nhật lúc …"). */
     val staleSince: Instant? = null,
     val error: StatsError? = null,
+    /** Days after it get no bar at all (FR-10). */
+    val today: LocalDate? = null,
+    val defaultCurrency: CurrencyCode = CurrencyCode.VND,
 ) {
-    val currency: CurrencySpending?
-        get() = overview?.currencies?.let { list -> list.firstOrNull { it.currency == selectedCurrency } ?: list.firstOrNull() }
+    /** Selected currency; a period without any becomes all zeros in [defaultCurrency] so every card stays (FR-13). */
+    val currency: CurrencySpending
+        get() {
+            val list = overview?.currencies.orEmpty()
+            return list.firstOrNull { it.currency == selectedCurrency } ?: list.firstOrNull() ?: zeroSpending()
+        }
+
+    private fun zeroSpending(): CurrencySpending {
+        val zero = Money.zero(defaultCurrency)
+        val buckets = if (start != null && end != null) StatsPeriods.bucketStarts(period, start..end) else emptyList()
+        return CurrencySpending(defaultCurrency, zero, zero, zero, buckets.map { SpendingBucket(it, zero) }, emptyList(), emptyList())
+    }
 
     val showCurrencyChip: Boolean get() = (overview?.currencies?.size ?: 0) > 1
 }

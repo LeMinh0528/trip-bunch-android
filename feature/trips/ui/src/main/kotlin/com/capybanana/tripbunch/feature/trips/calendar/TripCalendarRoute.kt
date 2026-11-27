@@ -7,18 +7,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import com.capybanana.tripbunch.designsystem.component.GroupedList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.capybanana.tripbunch.core.model.TripColor
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.designsystem.R
+import com.capybanana.tripbunch.designsystem.component.ContentTray
 import com.capybanana.tripbunch.designsystem.component.EmptyState
 import com.capybanana.tripbunch.designsystem.component.LoadingState
-import com.capybanana.tripbunch.designsystem.component.Panel
-import com.capybanana.tripbunch.designsystem.component.Satellite
 import com.capybanana.tripbunch.designsystem.component.SectionHeader
 import com.capybanana.tripbunch.designsystem.component.StateAction
 import com.capybanana.tripbunch.designsystem.component.TagTone
@@ -60,50 +65,58 @@ internal fun TripCalendarScreen(state: TripCalendarUiState, onIntent: (TripCalen
             title = stringResource(R.string.cal_title),
             onNavigate = { onIntent(TripCalendarIntent.Back) },
             actions = {
-                TripButton(stringResource(R.string.cal_today), { onIntent(TripCalendarIntent.Today) }, style = TripButtonStyle.Ghost, size = TripButtonSize.Small)
+                TripButton(stringResource(R.string.date_today), { onIntent(TripCalendarIntent.Today) }, style = TripButtonStyle.Ghost, size = TripButtonSize.Small)
             },
         )
-        if (state.isLoading) {
-            LoadingState()
-            return@Column
-        }
-        LazyColumn(
-            contentPadding = PaddingValues(TripTheme.spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
-        ) {
-            item(key = "grid") {
-                MonthGrid(
-                    month = state.month,
-                    today = state.today,
-                    weeks = state.weeks,
-                    selectedDate = state.selectedDate,
-                    onPrevious = { onIntent(TripCalendarIntent.PreviousMonth) },
-                    onNext = { onIntent(TripCalendarIntent.NextMonth) },
-                    onSelectDate = { onIntent(TripCalendarIntent.SelectDate(it)) },
-                )
-            }
-            item(key = "header") {
-                SectionHeader(state.selectedDate?.let { TripDateFormat.fullDate(it, appLocale()) } ?: stringResource(R.string.cal_upcoming))
-            }
-            if (state.items.isEmpty() && state.selectedDate == null) {
-                item(key = "empty") {
-                    EmptyState(
-                        icon = TripIcons.Calendar,
-                        title = stringResource(R.string.cal_empty),
-                        body = stringResource(R.string.trl_empty_body),
-                        satellites = listOf(Satellite(TripIcons.MapPin, TripColor.ORANGE), Satellite(TripIcons.Users, TripColor.BLUE)),
-                        primaryAction = StateAction(stringResource(R.string.trl_create_trip), { onIntent(TripCalendarIntent.CreateTrip) }, TripIcons.Plus),
-                    )
+        ContentTray(Modifier.weight(1f)) {
+            Column(Modifier.fillMaxSize()) {
+                if (state.isLoading) {
+                    LoadingState()
+                    return@Column
+                }
+                LazyColumn(
+                    contentPadding = PaddingValues(TripTheme.spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
+                ) {
+                    item(key = "grid") {
+                        MonthGrid(
+                            month = state.month,
+                            today = state.today,
+                            weeks = state.weeks,
+                            selectedDate = state.selectedDate,
+                            onPrevious = { onIntent(TripCalendarIntent.PreviousMonth) },
+                            onNext = { onIntent(TripCalendarIntent.NextMonth) },
+                            onSelectDate = { onIntent(TripCalendarIntent.SelectDate(it)) },
+                        )
+                    }
+                    item(key = "header") {
+                        SectionHeader(state.selectedDate?.let { TripDateFormat.fullDate(it, appLocale()) } ?: stringResource(R.string.cal_upcoming))
+                    }
+                    if (state.items.isEmpty() && state.selectedDate == null) {
+                        item(key = "empty") {
+                            EmptyState(
+                                illustration = R.drawable.illo_empty_trips,
+                                title = stringResource(R.string.cal_empty),
+                                body = stringResource(R.string.trl_empty_body),
+                                primaryAction = StateAction(stringResource(R.string.trl_create_trip), { onIntent(TripCalendarIntent.CreateTrip) }, TripIcons.Plus),
+                            )
+                        }
+                    }
+                    // Wireframe: one `.list` card, rows split by dividers.
+                    if (state.items.isNotEmpty()) {
+                        item(key = "trips") {
+                            GroupedList(state.items) { item -> CalendarTripRow(item) { onIntent(TripCalendarIntent.OpenTrip(item.trip.id)) } }
+                        }
+                    }
                 }
             }
-            items(state.items, key = { it.trip.id.value }) { item -> CalendarTripRow(item) { onIntent(TripCalendarIntent.OpenTrip(item.trip.id)) } }
         }
     }
 }
 
 @Composable
 private fun CalendarTripRow(item: CalendarListItem, onClick: () -> Unit) {
-    Panel(onClick = onClick) {
+    Box(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = TripTheme.spacing.md)) {
         TripRow(
             title = item.trip.title,
             icon = item.trip.icon,
@@ -112,7 +125,7 @@ private fun CalendarTripRow(item: CalendarListItem, onClick: () -> Unit) {
             extra = {
                 when (val tag = item.tag) {
                     CalendarTripTag.Ongoing -> TripTag(stringResource(R.string.trd_status_ongoing))
-                    is CalendarTripTag.DaysLeft -> TripTag(stringResource(R.string.cal_days_left, tag.days))
+                    is CalendarTripTag.DaysLeft -> TripTag(pluralStringResource(R.plurals.cal_days_left, tag.days, tag.days))
                     CalendarTripTag.NoDate -> TripTag(stringResource(R.string.trl_no_date), tone = TagTone.Neutral)
                     CalendarTripTag.None -> Unit
                 }

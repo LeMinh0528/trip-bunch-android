@@ -28,7 +28,7 @@ enum class CostType { TOTAL, PER_PERSON }
 
 data class EstimatedCost(val label: String?, val amount: Money, val type: CostType)
 
-/** An itinerary item. `dayId == null` ⇒ it sits in the Wishlist. */
+/** An itinerary item. A place with `dayId == null` sits in the Wishlist; a budget item without a day (trip dates removed) does not. */
 data class Place(
     val id: PlaceId,
     val tripId: TripId,
@@ -52,7 +52,7 @@ data class Place(
     val version: Int,
     val syncStatus: SyncStatus = SyncStatus.SYNCED,
 ) {
-    val isInWishlist: Boolean get() = dayId == null
+    val isInWishlist: Boolean get() = dayId == null && kind == PlaceKind.PLACE
 }
 
 /** Create / edit input (SCR-007). Budget items carry exactly one unlabeled cost and always target a day. */

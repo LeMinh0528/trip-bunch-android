@@ -71,6 +71,9 @@ internal data class ExpenseFormUiState(
     val preview: ExpensePreview? = null,
     val remain: RemainStatus? = null,
     val saving: Boolean = false,
+    /** Anything typed or picked since the form opened; × / Back then asks first (SCR-011, wireframe 05). */
+    val dirty: Boolean = false,
+    val showDiscard: Boolean = false,
 ) {
     val isTransfer: Boolean get() = kind == ExpenseKind.TRANSFER
     val isForeign: Boolean get() = currency != base
@@ -89,6 +92,8 @@ internal sealed interface ExpenseFormIntent {
     data class SetAmount(val text: String) : ExpenseFormIntent
     data class SelectCurrency(val currency: CurrencyCode) : ExpenseFormIntent
     data class SetFx(val text: String) : ExpenseFormIntent
+    /** The rate field lost focus: blank / invalid / zero → back to the rate it had when editing began. */
+    data object FxEditEnded : ExpenseFormIntent
     data class SelectCategory(val category: Category) : ExpenseFormIntent
     data class SetDate(val date: LocalDate) : ExpenseFormIntent
     data class SetTime(val time: LocalTime) : ExpenseFormIntent
@@ -102,9 +107,12 @@ internal sealed interface ExpenseFormIntent {
     data class SetNote(val text: String) : ExpenseFormIntent
     data object Save : ExpenseFormIntent
     data object Close : ExpenseFormIntent
+    data object KeepEditing : ExpenseFormIntent
+    data object Discard : ExpenseFormIntent
 }
 
 internal sealed interface ExpenseFormUiEffect {
     data object Saved : ExpenseFormUiEffect
+    data object Closed : ExpenseFormUiEffect
     data class ShowError(val text: UiText) : ExpenseFormUiEffect
 }

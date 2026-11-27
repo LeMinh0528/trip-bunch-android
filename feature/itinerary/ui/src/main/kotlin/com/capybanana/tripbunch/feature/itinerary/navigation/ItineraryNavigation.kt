@@ -69,13 +69,15 @@ class ItineraryDeps(
     val clock: Clock,
 )
 
-fun NavGraphBuilder.itineraryGraph(navController: NavController, deps: ItineraryDeps) {
+/** [onEditTripDates]: SCR-004 with its date sheet open ("Đặt ngày đi" in the day picker of a trip without dates). */
+fun NavGraphBuilder.itineraryGraph(navController: NavController, deps: ItineraryDeps, onEditTripDates: (tripId: String) -> Unit) {
     composable<PlaceDetailRoute> { entry ->
         val route = entry.toRoute<PlaceDetailRoute>()
         PlaceDetailEntry(
             viewModel = viewModel(key = route.placeId) { PlaceDetailViewModel(TripId(route.tripId), PlaceId(route.placeId), deps) },
             onBack = { navController.popBackStack() },
             onEdit = { navController.navigate(PlaceFormRoute(route.tripId, placeId = route.placeId)) },
+            onEditTripDates = { onEditTripDates(route.tripId) },
         )
     }
     composable<PlaceFormRoute> { entry ->
@@ -101,6 +103,7 @@ fun NavGraphBuilder.itineraryGraph(navController: NavController, deps: Itinerary
             onBack = { navController.popBackStack() },
             onOpenPlace = { navController.navigate(PlaceDetailRoute(route.tripId, it.value)) },
             onAdd = { navController.navigate(PlaceFormRoute(route.tripId)) },
+            onEditTripDates = { onEditTripDates(route.tripId) },
         )
     }
 }

@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.capybanana.tripbunch.core.model.CurrencyCode
@@ -14,6 +17,7 @@ import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
+import com.capybanana.tripbunch.designsystem.theme.TripComponents
 
 /**
  * Person row: avatar, name ("Minh (bạn)" when [isMe]), optional subtitle and tags, trailing slot
@@ -29,13 +33,18 @@ fun MemberRow(
     subtitle: String? = null,
     avatarSize: AvatarSize = AvatarSize.Medium,
     onClick: (() -> Unit)? = null,
+    kind: ListRowKind = ListRowKind.Group,
+    below: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     ListRow(
-        title = if (isMe) stringResource(R.string.ds_member_you, name) else name,
+        title = name,
+        titleExtra = if (isMe) stringResource(R.string.ds_member_you_suffix) else null,
         subtitle = subtitle,
         modifier = modifier,
         onClick = onClick,
+        kind = kind,
+        below = below,
         leading = { MemberAvatar(name, memberKey, size = avatarSize, isPlaceholder = isPlaceholder) },
         trailing = trailing,
     )
@@ -58,15 +67,23 @@ fun MemberBalanceRow(
         modifier = modifier,
         isMe = isMe,
         isPlaceholder = isPlaceholder,
-        subtitle = if (isPlaceholder) stringResource(R.string.mem_placeholder_label) else null,
         onClick = onClick,
+        kind = ListRowKind.List,
+        // Wireframe: placeholder = "tên giữ chỗ" tag under the name.
+        below = if (isPlaceholder) {
+            { TripTag(stringResource(R.string.mem_placeholder_label)) }
+        } else {
+            null
+        },
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
-            BalanceText(balance)
-            Icon(TripIcons.ChevronRight, contentDescription = null, tint = TripTheme.colors.onSurfaceMuted)
+        Row(horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            // `.num.b`: 14/20 500; zero / negatives stay regular weight.
+            BalanceText(balance, style = if (balance.isPositive) TripTheme.typography.moneyStrong else TripTheme.typography.money)
+            Icon(TripIcons.ChevronRight, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant, modifier = Modifier.size(TripComponents.ListRow.chevron))
         }
     }
 }
+
 
 @TripPreviews
 @Composable

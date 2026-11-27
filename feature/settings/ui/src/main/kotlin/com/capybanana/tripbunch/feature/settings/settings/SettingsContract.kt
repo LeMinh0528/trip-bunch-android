@@ -8,7 +8,6 @@ import com.capybanana.tripbunch.user.domain.model.UserProfile
 
 /** Open sheet / dialog; owned by the screen state, never a route (CODING_RULES §7.3). */
 internal sealed interface SettingsOverlay {
-    data class EditName(val text: String) : SettingsOverlay
     data object Language : SettingsOverlay
     data object Currency : SettingsOverlay
     data object Logout : SettingsOverlay
@@ -34,9 +33,7 @@ internal data class SettingsUiState(
 }
 
 internal sealed interface SettingsIntent {
-    data object EditNameClicked : SettingsIntent
-    data class NameChanged(val text: String) : SettingsIntent
-    data object SaveNameClicked : SettingsIntent
+    data object EditProfileClicked : SettingsIntent
     data object LanguageClicked : SettingsIntent
     data class LanguageSelected(val tag: String) : SettingsIntent
     data object CurrencyClicked : SettingsIntent
@@ -56,6 +53,7 @@ internal sealed interface SettingsIntent {
 
 internal sealed interface SettingsUiEffect {
     data object OpenUpgrade : SettingsUiEffect
+    data object OpenEditProfile : SettingsUiEffect
     data object SignedOut : SettingsUiEffect
     data class LanguageChanged(val tag: String) : SettingsUiEffect
     data class OpenUrl(val url: String) : SettingsUiEffect

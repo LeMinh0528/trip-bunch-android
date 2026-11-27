@@ -34,7 +34,7 @@ internal object SpendingSample {
         val range = StatsPeriods.range(period, anchor, weekStart)
         val canGoNext = StatsPeriods.canGoNext(period, anchor, weekStart, today)
         val empty = range.endInclusive < today.minus(DatePeriod(days = 60))
-        val bucketStarts = bucketStarts(period, range)
+        val bucketStarts = StatsPeriods.bucketStarts(period, range)
         val currencies = if (empty) emptyList() else listOf(sampleCurrency(bucketStarts, today, range))
         return SpendingOverview(
             period = period,
@@ -45,11 +45,6 @@ internal object SpendingSample {
             currencies = currencies,
             fetchedAt = clock.now(),
         )
-    }
-
-    private fun bucketStarts(period: StatsPeriod, range: ClosedRange<LocalDate>): List<LocalDate> = when (period) {
-        StatsPeriod.YEAR -> (0 until 12).map { range.start.plus(DatePeriod(months = it)) }
-        else -> (0..range.start.daysUntil(range.endInclusive)).map { range.start.plus(DatePeriod(days = it)) }
     }
 
     private fun sampleCurrency(starts: List<LocalDate>, today: LocalDate, range: ClosedRange<LocalDate>): CurrencySpending {
