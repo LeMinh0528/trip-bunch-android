@@ -1,5 +1,14 @@
 package com.capybanana.tripbunch.feature.members.list
 
+import com.capybanana.tripbunch.trip.domain.RejectJoinRequestUseCase
+import com.capybanana.tripbunch.trip.domain.ApproveJoinRequestUseCase
+import com.capybanana.tripbunch.trip.domain.UnassignMemberUseCase
+import com.capybanana.tripbunch.trip.domain.MergePlaceholderUseCase
+import com.capybanana.tripbunch.trip.domain.RemoveMemberUseCase
+import com.capybanana.tripbunch.trip.domain.RenameMemberUseCase
+import com.capybanana.tripbunch.trip.domain.AddPlaceholderUseCase
+import com.capybanana.tripbunch.trip.domain.MemberRepository
+import com.capybanana.tripbunch.trip.domain.ObserveTripMembersUseCase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.core.model.AppException
@@ -9,16 +18,15 @@ import com.capybanana.tripbunch.core.model.Money
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.model.TripStatus
 import com.capybanana.tripbunch.designsystem.R
-import com.capybanana.tripbunch.feature.members.common.UiText
-import com.capybanana.tripbunch.feature.members.common.asAppException
-import com.capybanana.tripbunch.feature.members.common.e3
-import com.capybanana.tripbunch.feature.members.common.text
-import com.capybanana.tripbunch.feature.members.navigation.MembersDeps
+import com.capybanana.tripbunch.designsystem.text.UiText
+import com.capybanana.tripbunch.core.model.asAppException
+import com.capybanana.tripbunch.designsystem.text.e3
 import com.capybanana.tripbunch.trip.domain.MemberNameError
 import com.capybanana.tripbunch.trip.domain.TripRules
 import com.capybanana.tripbunch.trip.domain.model.JoinRequest
 import com.capybanana.tripbunch.trip.domain.model.Member
 import com.capybanana.tripbunch.trip.domain.model.Trip
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -34,25 +42,39 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class MembersViewModel(private val tripId: TripId, private val deps: MembersDeps) : ViewModel() {
+internal class MembersViewModel(
+    private val tripId: TripId,
+    observeTripMembers: ObserveTripMembersUseCase,
+    private val memberRepository: MemberRepository,
+    private val addPlaceholder: AddPlaceholderUseCase,
+    private val renameMember: RenameMemberUseCase,
+    private val removeMember: RemoveMemberUseCase,
+    private val mergePlaceholder: MergePlaceholderUseCase,
+    private val unassignMember: UnassignMemberUseCase,
+    private val approveJoinRequest: ApproveJoinRequestUseCase,
+    private val rejectJoinRequest: RejectJoinRequestUseCase,
+    private val connectivity: Flow<Boolean>,
+) : ViewModel() {
 
     private val overlay = MutableStateFlow<MembersOverlay?>(null)
     private val busy = MutableStateFlow(emptySet<JoinRequestId>())
     private val fetchedJoinUrl = MutableStateFlow<String?>(null)
     private val showPending = MutableStateFlow(false)
-    private val effectChannel = Channel<MembersEffect>(Channel.BUFFERED)
-    val effects: Flow<MembersEffect> = effectChannel.receiveAsFlow()
+    private val effectChannel = Channel<MembersUiEffect>(Channel.BUFFERED)
+    val effects: Flow<MembersUiEffect> = effectChannel.receiveAsFlow()
 
-    private val trip = deps.tripRepository.observeTrip(tripId)
+    private val tripMembers = observeTripMembers(tripId)
+    private val trip = tripMembers.map { it?.trip }
 
     /** Pending requests are fetched only for the Owner and only online (null = block hidden). */
-    private val requests: Flow<List<JoinRequest>?> = combine(trip, deps.connectivity) { t, online -> t?.isOwner == true && online }
-        .flatMapLatest { visible -> if (visible) deps.memberRepository.observeJoinRequests(tripId) else flowOf(null) }
+    private val requests: Flow<List<JoinRequest>?> = combine(trip, connectivity) { t, online -> t?.isOwner == true && online }
+        .flatMapLatest { visible -> if (visible) memberRepository.observeJoinRequests(tripId) else flowOf(null) }
 
-    private val base = combine(trip, deps.memberRepository.observeMembers(tripId), deps.connectivity, requests) { t, members, online, reqs ->
-        if (t == null) MembersUiState(isOnline = online) else contentState(t, members, online, reqs)
+    private val base = combine(tripMembers, connectivity, requests) { tm, online, reqs ->
+        if (tm == null) MembersUiState(isOnline = online) else contentState(tm.trip, tm.members, online, reqs)
     }
 
     val state: StateFlow<MembersUiState> = combine(base, overlay, busy, fetchedJoinUrl, showPending) { s, o, b, url, pending ->
@@ -62,10 +84,10 @@ internal class MembersViewModel(private val tripId: TripId, private val deps: Me
     init {
         // Join link is cached on the trip; fetch it once when missing and online (FR-MEM-19).
         viewModelScope.launch {
-            combine(trip, deps.connectivity) { t, online -> t != null && t.joinUrl == null && online }.collect { missing ->
+            combine(trip, connectivity) { t, online -> t != null && t.joinUrl == null && online }.collect { missing ->
                 if (missing && fetchedJoinUrl.value == null) {
-                    attempt { fetchedJoinUrl.value = deps.memberRepository.getJoinLink(tripId) }
-                        ?.let { send(MembersEffect.Snackbar(e3(text(R.string.inv_err_link), it))) }
+                    attempt { fetchedJoinUrl.value = memberRepository.getJoinLink(tripId) }
+                        ?.let { send(MembersUiEffect.Snackbar(e3(UiText(R.string.inv_err_link), it.code))) }
                 }
             }
         }
@@ -74,9 +96,9 @@ internal class MembersViewModel(private val tripId: TripId, private val deps: Me
     fun onIntent(intent: MembersIntent) {
         val s = state.value
         when (intent) {
-            MembersIntent.Invite -> send(MembersEffect.OpenInvite)
-            MembersIntent.CopyLink -> s.joinUrl?.let { send(MembersEffect.CopyToClipboard(it)) }
-            MembersIntent.ShareLink -> s.joinUrl?.let { send(MembersEffect.Share(s.tripTitle, it)) }
+            MembersIntent.Invite -> send(MembersUiEffect.OpenInvite)
+            MembersIntent.CopyLink -> s.joinUrl?.let { send(MembersUiEffect.CopyToClipboard(it)) }
+            MembersIntent.ShareLink -> s.joinUrl?.let { send(MembersUiEffect.Share(s.tripTitle, it)) }
             MembersIntent.OpenPending -> showPending.value = true
             MembersIntent.ClosePending -> showPending.value = false
             is MembersIntent.Approve -> approve(intent.request)
@@ -90,7 +112,7 @@ internal class MembersViewModel(private val tripId: TripId, private val deps: Me
             is MembersIntent.Merge -> merge(intent.placeholder, intent.into)
             is MembersIntent.ViewBalance -> {
                 overlay.value = null
-                send(MembersEffect.OpenBalance(intent.member.id))
+                send(MembersUiEffect.OpenBalance(intent.member.id))
             }
             MembersIntent.DismissOverlay -> overlay.value = null
         }
@@ -109,7 +131,7 @@ internal class MembersViewModel(private val tripId: TripId, private val deps: Me
         val others = s.members.filter { it.id != member?.id }.map { it.name }
         when (TripRules.validateMemberName(name, others)) {
             MemberNameError.TAKEN -> {
-                overlay.value = MembersOverlay.NameInput(member, error = text(R.string.mem_error_name_taken))
+                overlay.value = MembersOverlay.NameInput(member, error = UiText(R.string.mem_error_name_taken))
                 return
             }
             MemberNameError.REQUIRED, MemberNameError.TOO_LONG -> return
@@ -118,13 +140,13 @@ internal class MembersViewModel(private val tripId: TripId, private val deps: Me
         overlay.value = null
         viewModelScope.launch {
             val error = attempt {
-                if (member == null) deps.addPlaceholder(tripId, name) else deps.renameMember(tripId, member.id, name)
+                if (member == null) addPlaceholder(tripId, name) else renameMember(tripId, member.id, name)
             } ?: return@launch
             when {
                 error.code == ErrorCode.VALIDATION_FAILED ->
-                    overlay.value = MembersOverlay.NameInput(member, error = text(R.string.mem_error_name_taken))
-                member == null -> failed(error, text(R.string.mem_err_add_placeholder, name), MembersIntent.SaveName(null, name))
-                else -> failed(error, text(R.string.mem_err_nickname, member.name), MembersIntent.SaveName(member, name))
+                    overlay.value = MembersOverlay.NameInput(member, error = UiText(R.string.mem_error_name_taken))
+                member == null -> failed(error, UiText(R.string.mem_err_add_placeholder, listOf(name)), MembersIntent.SaveName(null, name))
+                else -> failed(error, UiText(R.string.mem_err_nickname, listOf(member.name)), MembersIntent.SaveName(member, name))
             }
         }
     }
@@ -132,12 +154,21 @@ internal class MembersViewModel(private val tripId: TripId, private val deps: Me
     private fun remove(member: MemberItem) {
         overlay.value = null
         viewModelScope.launch {
-            val error = attempt { deps.removeMember(tripId, member.id) } ?: return@launch
+            val error = attempt { removeMember(tripId, member.id) } ?: return@launch
             if (error.code == ErrorCode.MEMBER_HAS_BALANCE) {
+                // 409 MEMBER_HAS_BALANCE: signed balance in base currency; the body shows its size.
                 val balance = error.details["balance"]?.toLongOrNull() ?: 0L
-                overlay.value = MembersOverlay.HasBalance(member, Money(balance, state.value.baseCurrency))
+                val amount = Money(abs(balance), state.value.baseCurrency)
+                send(
+                    MembersUiEffect.Rule(
+                        title = UiText(R.string.mem_err_remove, listOf(member.name)),
+                        message = UiText(if (balance > 0) R.string.mem_error_has_balance_owed else R.string.mem_error_has_balance, listOf(member.name, amount)),
+                        action = UiText(R.string.mem_view_balance, listOf(member.name)),
+                        onAction = MembersIntent.ViewBalance(member),
+                    ),
+                )
             } else {
-                failed(error, text(R.string.mem_err_remove, member.name), MembersIntent.Remove(member))
+                failed(error, UiText(R.string.mem_err_remove, listOf(member.name)), MembersIntent.Remove(member))
             }
         }
     }
@@ -145,11 +176,11 @@ internal class MembersViewModel(private val tripId: TripId, private val deps: Me
     private fun unassign(member: MemberItem) {
         overlay.value = null
         viewModelScope.launch {
-            val error = attempt { deps.unassignMember(tripId, member.id) } ?: return@launch
+            val error = attempt { unassignMember(tripId, member.id) } ?: return@launch
             if (error.code == ErrorCode.INVALID_TRANSITION) {
-                send(MembersEffect.Snackbar(text(R.string.mem_err_unassign_settled)))
+                send(MembersUiEffect.Snackbar(UiText(R.string.mem_err_unassign_settled)))
             } else {
-                failed(error, text(R.string.mem_err_unassign, member.name), MembersIntent.Unassign(member))
+                failed(error, UiText(R.string.mem_err_unassign, listOf(member.name)), MembersIntent.Unassign(member))
             }
         }
     }
@@ -157,40 +188,41 @@ internal class MembersViewModel(private val tripId: TripId, private val deps: Me
     private fun merge(placeholder: MemberItem, into: MemberItem) {
         overlay.value = null
         viewModelScope.launch {
-            val error = attempt { deps.mergePlaceholder(tripId, placeholder.id, into.id) } ?: return@launch
-            failed(error, text(R.string.mem_err_merge, placeholder.name, into.name), MembersIntent.Merge(placeholder, into))
+            val error = attempt { mergePlaceholder(tripId, placeholder.id, into.id) } ?: return@launch
+            failed(error, UiText(R.string.mem_err_merge, listOf(placeholder.name, into.name)), MembersIntent.Merge(placeholder, into))
         }
     }
 
     private fun approve(request: RequestItem) = withBusy(request) {
-        val error = attempt { deps.approveJoinRequest(request.id) } ?: return@withBusy closeIfDone()
+        val error = attempt { approveJoinRequest(request.id) } ?: return@withBusy closeIfDone()
         val name = request.newName ?: request.claimName ?: request.requesterName
         when (error.code) {
-            ErrorCode.PLACEHOLDER_TAKEN -> send(MembersEffect.Snackbar(text(R.string.mem_info_placeholder_taken, name)))
+            ErrorCode.PLACEHOLDER_TAKEN -> send(MembersUiEffect.Snackbar(UiText(R.string.mem_info_placeholder_taken, listOf(name))))
             ErrorCode.INVALID_TRANSITION -> {
-                send(MembersEffect.Snackbar(text(R.string.mem_info_request_gone)))
+                send(MembersUiEffect.Snackbar(UiText(R.string.mem_info_request_gone)))
                 closeIfDone()
             }
-            ErrorCode.VALIDATION_FAILED -> overlay.value = MembersOverlay.ApproveNameTaken(name)
-            else -> failed(error, text(R.string.mem_err_approve, request.requesterName), MembersIntent.Approve(request))
+            // E4 422: the new name already exists.
+            ErrorCode.VALIDATION_FAILED -> send(MembersUiEffect.Rule(UiText(R.string.mem_err_approve, listOf(name)), UiText(R.string.mem_err_approve_name_taken, listOf(name))))
+            else -> failed(error, UiText(R.string.mem_err_approve, listOf(request.requesterName)), MembersIntent.Approve(request))
         }
     }
 
     private fun reject(request: RequestItem) = withBusy(request) {
-        val error = attempt { deps.rejectJoinRequest(request.id) } ?: return@withBusy closeIfDone()
+        val error = attempt { rejectJoinRequest(request.id) } ?: return@withBusy closeIfDone()
         if (error.code == ErrorCode.INVALID_TRANSITION) {
-            send(MembersEffect.Snackbar(text(R.string.mem_info_request_gone)))
+            send(MembersUiEffect.Snackbar(UiText(R.string.mem_info_request_gone)))
             closeIfDone()
         } else {
-            failed(error, text(R.string.mem_err_reject, request.requesterName), MembersIntent.Reject(request))
+            failed(error, UiText(R.string.mem_err_reject, listOf(request.requesterName)), MembersIntent.Reject(request))
         }
     }
 
     /** Last request handled with the sheet open: close it and say so (wireframe 06, 2026-11-25). */
     private suspend fun closeIfDone() {
-        if (showPending.value && deps.memberRepository.observeJoinRequests(tripId).first().isEmpty()) {
+        if (showPending.value && memberRepository.observeJoinRequests(tripId).first().isEmpty()) {
             showPending.value = false
-            send(MembersEffect.Snackbar(text(R.string.mem_pending_all_done)))
+            send(MembersUiEffect.Snackbar(UiText(R.string.mem_pending_all_done)))
         }
     }
 
@@ -209,9 +241,9 @@ internal class MembersViewModel(private val tripId: TripId, private val deps: Me
     /** Rule rejections get their own copy; transport / server failures become E3 with "Thử lại". */
     private fun failed(error: AppException, what: UiText, retry: MembersIntent) {
         val message = when (error.code) {
-            ErrorCode.TRIP_LOCKED -> MembersEffect.Snackbar(text(R.string.err_trip_locked_body))
-            ErrorCode.FORBIDDEN_ROLE -> MembersEffect.Snackbar(text(R.string.err_not_owner_body))
-            else -> MembersEffect.Snackbar(e3(what, error), retry)
+            ErrorCode.TRIP_LOCKED -> MembersUiEffect.Snackbar(UiText(R.string.err_trip_locked_body))
+            ErrorCode.FORBIDDEN_ROLE -> MembersUiEffect.Snackbar(UiText(R.string.err_not_owner_body))
+            else -> MembersUiEffect.Snackbar(e3(what, error.code), retry)
         }
         send(message)
     }
@@ -219,11 +251,13 @@ internal class MembersViewModel(private val tripId: TripId, private val deps: Me
     private suspend fun attempt(block: suspend () -> Unit): AppException? = try {
         block()
         null
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         e.asAppException()
     }
 
-    private fun send(effect: MembersEffect) {
+    private fun send(effect: MembersUiEffect) {
         effectChannel.trySend(effect)
     }
 

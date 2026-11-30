@@ -45,7 +45,7 @@ class MainActivity : AppCompatActivity() {
     /**
      * DEBUG ONLY (design QA): `adb shell am start -n <pkg>/com.capybanana.tripbunch.app.MainActivity
      * --es debugTheme light --es debugLocale vi --es debugGuest Minh` forces the app theme / language and signs in a guest
-     * (seeds sample trips); `--es debugGuest google` signs in the sample Google account instead.
+     * (seeds sample trips) through the configured API.
      */
     private fun debugLaunch(intent: Intent?) {
         val theme = intent?.getStringExtra("debugTheme")
@@ -63,7 +63,8 @@ class MainActivity : AppCompatActivity() {
         // Blocking on purpose: the nav host picks its start destination from the session at first composition.
         runBlocking {
             theme?.let { container().preferences.setTheme(ThemePreference.valueOf(it.uppercase())) }
-            guest?.let { if (it == "google") container().userRepository.signInWithGoogle("debug") else container().userRepository.signInAsGuest(it) }
+            // Real backend now: "google" needs a real id_token (sign in through the UI); a guest needs the API reachable.
+            guest?.takeIf { it != "google" }?.let { runCatching { container().userRepository.signInAsGuest(it) } }
         }
     }
 

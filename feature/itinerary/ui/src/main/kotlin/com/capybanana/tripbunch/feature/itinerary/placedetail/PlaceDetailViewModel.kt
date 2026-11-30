@@ -5,8 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.core.model.PlaceId
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.designsystem.R
-import com.capybanana.tripbunch.feature.itinerary.navigation.ItineraryDeps
+import com.capybanana.tripbunch.itinerary.domain.DeletePlaceUseCase
+import com.capybanana.tripbunch.itinerary.domain.ItineraryRepository
+import com.capybanana.tripbunch.itinerary.domain.MovePlacesUseCase
+import com.capybanana.tripbunch.itinerary.domain.TogglePlaceVoteUseCase
+import com.capybanana.tripbunch.trip.domain.ObserveTripMembersUseCase
 import com.capybanana.tripbunch.itinerary.domain.ItineraryPermissions
+import com.capybanana.tripbunch.itinerary.domain.PlannedBudgetCalculator
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -23,7 +28,11 @@ import kotlinx.coroutines.launch
 internal class PlaceDetailViewModel(
     private val tripId: TripId,
     private val placeId: PlaceId,
-    private val deps: ItineraryDeps,
+    itineraryRepository: ItineraryRepository,
+    observeTripMembers: ObserveTripMembersUseCase,
+    private val deletePlace: DeletePlaceUseCase,
+    private val toggleVote: TogglePlaceVoteUseCase,
+    private val movePlaces: MovePlacesUseCase,
 ) : ViewModel() {
 
     private val dialog = MutableStateFlow<PlaceDetailDialog?>(null)
@@ -32,17 +41,17 @@ internal class PlaceDetailViewModel(
     private var deleting = false
 
     val state: StateFlow<PlaceDetailUiState> = combine(
-        deps.itineraryRepository.observePlaces(tripId),
-        deps.tripRepository.observeTrip(tripId).filterNotNull(),
-        deps.itineraryRepository.observeDays(tripId),
-        deps.memberRepository.observeMembers(tripId),
+        itineraryRepository.observePlaces(tripId),
+        observeTripMembers(tripId).filterNotNull(),
+        itineraryRepository.observeDays(tripId),
         dialog,
-    ) { places, trip, days, members, openDialog ->
+    ) { places, (trip, members), days, openDialog ->
         val place = places.firstOrNull { it.id == placeId }
         if (place == null) return@combine PlaceDetailUiState(isLoading = false, isDeleted = !deleting)
         val permissions = ItineraryPermissions.of(trip)
         val names = members.associate { it.id to it.displayName }
         val canEditItinerary = permissions.canEditItinerary
+        val activeMembers = members.count { it.isActive }
         PlaceDetailUiState(
             isLoading = false,
             place = place,
@@ -53,7 +62,8 @@ internal class PlaceDetailViewModel(
             myMemberId = trip.myMemberId,
             voters = place.voterIds.map { PersonUi(it.value, names[it].orEmpty()) },
             votedByMe = trip.myMemberId in place.voterIds,
-            activeMembers = members.count { it.isActive },
+            activeMembers = activeMembers,
+            costSummary = PlannedBudgetCalculator.placeCostSummary(place.estimatedCosts, activeMembers),
             canEdit = permissions.canEdit(place, trip),
             canVote = permissions.canVote && place.isInWishlist,
             canMoveToItinerary = canEditItinerary && place.isInWishlist,
@@ -72,16 +82,16 @@ internal class PlaceDetailViewModel(
             PlaceDetailIntent.DismissDialog -> dialog.value = null
             PlaceDetailIntent.ConfirmDelete -> write {
                 deleting = true
-                deps.deletePlace(placeId)
+                deletePlace(placeId)
                 send(PlaceDetailUiEffect.Back)
             }
             PlaceDetailIntent.ToggleVote -> {
                 val place = current.place ?: return
                 val me = current.myMemberId ?: return
-                write { deps.toggleVote(place, me) }
+                write { toggleVote(place, me) }
             }
             // Keeps its start: a timed Wishlist item lands on the day's timeline at that time (SCR-006).
-            is PlaceDetailIntent.MoveTo -> write { deps.movePlaces(listOf(placeId), intent.dayId, current.place?.plannedStart) }
+            is PlaceDetailIntent.MoveTo -> write { movePlaces(listOf(placeId), intent.dayId, current.place?.plannedStart) }
             PlaceDetailIntent.SetTripDates -> send(PlaceDetailUiEffect.EditTripDates)
             PlaceDetailIntent.OpenMap -> current.place?.address?.let { send(PlaceDetailUiEffect.OpenMap(it)) }
             PlaceDetailIntent.OpenUrl -> current.place?.url?.let { send(PlaceDetailUiEffect.OpenUrl(it)) }

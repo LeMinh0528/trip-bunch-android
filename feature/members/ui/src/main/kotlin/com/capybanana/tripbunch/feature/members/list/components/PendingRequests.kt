@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledIconButton
@@ -28,7 +27,6 @@ import com.capybanana.tripbunch.designsystem.component.GroupedList
 import com.capybanana.tripbunch.designsystem.component.ListRow
 import com.capybanana.tripbunch.designsystem.component.MemberAvatar
 import com.capybanana.tripbunch.designsystem.component.Panel
-import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
@@ -88,7 +86,7 @@ internal fun PendingSheet(
         title = stringResource(R.string.mem_pending_sheet_title),
         subtitle = pluralStringResource(R.plurals.mem_pending_sheet_subtitle, requests.size, requests.size),
         onClose = onClose,
-        footer = { TripSnackbarHost(snackbar, Modifier.navigationBarsPadding()) },
+        snackbar = snackbar,
     ) {
         GroupedList(requests) { request ->
             val active = enabled && request.id !in busyIds

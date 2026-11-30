@@ -5,10 +5,16 @@ import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.core.model.ErrorCode
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.designsystem.R
-import com.capybanana.tripbunch.feature.expense.common.UiText
-import com.capybanana.tripbunch.feature.expense.common.errorCode
-import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDeps
+import com.capybanana.tripbunch.designsystem.text.UiText
+import com.capybanana.tripbunch.expense.domain.DailySpending
+import com.capybanana.tripbunch.core.model.asAppException
+import com.capybanana.tripbunch.expense.domain.ExpenseRepository
+import com.capybanana.tripbunch.itinerary.domain.ObservePlannedBudgetUseCase
+import com.capybanana.tripbunch.settlement.domain.BuildExpenseCsvUseCase
+import com.capybanana.tripbunch.settlement.domain.GenerateTripReportUseCase
+import com.capybanana.tripbunch.settlement.domain.ObserveTripMoneyUseCase
 import com.capybanana.tripbunch.settlement.domain.model.ReportJob
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,8 +27,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** SCR-013. Opens in every trip state, archived included (FR-EXP-24). */
-internal class ExpenseStatsViewModel(tripIdValue: String, private val deps: ExpenseDeps) : ViewModel() {
-    private val tripId = TripId(tripIdValue)
+internal class ExpenseStatsViewModel(
+    private val tripId: TripId,
+    observeTripMoney: ObserveTripMoneyUseCase,
+    observePlannedBudget: ObservePlannedBudgetUseCase,
+    private val expenseRepository: ExpenseRepository,
+    private val generateTripReport: GenerateTripReportUseCase,
+    private val buildExpenseCsv: BuildExpenseCsvUseCase,
+    connectivity: Flow<Boolean>,
+) : ViewModel() {
     private val mutableState = MutableStateFlow(ExpenseStatsUiState())
     val state: StateFlow<ExpenseStatsUiState> = mutableState.asStateFlow()
     private val effects = Channel<ExpenseStatsUiEffect>(Channel.BUFFERED)
@@ -31,13 +44,13 @@ internal class ExpenseStatsViewModel(tripIdValue: String, private val deps: Expe
 
     init {
         viewModelScope.launch {
-            combine(deps.observeTripMoney(tripId), deps.observePlannedBudget(tripId)) { money, budget -> money to budget }
+            combine(observeTripMoney(tripId), observePlannedBudget(tripId)) { money, budget -> money to budget }
                 .collect { (money, budget) ->
-                    mutableState.update { it.copy(loading = false, money = money, budget = budget.takeIf { b -> b.lineCount > 0 }) }
+                    mutableState.update { it.copy(loading = false, money = money, budget = budget.takeIf { b -> b.lineCount > 0 }).withDaily() }
                 }
         }
         viewModelScope.launch {
-            combine(deps.connectivity, retryChart) { online, _ -> online }.collectLatest { online ->
+            combine(connectivity, retryChart) { online, _ -> online }.collectLatest { online ->
                 mutableState.update { it.copy(isOnline = online) }
                 loadChart(online)
             }
@@ -51,12 +64,13 @@ internal class ExpenseStatsViewModel(tripIdValue: String, private val deps: Expe
         }
         mutableState.update { it.copy(chart = ChartState.Loading) }
         val chart = try {
-            ChartState.Loaded(deps.expenseRepository.getStats(tripId))
+            ChartState.Loaded(expenseRepository.getStats(tripId))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            e.errorCode()
             ChartState.Error
         }
-        mutableState.update { it.copy(chart = chart) }
+        mutableState.update { it.copy(chart = chart).withDaily() }
     }
 
     fun onIntent(intent: ExpenseStatsIntent) {
@@ -73,7 +87,7 @@ internal class ExpenseStatsViewModel(tripIdValue: String, private val deps: Expe
         if (mutableState.value.pdf == PdfState.Generating) return
         viewModelScope.launch {
             try {
-                deps.generateTripReport(tripId).collect { job ->
+                generateTripReport(tripId).collect { job ->
                     when (job) {
                         ReportJob.Generating -> mutableState.update { it.copy(pdf = PdfState.Generating) }
                         is ReportJob.Ready -> mutableState.update { it.copy(pdf = PdfState.Ready(job.url)) }
@@ -83,8 +97,10 @@ internal class ExpenseStatsViewModel(tripIdValue: String, private val deps: Expe
                         }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                val code = e.errorCode()
+                val code = e.asAppException().code
                 mutableState.update { it.copy(pdf = PdfState.Idle) }
                 send(ExpenseStatsUiEffect.ShowError(UiText(R.string.sta_pdf_failed), code, ExpenseStatsIntent.ExportPdf))
             }
@@ -94,13 +110,19 @@ internal class ExpenseStatsViewModel(tripIdValue: String, private val deps: Expe
     private fun exportCsv(intent: ExpenseStatsIntent.ExportCsv) {
         viewModelScope.launch {
             try {
-                val csv = deps.buildExpenseCsv(tripId, intent.labels)
+                val csv = buildExpenseCsv(tripId, intent.labels)
                 send(ExpenseStatsUiEffect.ShareCsv(intent.fileName, csv.content, csv.unsyncedCount))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.errorCode()
                 send(ExpenseStatsUiEffect.ShowMessage(UiText(R.string.csv_err_write)))
             }
         }
+    }
+
+    private fun ExpenseStatsUiState.withDaily(): ExpenseStatsUiState {
+        val stats = (chart as? ChartState.Loaded)?.stats ?: return copy(daily = null)
+        return copy(daily = DailySpending.of(stats.byDay, money?.trip?.startDate, money?.trip?.endDate))
     }
 
     private fun send(effect: ExpenseStatsUiEffect) {

@@ -4,8 +4,7 @@ import com.capybanana.tripbunch.core.model.CurrencyCode
 import com.capybanana.tripbunch.core.model.JoinRequestId
 import com.capybanana.tripbunch.core.model.MemberId
 import com.capybanana.tripbunch.core.model.MemberRole
-import com.capybanana.tripbunch.core.model.Money
-import com.capybanana.tripbunch.feature.members.common.UiText
+import com.capybanana.tripbunch.designsystem.text.UiText
 import kotlinx.datetime.Instant
 
 internal data class MemberItem(
@@ -39,12 +38,6 @@ internal sealed interface MembersOverlay {
     data class ConfirmRemove(val member: MemberItem) : MembersOverlay
     data class ConfirmUnassign(val member: MemberItem) : MembersOverlay
     data class PickMergeTarget(val placeholder: MemberItem, val targets: List<MemberItem>) : MembersOverlay
-
-    /** E4 409 MEMBER_HAS_BALANCE; [balance] signed in base currency. */
-    data class HasBalance(val member: MemberItem, val balance: Money) : MembersOverlay
-
-    /** E4 422 on approve: the new name already exists. */
-    data class ApproveNameTaken(val name: String) : MembersOverlay
 }
 
 internal data class MembersUiState(
@@ -91,10 +84,16 @@ internal sealed interface MembersIntent {
     data object DismissOverlay : MembersIntent
 }
 
-internal sealed interface MembersEffect {
-    data class Snackbar(val message: UiText, val retry: MembersIntent? = null) : MembersEffect
-    data class CopyToClipboard(val url: String) : MembersEffect
-    data class Share(val tripTitle: String, val url: String) : MembersEffect
-    data object OpenInvite : MembersEffect
-    data class OpenBalance(val memberId: MemberId) : MembersEffect
+internal sealed interface MembersUiEffect {
+    data class Snackbar(val message: UiText, val retry: MembersIntent? = null) : MembersUiEffect
+
+    /**
+     * E4 refused by a trip rule (wireframe `.snack.rule`, scale glyph): [title] + why, ✕. With [action] the bar
+     * stays until tapped / closed and [onAction] is the way out; without, it hides after 10 s.
+     */
+    data class Rule(val title: UiText, val message: UiText, val action: UiText? = null, val onAction: MembersIntent? = null) : MembersUiEffect
+    data class CopyToClipboard(val url: String) : MembersUiEffect
+    data class Share(val tripTitle: String, val url: String) : MembersUiEffect
+    data object OpenInvite : MembersUiEffect
+    data class OpenBalance(val memberId: MemberId) : MembersUiEffect
 }

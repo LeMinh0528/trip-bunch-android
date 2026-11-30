@@ -9,4 +9,7 @@ android {
 dependencies {
     implementation(project(":feature:user:domain"))
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
 }

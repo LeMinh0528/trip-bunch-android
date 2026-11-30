@@ -4,7 +4,7 @@ import androidx.annotation.StringRes
 import com.capybanana.tripbunch.core.model.ErrorCode
 import com.capybanana.tripbunch.designsystem.R
 
-/** Reason line of the inline error box (error-states E3), by cause. */
+/** Reason line (body) of the E3 error snackbar, by cause. */
 internal enum class AuthFailure(@StringRes val guestReason: Int, @StringRes val signInReason: Int) {
     NETWORK(R.string.onb_err_guest_network, R.string.auth_err_network),
     SERVER(R.string.onb_err_guest_server, R.string.auth_err_server),

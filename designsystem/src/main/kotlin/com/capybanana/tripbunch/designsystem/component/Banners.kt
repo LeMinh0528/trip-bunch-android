@@ -121,26 +121,6 @@ fun OfflineNote(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Inline alert above the only action of a screen (sign-in / guest start errors). */
-@Composable
-fun ErrorBox(title: String, body: String, modifier: Modifier = Modifier, icon: ImageVector = TripIcons.Alert) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(TripTheme.radius.md))
-            .background(TripTheme.colors.errorContainer)
-            .padding(TripTheme.spacing.lg)
-            .semantics { liveRegion = LiveRegionMode.Assertive },
-        horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
-    ) {
-        Icon(icon, contentDescription = null, tint = TripTheme.colors.onErrorContainer, modifier = Modifier.size(BANNER_ICON))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = TripTheme.typography.titleSmall, color = TripTheme.colors.onErrorContainer)
-            Text(body, style = TripTheme.typography.bodyMedium, color = TripTheme.colors.onErrorContainer)
-        }
-    }
-}
-
 /** E6: one block failed to load; the rest of the screen still works. No retry button when offline. */
 @Composable
 fun BlockError(title: String, modifier: Modifier = Modifier, body: String? = null, onRetry: (() -> Unit)? = null) {
@@ -174,7 +154,6 @@ private fun BannersPreview() = TripPreview {
         GuestBanner(onClick = {})
         TripBanner("1 khoản chi chưa gửi được nên trip này tạm dừng đồng bộ", tone = BannerTone.Danger, action = "Xử lý", onClick = {})
         OfflineNote("Cần mạng để chốt sổ")
-        ErrorBox("Đăng nhập không thành công", "Google chưa xác nhận được tài khoản. Thử lại sau ít phút.")
         BlockError("Không tải được lịch sử sửa", body = "Có lỗi khi tải, các phần khác vẫn dùng được", onRetry = {})
     }
 }

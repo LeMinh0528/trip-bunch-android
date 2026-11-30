@@ -1,10 +1,10 @@
 package com.capybanana.tripbunch.feature.trips.form
 
+import com.capybanana.tripbunch.designsystem.text.UiText
 import com.capybanana.tripbunch.core.model.CurrencyCode
 import com.capybanana.tripbunch.core.model.TripColor
 import com.capybanana.tripbunch.core.model.TripIcon
 import com.capybanana.tripbunch.core.model.TripId
-import com.capybanana.tripbunch.feature.trips.common.ErrorMessage
 import com.capybanana.tripbunch.trip.domain.MemberNameError
 import com.capybanana.tripbunch.trip.domain.TripDraftError
 import com.capybanana.tripbunch.trip.domain.TripRules
@@ -93,10 +93,10 @@ internal sealed interface TripFormIntent {
     data object CancelDateChange : TripFormIntent
 }
 
-internal sealed interface TripFormEffect {
-    data class Created(val tripId: TripId) : TripFormEffect
-    data class Saved(val movedToWishlist: List<String>) : TripFormEffect
-    data object Close : TripFormEffect
-    data class Error(val message: ErrorMessage) : TripFormEffect
-    data object BaseCurrencyLocked : TripFormEffect
+internal sealed interface TripFormUiEffect {
+    data class Created(val tripId: TripId) : TripFormUiEffect
+    data class Saved(val movedToWishlist: List<String>) : TripFormUiEffect
+    data object Close : TripFormUiEffect
+    data class Error(val message: UiText) : TripFormUiEffect
+    data object BaseCurrencyLocked : TripFormUiEffect
 }

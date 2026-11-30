@@ -3,6 +3,7 @@ package com.capybanana.tripbunch.feature.itinerary.placedetail
 import androidx.annotation.StringRes
 import com.capybanana.tripbunch.core.model.DayId
 import com.capybanana.tripbunch.core.model.MemberId
+import com.capybanana.tripbunch.itinerary.domain.PlaceCostSummary
 import com.capybanana.tripbunch.itinerary.domain.model.Place
 import com.capybanana.tripbunch.itinerary.domain.model.TripDay
 import kotlinx.datetime.TimeZone
@@ -25,6 +26,7 @@ internal data class PlaceDetailUiState(
     val voters: List<PersonUi> = emptyList(),
     val votedByMe: Boolean = false,
     val activeMembers: Int = 0,
+    val costSummary: PlaceCostSummary = PlaceCostSummary(sum = null, sumType = null, groupTotal = null),
     val canEdit: Boolean = false,
     val canVote: Boolean = false,
     val canMoveToItinerary: Boolean = false,

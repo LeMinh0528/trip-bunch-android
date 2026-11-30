@@ -1,5 +1,6 @@
 package com.capybanana.tripbunch.feature.expense.balance
 
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -40,7 +40,9 @@ import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.feature.expense.common.PreviewData
 import com.capybanana.tripbunch.feature.expense.common.SEP
-import com.capybanana.tripbunch.feature.expense.navigation.BalanceBreakdownRoute
+import com.capybanana.tripbunch.feature.expense.navigation.BalanceBreakdownDestination
+import com.capybanana.tripbunch.core.model.MemberId
+import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDeps
 import com.capybanana.tripbunch.settlement.domain.model.BalanceBreakdown
 import com.capybanana.tripbunch.settlement.domain.model.BreakdownItem
@@ -48,8 +50,10 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 @Composable
-internal fun BalanceBreakdownEntry(route: BalanceBreakdownRoute, deps: ExpenseDeps, onBack: () -> Unit, onOpenExpense: (String) -> Unit) {
-    val viewModel = viewModel { BalanceBreakdownViewModel(route, deps) }
+internal fun BalanceBreakdownRoute(destination: BalanceBreakdownDestination, deps: ExpenseDeps, onBack: () -> Unit, onOpenExpense: (String) -> Unit) {
+    val viewModel = viewModel {
+        BalanceBreakdownViewModel(TripId(destination.tripId), MemberId(destination.memberId), deps.observeBalanceBreakdown, deps.tripRepository)
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     BalanceBreakdownScreen(state) { intent ->
         when (intent) {

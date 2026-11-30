@@ -1,20 +1,11 @@
 package com.capybanana.tripbunch.feature.trips.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.sync.SyncRepository
-import com.capybanana.tripbunch.feature.trips.calendar.TripCalendarViewModel
-import com.capybanana.tripbunch.feature.trips.detail.TripDetailIntent
-import com.capybanana.tripbunch.feature.trips.detail.TripDetailViewModel
-import com.capybanana.tripbunch.feature.trips.form.TripFormViewModel
-import com.capybanana.tripbunch.feature.trips.list.TripListViewModel
-import com.capybanana.tripbunch.feature.trips.qr.TripQrViewModel
-import com.capybanana.tripbunch.feature.trips.settings.TripSettingsViewModel
 import com.capybanana.tripbunch.settlement.domain.ObserveTripMoneyUseCase
 import com.capybanana.tripbunch.trip.domain.ArchiveTripUseCase
 import com.capybanana.tripbunch.trip.domain.CreateTripUseCase
@@ -30,34 +21,31 @@ import com.capybanana.tripbunch.trip.domain.TransferOwnerUseCase
 import com.capybanana.tripbunch.trip.domain.TripRepository
 import com.capybanana.tripbunch.trip.domain.UnarchiveTripUseCase
 import com.capybanana.tripbunch.trip.domain.UpdateFxRateUseCase
-import com.capybanana.tripbunch.trip.domain.UpdateTripUseCase
-import com.capybanana.tripbunch.trip.domain.model.DateChangeImpact
+import com.capybanana.tripbunch.itinerary.domain.PreviewDateChangeUseCase
+import com.capybanana.tripbunch.itinerary.domain.UpdateTripUseCase
 import com.capybanana.tripbunch.user.domain.UserRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.Clock
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
-import java.util.Calendar
-import com.capybanana.tripbunch.feature.trips.calendar.TripCalendarRoute as TripCalendarEntry
-import com.capybanana.tripbunch.feature.trips.detail.TripDetailRoute as TripDetailEntry
-import com.capybanana.tripbunch.feature.trips.form.TripFormRoute as TripFormEntry
-import com.capybanana.tripbunch.feature.trips.list.TripListRoute as TripListEntry
-import com.capybanana.tripbunch.feature.trips.qr.TripQrRoute as TripQrEntry
-import com.capybanana.tripbunch.feature.trips.settings.TripSettingsRoute as TripSettingsEntry
+import com.capybanana.tripbunch.feature.trips.calendar.TripCalendarRoute
+import com.capybanana.tripbunch.feature.trips.detail.TripDetailRoute
+import com.capybanana.tripbunch.feature.trips.form.TripFormRoute
+import com.capybanana.tripbunch.feature.trips.list.TripListRoute
+import com.capybanana.tripbunch.feature.trips.qr.TripQrRoute
+import com.capybanana.tripbunch.feature.trips.settings.TripSettingsRoute
 
-@Serializable data object TripListRoute
+@Serializable data object TripListDestination
 
-@Serializable data object TripCalendarRoute
+@Serializable data object TripCalendarDestination
 
 /** [editDates]: open the date sheet right away ("Đặt ngày đi" from the day picker). */
-@Serializable data class TripFormRoute(val tripId: String? = null, val editDates: Boolean = false)
+@Serializable data class TripFormDestination(val tripId: String? = null, val editDates: Boolean = false)
 
-@Serializable data class TripDetailRoute(val tripId: String, val tab: Int = TripDetailTabs.ITINERARY, val justCreated: Boolean = false)
+@Serializable data class TripDetailDestination(val tripId: String, val tab: Int = TripDetailTabs.ITINERARY, val justCreated: Boolean = false)
 
-@Serializable data class TripSettingsRoute(val tripId: String)
+@Serializable data class TripSettingsDestination(val tripId: String)
 
-@Serializable data class TripQrRoute(val tripId: String)
+@Serializable data class TripQrDestination(val tripId: String)
 
 object TripDetailTabs {
     const val ITINERARY = 0
@@ -75,7 +63,7 @@ class TripsDeps(
     val createTrip: CreateTripUseCase,
     val updateTrip: UpdateTripUseCase,
     /** SCR-004: what new dates would drop from the itinerary, asked before saving (itinerary feature, wired in :app). */
-    val previewDateChange: suspend (TripId, LocalDate?, LocalDate?) -> DateChangeImpact,
+    val previewDateChange: PreviewDateChangeUseCase,
     val deleteTrip: DeleteTripUseCase,
     val setFavorite: SetTripFavoriteUseCase,
     val startTrip: StartTripUseCase,
@@ -108,95 +96,75 @@ fun NavGraphBuilder.tripsGraph(
     onOpenHistory: (tripId: String) -> Unit,
     onOpenSyncStatus: (tripId: String?) -> Unit,
 ) {
-    composable<TripListRoute> {
-        val vm = viewModel { TripListViewModel(deps.observeTripList, deps.userRepository, deps.setFavorite, deps.clock) }
-        TripListEntry(
-            viewModel = vm,
-            onOpenTrip = { navController.navigate(TripDetailRoute(it.value)) },
-            onCreateTrip = { navController.navigate(TripFormRoute()) },
+    composable<TripListDestination> {
+        TripListRoute(
+            deps = deps,
+            onOpenTrip = { navController.navigate(TripDetailDestination(it.value)) },
+            onCreateTrip = { navController.navigate(TripFormDestination()) },
             onJoinScan = onOpenJoinScan,
             onJoinLink = onOpenJoinLink,
-            onOpenCalendar = { navController.navigate(TripCalendarRoute) },
+            onOpenCalendar = { navController.navigate(TripCalendarDestination) },
             onUpgradeAccount = onUpgradeAccount,
         )
     }
-    composable<TripCalendarRoute> {
-        val vm = viewModel { TripCalendarViewModel(deps.tripRepository, deps.clock, deviceWeekStart()) }
-        TripCalendarEntry(
-            viewModel = vm,
-            onOpenTrip = { navController.navigate(TripDetailRoute(it.value)) },
-            onCreateTrip = { navController.navigate(TripFormRoute()) },
+    composable<TripCalendarDestination> {
+        TripCalendarRoute(
+            deps = deps,
+            onOpenTrip = { navController.navigate(TripDetailDestination(it.value)) },
+            onCreateTrip = { navController.navigate(TripFormDestination()) },
             onBack = { navController.popBackStack() },
         )
     }
-    composable<TripFormRoute> { entry ->
-        val route = entry.toRoute<TripFormRoute>()
-        val vm = viewModel {
-            TripFormViewModel(
-                route.tripId?.let(::TripId), deps.tripRepository, deps.userRepository, deps.createTrip, deps.updateTrip,
-                deps.previewDateChange, deps.connectivity, deps.clock, deviceWeekStart(), route.editDates,
-            )
-        }
-        TripFormEntry(
-            viewModel = vm,
+    composable<TripFormDestination> { entry ->
+        TripFormRoute(
+            destination = entry.toRoute(),
+            deps = deps,
             onCreated = { id ->
-                navController.navigate(TripDetailRoute(id.value, justCreated = true)) {
-                    popUpTo<TripFormRoute> { inclusive = true }
+                navController.navigate(TripDetailDestination(id.value, justCreated = true)) {
+                    popUpTo<TripFormDestination> { inclusive = true }
                 }
             },
             onClose = { navController.popBackStack() },
         )
     }
-    composable<TripDetailRoute> { entry ->
-        val route = entry.toRoute<TripDetailRoute>()
-        val vm = viewModel {
-            TripDetailViewModel(
-                TripId(route.tripId), route.tab, route.justCreated, deps.tripRepository, deps.memberRepository,
-                deps.syncRepository, deps.setFavorite, deps.endTrip, deps.connectivity, deps.clock,
-            )
-        }
-        TripDetailEntry(
-            viewModel = vm,
-            tabContent = { tab ->
+    composable<TripDetailDestination> { entry ->
+        val destination = entry.toRoute<TripDetailDestination>()
+        TripDetailRoute(
+            destination = destination,
+            deps = deps,
+            tabContent = { tab, onInvite ->
                 when (tab) {
-                    TripDetailTabs.ITINERARY -> itineraryTab(route.tripId)
-                    TripDetailTabs.MEMBERS -> membersTab(route.tripId) { vm.onIntent(TripDetailIntent.Share) }
-                    else -> expenseTab(route.tripId)
+                    TripDetailTabs.ITINERARY -> itineraryTab(destination.tripId)
+                    TripDetailTabs.MEMBERS -> membersTab(destination.tripId, onInvite)
+                    else -> expenseTab(destination.tripId)
                 }
             },
             onBack = { navController.popBackStack() },
-            onEdit = { navController.navigate(TripFormRoute(route.tripId)) },
-            onOpenHistory = { onOpenHistory(route.tripId) },
-            onOpenSettings = { navController.navigate(TripSettingsRoute(route.tripId)) },
-            onOpenSyncStatus = { onOpenSyncStatus(route.tripId) },
-            onOpenQr = { navController.navigate(TripQrRoute(route.tripId)) },
+            onEdit = { navController.navigate(TripFormDestination(destination.tripId)) },
+            onOpenHistory = { onOpenHistory(destination.tripId) },
+            onOpenSettings = { navController.navigate(TripSettingsDestination(destination.tripId)) },
+            onOpenSyncStatus = { onOpenSyncStatus(destination.tripId) },
+            onOpenQr = { navController.navigate(TripQrDestination(destination.tripId)) },
         )
     }
-    composable<TripSettingsRoute> { entry ->
-        val route = entry.toRoute<TripSettingsRoute>()
-        val vm = viewModel { TripSettingsViewModel(TripId(route.tripId), deps) }
-        TripSettingsEntry(
-            viewModel = vm,
+    composable<TripSettingsDestination> { entry ->
+        val destination = entry.toRoute<TripSettingsDestination>()
+        TripSettingsRoute(
+            destination = destination,
+            deps = deps,
             onBack = { navController.popBackStack() },
-            onEdit = { navController.navigate(TripFormRoute(route.tripId)) },
-            onTripGone = { navController.popBackStack<TripListRoute>(inclusive = false) },
+            onEdit = { navController.navigate(TripFormDestination(destination.tripId)) },
+            onTripGone = { navController.popBackStack<TripListDestination>(inclusive = false) },
             // "Xem số dư của bạn": back to the trip on its Chi phí tab, where the balance card opens SCR-014.
             onOpenMyBalance = {
-                navController.navigate(TripDetailRoute(route.tripId, TripDetailTabs.EXPENSE)) {
-                    popUpTo<TripDetailRoute> { inclusive = true }
+                navController.navigate(TripDetailDestination(destination.tripId, TripDetailTabs.EXPENSE)) {
+                    popUpTo<TripDetailDestination> { inclusive = true }
                 }
             },
         )
     }
-    composable<TripQrRoute> { entry ->
-        val route = entry.toRoute<TripQrRoute>()
-        val vm = viewModel { TripQrViewModel(TripId(route.tripId), deps.tripRepository, deps.memberRepository, deps.clock) }
-        TripQrEntry(viewModel = vm, onClose = { navController.popBackStack() })
+    composable<TripQrDestination> { entry ->
+        TripQrRoute(destination = entry.toRoute(), deps = deps, onClose = { navController.popBackStack() })
     }
 }
 
-/** First day of week from the device setting (CODING_RULES §6.1). */
-private fun deviceWeekStart(): DayOfWeek {
-    val day = Calendar.getInstance().firstDayOfWeek // SUNDAY = 1 … SATURDAY = 7
-    return DayOfWeek(if (day == Calendar.SUNDAY) 7 else day - 1)
-}

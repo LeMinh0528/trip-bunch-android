@@ -14,7 +14,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
 internal object PreviewData {
-    private val days = (1..3).map { TripDay(DayId("d$it"), TripId("t"), LocalDate(2026, 12, 11 + it), it, null, null) }
+    private val days = (1..3).map { TripDay(DayId("d$it"), TripId("t"), LocalDate(2026, 12, 11 + it), it, null) }
 
     val ownerPlace = PlaceFormUiState(
         isLoading = false,

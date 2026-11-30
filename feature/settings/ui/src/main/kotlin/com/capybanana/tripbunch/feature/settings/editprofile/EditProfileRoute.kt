@@ -1,5 +1,8 @@
 package com.capybanana.tripbunch.feature.settings.editprofile
 
+import com.capybanana.tripbunch.feature.settings.navigation.SettingsDeps
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.getValue
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,7 +22,6 @@ import com.capybanana.tripbunch.designsystem.theme.tripShadow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.capybanana.tripbunch.core.model.ErrorCode
 import com.capybanana.tripbunch.designsystem.R
+import com.capybanana.tripbunch.designsystem.text.e3Res
 import com.capybanana.tripbunch.designsystem.component.AvatarSize
 import com.capybanana.tripbunch.designsystem.component.DiscardDialog
 import com.capybanana.tripbunch.designsystem.component.FooterBar
@@ -61,7 +64,8 @@ import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.user.domain.model.DisplayNameRules
 
 @Composable
-internal fun EditProfileRoute(viewModel: EditProfileViewModel, onSaved: () -> Unit, onClose: () -> Unit, onUpgrade: () -> Unit) {
+internal fun EditProfileRoute(deps: SettingsDeps, onSaved: () -> Unit, onClose: () -> Unit, onUpgrade: () -> Unit) {
+    val viewModel = viewModel { EditProfileViewModel(deps.userRepository, deps.updateDisplayName, deps.connectivity) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -70,22 +74,17 @@ internal fun EditProfileRoute(viewModel: EditProfileViewModel, onSaved: () -> Un
         viewModel.effects.collect { effect ->
             when (effect) {
                 // Drop the keyboard before leaving, or it stays over Cài đặt (and its "Đã lưu" snackbar).
-                EditProfileEffect.Saved -> {
+                EditProfileUiEffect.Saved -> {
                     focus.clearFocus()
                     onSaved()
                 }
-                EditProfileEffect.Closed -> {
+                EditProfileUiEffect.Closed -> {
                     focus.clearFocus()
                     onClose()
                 }
-                EditProfileEffect.OpenUpgrade -> onUpgrade()
-                is EditProfileEffect.SaveFailed -> {
-                    val reason = when (effect.code) {
-                        ErrorCode.NETWORK -> R.string.err_e3_network
-                        ErrorCode.RATE_LIMITED -> R.string.err_e3_rate_limited
-                        else -> R.string.err_e3_server
-                    }
-                    val message = context.getString(reason, context.getString(R.string.prf_err_save))
+                EditProfileUiEffect.OpenUpgrade -> onUpgrade()
+                is EditProfileUiEffect.SaveFailed -> {
+                    val message = context.getString((effect.code ?: ErrorCode.SERVER).e3Res(), context.getString(R.string.prf_err_save))
                     if (snackbar.showActionMessage(message, context.getString(R.string.action_retry))) viewModel.onIntent(EditProfileIntent.Save)
                 }
             }

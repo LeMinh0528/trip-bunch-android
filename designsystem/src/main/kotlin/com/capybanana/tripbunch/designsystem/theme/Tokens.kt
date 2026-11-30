@@ -185,6 +185,17 @@ internal object Tokens {
         val glowCoolDark = Color(0xFF284546)
         val onHeaderDark = Color(0xFFDDE4E4)
     }
+    object Snackbar {
+        val background = Color(0xFF0F5257)
+        val content = Color(0xFFFFFFFF)
+        val action = Color(0xFF9DF0F8)
+        val onAction = Color(0xFF00363A)
+        val backgroundDark = Color(0xFF1C6A70)
+        val contentDark = Color(0xFFFFFFFF)
+        val actionDark = Color(0xFF9DF0F8)
+        val onActionDark = Color(0xFF00363A)
+        val shadow = listOf(ShadowToken(0.0.dp, 8.0.dp, 24.0.dp, 0.0.dp, Color(0x520F5257)), ShadowToken(0.0.dp, 2.0.dp, 6.0.dp, 0.0.dp, Color(0x29000000)))
+    }
     object Type {
         val displaySmallSize = 36.sp
         val displaySmallLineHeight = 44.sp
@@ -362,6 +373,7 @@ internal object Tokens {
         const val loopPendingDot = 1200
         const val snackbarTimeoutDefault = 4000
         const val snackbarTimeoutWithAction = 8000
+        const val snackbarTimeoutError = 10000
     }
 }
 

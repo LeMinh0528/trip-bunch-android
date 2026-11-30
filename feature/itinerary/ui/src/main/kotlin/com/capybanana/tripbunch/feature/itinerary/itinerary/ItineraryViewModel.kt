@@ -1,10 +1,13 @@
 package com.capybanana.tripbunch.feature.itinerary.itinerary
 
+import com.capybanana.tripbunch.itinerary.domain.TimelineCalculator
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.designsystem.R
-import com.capybanana.tripbunch.feature.itinerary.navigation.ItineraryDeps
+import com.capybanana.tripbunch.itinerary.domain.AddTripDayUseCase
+import com.capybanana.tripbunch.itinerary.domain.MovePlacesUseCase
+import com.capybanana.tripbunch.itinerary.domain.ObserveItineraryUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -21,7 +24,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal class ItineraryViewModel(private val tripId: TripId, private val deps: ItineraryDeps) : ViewModel() {
+internal class ItineraryViewModel(
+    private val tripId: TripId,
+    private val observeItinerary: ObserveItineraryUseCase,
+    private val movePlaces: MovePlacesUseCase,
+    private val addTripDay: AddTripDayUseCase,
+    connectivity: Flow<Boolean>,
+) : ViewModel() {
 
     private data class Local(
         val viewMode: ItineraryViewMode = ItineraryViewMode.DAY,
@@ -42,10 +51,11 @@ internal class ItineraryViewModel(private val tripId: TripId, private val deps: 
             emit(Unit)
             delay(MINUTE_MS)
         }
-    }.flatMapLatest { deps.observeItinerary(tripId) }
+    }.flatMapLatest { observeItinerary(tripId) }
 
-    val state: StateFlow<ItineraryUiState> = combine(itinerary, deps.connectivity, local) { data, online, l ->
+    val state: StateFlow<ItineraryUiState> = combine(itinerary, connectivity, local) { data, online, l ->
         val fallbackDay = data.todayIndex ?: 0
+        val budgetSheet = l.sheet as? ItinerarySheet.Budget
         ItineraryUiState(
             isLoading = false,
             itinerary = data,
@@ -54,6 +64,8 @@ internal class ItineraryViewModel(private val tripId: TripId, private val deps: 
             isOnline = online,
             sheet = l.sheet,
             isAddingDay = l.isAddingDay,
+            budgetSheetDays = budgetSheet?.let { s -> data.budget.days.filter { s.dayId == null || it.day.id == s.dayId } }.orEmpty(),
+            budgetSheetUndated = if (budgetSheet?.dayId == null) data.budget.undated else emptyList(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ItineraryUiState())
 
@@ -88,11 +100,16 @@ internal class ItineraryViewModel(private val tripId: TripId, private val deps: 
             is ItineraryIntent.PlaceLongPress ->
                 if (state.value.canEdit) showSheet(ItinerarySheet.PlaceActions(intent.place)) else send(ItineraryUiEffect.OpenPlace(intent.place.id))
             is ItineraryIntent.TapSlot -> if (state.value.canEdit) showSheet(ItinerarySheet.Slot(intent.dayId, intent.minute))
-            is ItineraryIntent.RequestSetTime -> showSheet(ItinerarySheet.SetTime(intent.place))
-            is ItineraryIntent.SetTime -> write { deps.movePlaces(listOf(intent.place.id), intent.place.dayId, intent.time) }
+            is ItineraryIntent.RequestSetTime -> {
+                val days = state.value.itinerary?.days.orEmpty()
+                val initial = intent.place.plannedStart
+                    ?: TimelineCalculator.suggestedStart(days.flatMap { it.timeline.timed }, intent.place.dayId)
+                showSheet(ItinerarySheet.SetTime(intent.place, initial))
+            }
+            is ItineraryIntent.SetTime -> write { movePlaces(listOf(intent.place.id), intent.place.dayId, intent.time) }
             is ItineraryIntent.RequestMoveToDay -> showSheet(ItinerarySheet.MoveToDay(intent.place))
             // "Về Muốn đi" keeps the start too: it comes back with the item when it is scheduled again (SCR-005 ITI-04).
-            is ItineraryIntent.MoveToDay -> write { deps.movePlaces(listOf(intent.place.id), intent.dayId, intent.place.plannedStart) }
+            is ItineraryIntent.MoveToDay -> write { movePlaces(listOf(intent.place.id), intent.dayId, intent.place.plannedStart) }
             ItineraryIntent.DismissSheet -> dismiss()
             ItineraryIntent.AddDay -> addDay()
             ItineraryIntent.SetTripDates -> send(ItineraryUiEffect.EditTripDates)
@@ -104,7 +121,7 @@ internal class ItineraryViewModel(private val tripId: TripId, private val deps: 
         local.update { it.copy(isAddingDay = true) }
         viewModelScope.launch {
             try {
-                deps.addTripDay(tripId)
+                addTripDay(tripId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

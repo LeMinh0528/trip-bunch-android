@@ -7,14 +7,14 @@ import androidx.navigation.toRoute
 import com.capybanana.tripbunch.core.sync.DiscardPendingChangeUseCase
 import com.capybanana.tripbunch.core.sync.SyncEntity
 import com.capybanana.tripbunch.core.sync.SyncRepository
-import com.capybanana.tripbunch.feature.sync.status.SyncStatusRoute as SyncStatusEntry
+import com.capybanana.tripbunch.feature.sync.status.SyncStatusRoute
 import com.capybanana.tripbunch.trip.domain.TripRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
 /** SCR-025, app-wide and grouped by trip. [focusTripId] scrolls to that trip's block (entry from the SCR-028 badge). */
 @Serializable
-data class SyncStatusRoute(val focusTripId: String? = null)
+data class SyncStatusDestination(val focusTripId: String? = null)
 
 class SyncDeps(
     val syncRepository: SyncRepository,
@@ -28,9 +28,9 @@ fun NavGraphBuilder.syncGraph(
     deps: SyncDeps,
     onEditRejected: (tripId: String, entity: SyncEntity, entityId: String) -> Unit,
 ) {
-    composable<SyncStatusRoute> { entry ->
-        SyncStatusEntry(
-            focusTripId = entry.toRoute<SyncStatusRoute>().focusTripId,
+    composable<SyncStatusDestination> { entry ->
+        SyncStatusRoute(
+            focusTripId = entry.toRoute<SyncStatusDestination>().focusTripId,
             deps = deps,
             onBack = { navController.popBackStack() },
             onEditRejected = onEditRejected,

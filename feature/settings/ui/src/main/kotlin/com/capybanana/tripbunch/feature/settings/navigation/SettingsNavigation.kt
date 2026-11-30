@@ -2,13 +2,10 @@ package com.capybanana.tripbunch.feature.settings.navigation
 
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.capybanana.tripbunch.core.sync.SyncRepository
-import com.capybanana.tripbunch.feature.settings.editprofile.EditProfileViewModel
-import com.capybanana.tripbunch.feature.settings.settings.SettingsViewModel
 import com.capybanana.tripbunch.user.domain.AppPreferencesRepository
 import com.capybanana.tripbunch.user.domain.DeleteAccountUseCase
 import com.capybanana.tripbunch.user.domain.LogoutUseCase
@@ -20,16 +17,16 @@ import com.capybanana.tripbunch.user.domain.UpdateLanguageUseCase
 import com.capybanana.tripbunch.user.domain.UserRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
-import com.capybanana.tripbunch.feature.settings.editprofile.EditProfileRoute as EditProfileEntry
-import com.capybanana.tripbunch.feature.settings.settings.SettingsRoute as SettingsEntry
+import com.capybanana.tripbunch.feature.settings.editprofile.EditProfileRoute
+import com.capybanana.tripbunch.feature.settings.settings.SettingsRoute
 
 /** SCR-024, root of the "Cài đặt" tab (no Back). */
 @Serializable
-data object SettingsRoute
+data object SettingsDestination
 
 /** SCR-024 "Sửa hồ sơ", full screen over the tabs. */
 @Serializable
-data object EditProfileRoute
+data object EditProfileDestination
 
 class SettingsDeps(
     val userRepository: UserRepository,
@@ -59,21 +56,21 @@ fun NavGraphBuilder.settingsGraph(
     onSignedOut: () -> Unit,
     onLanguageChanged: (languageTag: String) -> Unit,
 ) {
-    composable<SettingsRoute> { entry ->
+    composable<SettingsDestination> { entry ->
         val saved by entry.savedStateHandle.getStateFlow(PROFILE_SAVED, false).collectAsStateWithLifecycle()
-        SettingsEntry(
-            viewModel = viewModel { SettingsViewModel(deps) },
+        SettingsRoute(
+            deps = deps,
             onUpgradeAccount = onUpgradeAccount,
             onSignedOut = onSignedOut,
             onLanguageChanged = onLanguageChanged,
-            onEditProfile = { navController.navigate(EditProfileRoute) },
+            onEditProfile = { navController.navigate(EditProfileDestination) },
             profileSaved = saved,
             onProfileSavedShown = { entry.savedStateHandle[PROFILE_SAVED] = false },
         )
     }
-    composable<EditProfileRoute> {
-        EditProfileEntry(
-            viewModel = viewModel { EditProfileViewModel(deps.userRepository, deps.updateDisplayName, deps.connectivity) },
+    composable<EditProfileDestination> {
+        EditProfileRoute(
+            deps = deps,
             onSaved = {
                 navController.previousBackStackEntry?.savedStateHandle?.set(PROFILE_SAVED, true)
                 navController.popBackStack()

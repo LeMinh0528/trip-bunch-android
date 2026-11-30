@@ -28,12 +28,11 @@ import com.capybanana.tripbunch.designsystem.format.TripDateFormat
 import com.capybanana.tripbunch.designsystem.format.appLocale
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
-import com.capybanana.tripbunch.feature.expense.common.UiText
+import com.capybanana.tripbunch.designsystem.text.UiText
 import com.capybanana.tripbunch.feature.expense.tab.ExpenseTabIntent
 import com.capybanana.tripbunch.feature.expense.tab.ExpenseTabUiState
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.minus
-import kotlinx.datetime.toLocalDateTime
 
 /** Sync-paused banner and the lifecycle cards that sit above the overview (FR-EXP-24 order). */
 internal fun LazyListScope.headerCards(state: ExpenseTabUiState, onIntent: (ExpenseTabIntent) -> Unit, onEnd: () -> Unit) {
@@ -134,9 +133,7 @@ internal fun LazyListScope.expenseSections(
             )
         }
     }
-    val zone = money.trip.timeZone
-    val byDay = state.feed.groupBy { it.spentAt.toLocalDateTime(zone).date }
-    if (byDay.isEmpty()) {
+    if (state.feedDays.isEmpty()) {
         item(key = "feed-empty") {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.ext_filter_empty), style = TripTheme.typography.bodyMedium, color = TripTheme.colors.onSurfaceVariant)
@@ -144,7 +141,7 @@ internal fun LazyListScope.expenseSections(
             }
         }
     }
-    byDay.forEach { (date, items) ->
+    state.feedDays.forEach { (date, items) ->
         item(key = "day-$date") {
             val locale = appLocale()
             val dayMonth = TripDateFormat.dayMonth(date, locale)

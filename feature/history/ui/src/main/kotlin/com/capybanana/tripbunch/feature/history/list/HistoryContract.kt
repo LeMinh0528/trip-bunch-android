@@ -48,6 +48,6 @@ internal sealed interface HistoryIntent {
     data class Open(val target: HistoryTarget) : HistoryIntent
 }
 
-internal sealed interface HistoryEffect {
-    data class Open(val target: HistoryTarget) : HistoryEffect
+internal sealed interface HistoryUiEffect {
+    data class Open(val target: HistoryTarget) : HistoryUiEffect
 }

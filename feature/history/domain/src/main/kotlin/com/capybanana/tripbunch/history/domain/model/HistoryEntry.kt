@@ -50,6 +50,8 @@ data class HistoryEntry(
     val target: HistoryTarget? = null,
     val title: String? = null,
     val amount: Money? = null,
+    /** `expense.updated`: amount before the edit ([amount] is the new one); the UI formats both. */
+    val oldAmount: Money? = null,
     val oldValue: String? = null,
     val newValue: String? = null,
     /** Other person in the sentence: settlement receiver, approved / removed member. */

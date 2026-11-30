@@ -16,7 +16,7 @@ internal sealed interface TripQrIntent {
     data object Close : TripQrIntent
 }
 
-internal sealed interface TripQrEffect {
-    data class Share(val tripTitle: String, val url: String) : TripQrEffect
-    data object Close : TripQrEffect
+internal sealed interface TripQrUiEffect {
+    data class Share(val tripTitle: String, val url: String) : TripQrUiEffect
+    data object Close : TripQrUiEffect
 }

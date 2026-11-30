@@ -1,11 +1,10 @@
 package com.capybanana.tripbunch.feature.members.list.components
 
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.ConfirmDialog
@@ -17,14 +16,11 @@ import com.capybanana.tripbunch.designsystem.component.StateAction
 import com.capybanana.tripbunch.designsystem.component.TripBottomSheet
 import com.capybanana.tripbunch.designsystem.component.TripDialog
 import com.capybanana.tripbunch.designsystem.component.TripTextField
-import com.capybanana.tripbunch.designsystem.format.format
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.feature.members.list.MemberAction
 import com.capybanana.tripbunch.feature.members.list.MembersIntent
 import com.capybanana.tripbunch.feature.members.list.MembersOverlay
 import com.capybanana.tripbunch.trip.domain.TripRules
-import kotlin.math.abs
-import com.capybanana.tripbunch.designsystem.component.DialogArt
 
 /** Renders the one open sheet / dialog of SCR-015. */
 @Composable
@@ -71,31 +67,6 @@ internal fun MembersOverlayHost(overlay: MembersOverlay?, onIntent: (MembersInte
                 )
             }
         }
-        is MembersOverlay.HasBalance -> {
-            val name = overlay.member.name
-            val amount = overlay.balance.copy(amount = abs(overlay.balance.amount)).format()
-            TripDialog(
-                title = stringResource(R.string.mem_err_remove, name),
-                text = if (overlay.balance.isPositive) {
-                    stringResource(R.string.mem_error_has_balance_owed, name, amount)
-                } else {
-                    stringResource(R.string.mem_error_has_balance, name, amount)
-                },
-                art = DialogArt.Balance, // a rule, not a failure: amber scale, white dialog (E4)
-                stacked = true,
-                onDismiss = dismiss,
-                confirm = StateAction(stringResource(R.string.mem_view_balance, name), { onIntent(MembersIntent.ViewBalance(overlay.member)) }),
-                dismiss = StateAction(stringResource(R.string.action_close), dismiss),
-            )
-        }
-        is MembersOverlay.ApproveNameTaken -> TripDialog(
-            title = stringResource(R.string.mem_err_approve, overlay.name),
-            text = stringResource(R.string.mem_err_approve_name_taken, overlay.name),
-            icon = TripIcons.Scale,
-            iconTone = IconTileTone.Warning,
-            onDismiss = dismiss,
-            confirm = StateAction(stringResource(R.string.action_ok), dismiss),
-        )
     }
 }
 
@@ -108,7 +79,6 @@ private fun NameInputDialog(overlay: MembersOverlay.NameInput, onIntent: (Member
         member.isMe -> R.string.mem_nickname
         else -> R.string.mem_rename_placeholder
     }
-    val context = LocalContext.current
     TripDialog(
         title = stringResource(title),
         onDismiss = { onIntent(MembersIntent.DismissOverlay) },
@@ -119,7 +89,7 @@ private fun NameInputDialog(overlay: MembersOverlay.NameInput, onIntent: (Member
             value = name,
             onValueChange = { if (it.length <= TripRules.MEMBER_NAME_MAX) name = it },
             label = stringResource(R.string.prf_display_name),
-            error = overlay.error?.resolve(context),
+            error = overlay.error?.resolve(),
             counter = "${name.length} / ${TripRules.MEMBER_NAME_MAX}",
         )
     }

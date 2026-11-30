@@ -1,5 +1,6 @@
 package com.capybanana.tripbunch.feature.members.list
 
+import androidx.compose.runtime.getValue
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +27,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.capybanana.tripbunch.core.model.MemberRole
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.designsystem.R
+import com.capybanana.tripbunch.designsystem.format.appLocale
 import com.capybanana.tripbunch.designsystem.component.EmptyState
 import com.capybanana.tripbunch.designsystem.component.InviteButton
 import com.capybanana.tripbunch.designsystem.component.LoadingState
@@ -35,8 +36,10 @@ import com.capybanana.tripbunch.designsystem.component.SectionHeader
 import com.capybanana.tripbunch.designsystem.component.StateAction
 import com.capybanana.tripbunch.designsystem.component.TripBanner
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
+import com.capybanana.tripbunch.designsystem.component.TripSnackbarKind
 import com.capybanana.tripbunch.designsystem.component.TripTag
 import com.capybanana.tripbunch.designsystem.component.showActionMessage
+import com.capybanana.tripbunch.designsystem.component.showTripMessage
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
@@ -56,6 +59,7 @@ import com.capybanana.tripbunch.feature.members.list.components.PendingEntryCard
 import com.capybanana.tripbunch.feature.members.list.components.PendingSheet
 import com.capybanana.tripbunch.feature.members.list.components.PreviewData
 import com.capybanana.tripbunch.feature.members.navigation.MembersDeps
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun MembersRoute(
@@ -64,34 +68,52 @@ internal fun MembersRoute(
     onOpenBalance: (tripId: String, memberId: String) -> Unit,
     onInvite: () -> Unit,
 ) {
-    val viewModel = viewModel(key = "members-$tripId") { MembersViewModel(TripId(tripId), deps) }
+    val viewModel = viewModel(key = "members-$tripId") {
+        MembersViewModel(
+            TripId(tripId), deps.observeTripMembers, deps.memberRepository, deps.addPlaceholder, deps.renameMember,
+            deps.removeMember, deps.mergePlaceholder, deps.unassignMember, deps.approveJoinRequest, deps.rejectJoinRequest,
+            deps.connectivity,
+        )
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val locale = appLocale()
     val clipboard = LocalClipboardManager.current
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is MembersEffect.Snackbar -> {
+                is MembersUiEffect.Snackbar -> {
                     val retry = effect.retry
                     val tapped = snackbar.showActionMessage(
-                        effect.message.resolve(context),
+                        effect.message.resolve(context, locale),
                         retry?.let { context.getString(R.string.mem_retry) },
                     )
                     if (tapped && retry != null) viewModel.onIntent(retry)
                 }
-                is MembersEffect.CopyToClipboard -> {
+                // launch: a rule bar with a button stays up; other effects must not queue behind it.
+                is MembersUiEffect.Rule -> launch {
+                    val tapped = snackbar.showTripMessage(
+                        effect.message.resolve(context, locale),
+                        TripSnackbarKind.Rule,
+                        title = effect.title.resolve(context, locale),
+                        actionLabel = effect.action?.resolve(context, locale),
+                        icon = TripIcons.Scale,
+                    )
+                    effect.onAction?.takeIf { tapped }?.let(viewModel::onIntent)
+                }
+                is MembersUiEffect.CopyToClipboard -> {
                     clipboard.setText(AnnotatedString(effect.url))
                     snackbar.showActionMessage(context.getString(R.string.inv_copied))
                 }
-                is MembersEffect.Share -> {
+                is MembersUiEffect.Share -> {
                     // ponytail: system share sheet directly; the shared "Mời bạn bè" sheet lives in :feature:trips (SCR-028 §1.2).
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.inv_message, effect.tripTitle, effect.url))
                     context.startActivity(Intent.createChooser(send, context.getString(R.string.inv_title, effect.tripTitle)))
                 }
-                MembersEffect.OpenInvite -> onInvite()
-                is MembersEffect.OpenBalance -> onOpenBalance(tripId, effect.memberId.value)
+                MembersUiEffect.OpenInvite -> onInvite()
+                is MembersUiEffect.OpenBalance -> onOpenBalance(tripId, effect.memberId.value)
             }
         }
     }

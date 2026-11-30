@@ -40,7 +40,7 @@ internal class SpendingOverviewViewModel(
     private val state = MutableStateFlow(SpendingOverviewUiState())
     val uiState: StateFlow<SpendingOverviewUiState> = state.asStateFlow()
 
-    private val effects = Channel<SpendingOverviewEffect>(Channel.BUFFERED)
+    private val effects = Channel<SpendingOverviewUiEffect>(Channel.BUFFERED)
     val effect = effects.receiveAsFlow()
 
     // ponytail: cache lives as long as the ViewModel (tab back stack); persist it in :core:database to survive restarts.
@@ -63,7 +63,7 @@ internal class SpendingOverviewViewModel(
             SpendingOverviewIntent.BackToCurrent -> load(current.period, today())
             is SpendingOverviewIntent.CurrencySelected -> state.update { it.copy(selectedCurrency = intent.currency, selectedBar = null) }
             is SpendingOverviewIntent.BarSelected -> state.update { it.copy(selectedBar = intent.index) }
-            is SpendingOverviewIntent.TripTapped -> effects.trySend(SpendingOverviewEffect.OpenTripStats(intent.tripId))
+            is SpendingOverviewIntent.TripTapped -> effects.trySend(SpendingOverviewUiEffect.OpenTripStats(intent.tripId))
             SpendingOverviewIntent.Retry -> load(current.period, anchor)
         }
     }
@@ -106,7 +106,7 @@ internal class SpendingOverviewViewModel(
                     // E3: keep the old period on screen and say which one failed.
                     anchor = previousAnchor
                     state.value = previous.copy(isLoading = false)
-                    effects.send(SpendingOverviewEffect.PeriodLoadFailed(period, range.start, range.endInclusive, code))
+                    effects.send(SpendingOverviewUiEffect.PeriodLoadFailed(period, range.start, range.endInclusive, code))
                 } else {
                     state.update { it.copy(isLoading = false, overview = null, error = StatsError.LOAD_FAILED) }
                 }
@@ -119,6 +119,7 @@ internal class SpendingOverviewViewModel(
         return current.copy(
             isLoading = false,
             overview = overview,
+            trips = overview.currencies.flatMap { it.trips }.sortedByDescending { it.startDate },
             canGoNext = overview.canGoNext,
             // Default: the currency with the biggest amount (SRS-SCR-026-FR-03).
             selectedCurrency = keep ?: overview.currencies.maxByOrNull { it.myPaid.amount }?.currency,

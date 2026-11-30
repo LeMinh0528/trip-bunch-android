@@ -73,8 +73,8 @@ internal object PreviewData {
 
     private val base = SpendingOverviewUiState(period = StatsPeriod.MONTH, start = start, end = end, isLoading = false)
 
-    val content = base.copy(overview = overview, selectedCurrency = VND)
-    val multiCurrency = base.copy(overview = overview.copy(currencies = listOf(vnd, thb)), selectedCurrency = VND)
+    val content = base.copy(overview = overview, trips = vnd.trips, selectedCurrency = VND)
+    val multiCurrency = base.copy(overview = overview.copy(currencies = listOf(vnd, thb)), trips = thb.trips + vnd.trips, selectedCurrency = VND)
     val loading = base.copy(isLoading = true)
     val empty = base.copy(overview = overview.copy(travel = TravelStats(0, 0, 0, 0), currencies = emptyList()))
     val offlineCache = content.copy(staleSince = fetchedAt)

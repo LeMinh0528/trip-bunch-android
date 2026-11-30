@@ -1,5 +1,6 @@
 package com.capybanana.tripbunch.feature.history.list
 
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,7 +50,7 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.todayIn
 
 @Composable
-internal fun TripHistoryRoute(
+internal fun HistoryRoute(
     tripId: String,
     deps: HistoryDeps,
     onBack: () -> Unit,
@@ -59,12 +59,12 @@ internal fun TripHistoryRoute(
     onOpenMembers: () -> Unit,
     onOpenSettlements: () -> Unit,
 ) {
-    val viewModel = viewModel(key = "history-$tripId") { HistoryViewModel(TripId(tripId), deps) }
+    val viewModel = viewModel(key = "history-$tripId") { HistoryViewModel(TripId(tripId), deps.observeTripMembers, deps.loadHistoryPage, deps.connectivity) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is HistoryEffect.Open -> when (effect.target.kind) {
+                is HistoryUiEffect.Open -> when (effect.target.kind) {
                     HistoryTargetKind.EXPENSE -> onOpenExpense(effect.target.entityId)
                     HistoryTargetKind.PLACE -> onOpenPlace(effect.target.entityId)
                     HistoryTargetKind.MEMBER -> onOpenMembers()

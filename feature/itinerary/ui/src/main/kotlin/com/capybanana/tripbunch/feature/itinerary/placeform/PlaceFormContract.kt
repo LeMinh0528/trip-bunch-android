@@ -1,5 +1,6 @@
 package com.capybanana.tripbunch.feature.itinerary.placeform
 
+import com.capybanana.tripbunch.core.model.frequentCurrencies
 import androidx.annotation.StringRes
 import com.capybanana.tripbunch.core.model.Category
 import com.capybanana.tripbunch.core.model.CurrencyCode
@@ -44,6 +45,8 @@ internal const val BUDGET_KEY = -1
 
 internal data class PlaceFormUiState(
     val isLoading: Boolean = true,
+    /** "Thường dùng" of the currency picker (FR-16). */
+    val frequentCurrencies: List<CurrencyCode> = frequentCurrencies(),
     val isEdit: Boolean = false,
     val kind: PlaceKind = PlaceKind.PLACE,
     val canChooseKind: Boolean = false,

@@ -1,5 +1,6 @@
 package com.capybanana.tripbunch.feature.expense.detail.components
 
+import com.capybanana.tripbunch.designsystem.format.MoneyFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import com.capybanana.tripbunch.designsystem.component.ListRowKind
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import com.capybanana.tripbunch.core.model.Category
 import com.capybanana.tripbunch.core.model.Money
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.AvatarSize
@@ -40,7 +42,6 @@ import com.capybanana.tripbunch.expense.domain.model.RevisionField
 import com.capybanana.tripbunch.expense.domain.model.SplitMethod
 import com.capybanana.tripbunch.feature.expense.common.PreviewData
 import com.capybanana.tripbunch.feature.expense.common.SEP
-import com.capybanana.tripbunch.feature.expense.common.formatRate
 import com.capybanana.tripbunch.feature.expense.detail.ExpenseDetailUiState
 import com.capybanana.tripbunch.feature.expense.detail.RevisionsState
 import kotlinx.datetime.TimeZone
@@ -75,7 +76,7 @@ internal fun DetailHeader(expense: Expense, zone: TimeZone) {
                 stringResource(
                     R.string.exd_fx_line,
                     expense.amount.currency.code,
-                    formatRate(expense.fxRate, expense.amountBase.currency, locale),
+                    MoneyFormat.formatRate(expense.fxRate, expense.amountBase.currency, locale),
                     expense.amountBase.format(),
                 ),
                 style = TripTheme.typography.bodySmall,
@@ -161,8 +162,11 @@ internal fun RevisionsBlock(revisions: RevisionsState, zone: TimeZone, onRetry: 
         RevisionsState.Error -> BlockError(stringResource(R.string.exd_err_revisions), body = stringResource(R.string.err_block_server_body), onRetry = onRetry)
         is RevisionsState.Loaded -> revisions.revisions.forEach { revision ->
             revision.changes.forEach { change ->
+                // Category values arrive as keys: show their labels.
+                val from = if (change.field == RevisionField.CATEGORY) stringResource(Category.fromKey(change.from).labelRes()) else change.from
+                val to = if (change.field == RevisionField.CATEGORY) stringResource(Category.fromKey(change.to).labelRes()) else change.to
                 Text(
-                    stringResource(R.string.exd_revision_row, revision.actorName, stringResource(fieldLabel(change.field)), change.from, change.to, revision.createdAt.formatTime(zone)),
+                    stringResource(R.string.exd_revision_row, revision.actorName, stringResource(fieldLabel(change.field)), from, to, revision.createdAt.formatTime(zone)),
                     style = TripTheme.typography.bodySmall,
                     color = TripTheme.colors.onSurfaceVariant,
                 )

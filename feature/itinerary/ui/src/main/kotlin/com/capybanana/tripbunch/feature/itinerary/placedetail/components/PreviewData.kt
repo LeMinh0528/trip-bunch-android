@@ -1,5 +1,6 @@
 package com.capybanana.tripbunch.feature.itinerary.placedetail.components
 
+import com.capybanana.tripbunch.itinerary.domain.PlannedBudgetCalculator
 import com.capybanana.tripbunch.core.model.Category
 import com.capybanana.tripbunch.core.model.CurrencyCode
 import com.capybanana.tripbunch.core.model.DayId
@@ -21,7 +22,7 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 
 internal object PreviewData {
-    val day = TripDay(DayId("d2"), TripId("trip-dalat"), LocalDate(2026, 12, 13), 2, null, null)
+    val day = TripDay(DayId("d2"), TripId("trip-dalat"), LocalDate(2026, 12, 13), 2, null)
 
     val place = Place(
         id = PlaceId("p1"), tripId = TripId("trip-dalat"), dayId = day.id, position = 1, name = "Đỉnh Langbiang",
@@ -45,6 +46,7 @@ internal object PreviewData {
         myMemberId = MemberId("dl-minh"),
         voters = listOf(PersonUi("dl-lan", "Lan"), PersonUi("dl-minh", "Minh")),
         activeMembers = 4,
+        costSummary = PlannedBudgetCalculator.placeCostSummary(place.estimatedCosts, activeMembers = 4),
         canEdit = true,
         canMoveDay = true,
     )

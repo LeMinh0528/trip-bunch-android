@@ -24,6 +24,7 @@ import com.capybanana.tripbunch.trip.domain.model.Member
 internal fun SettingsSheets(
     sheet: SettingsSheet,
     baseCurrency: CurrencyCode,
+    frequentCurrencies: List<CurrencyCode>,
     candidates: List<Member>,
     isBusy: Boolean,
     onIntent: (TripSettingsIntent) -> Unit,
@@ -33,6 +34,7 @@ internal fun SettingsSheets(
         SettingsSheet.PickCurrency -> CurrencyPickerSheet(
             selected = null,
             onSelect = { if (it != baseCurrency) onIntent(TripSettingsIntent.CurrencyPicked(it)) },
+            frequent = frequentCurrencies,
             onDismiss = dismiss,
             title = stringResource(R.string.gap_tse_add_currency),
         )

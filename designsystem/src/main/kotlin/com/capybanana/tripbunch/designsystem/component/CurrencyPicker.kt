@@ -1,5 +1,7 @@
 package com.capybanana.tripbunch.designsystem.component
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,16 +11,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.capybanana.tripbunch.core.model.CurrencyCode
 import com.capybanana.tripbunch.core.money.Currencies
 import com.capybanana.tripbunch.designsystem.R
@@ -29,29 +28,18 @@ import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.designsystem.theme.TripComponents
 
-/** Fixed fill-up list of "Thường dùng" (SCR-004 FR-16). */
-val FrequentCurrencies = listOf("VND", "USD", "EUR", "THB", "JPY").map(::CurrencyCode)
-
-/**
- * "Thường dùng" (SCR-004 FR-16): [default] first, then the base currencies of my trips (newest trip first,
- * [tripCurrencies] already in that order), filled up from [FrequentCurrencies]; at most 5, no duplicates.
- */
-fun frequentCurrencies(default: CurrencyCode?, tripCurrencies: List<CurrencyCode>): List<CurrencyCode> =
-    (listOfNotNull(default) + tripCurrencies + FrequentCurrencies).distinct().take(FREQUENT_MAX)
-
-private const val FREQUENT_MAX = 5
-
 /**
  * Full-screen currency picker (SCR-004 base currency, SCR-011 / SCR-007 amounts, SCR-022 fx, SCR-024 default).
- * Names follow the app language. Tap a row = select + close.
+ * Names follow the app language. Tap a row = select + close. [frequent] = "Thường dùng", chosen by the caller's
+ * ViewModel (core.model.frequentCurrencies).
  */
 @Composable
 fun CurrencyPickerSheet(
     selected: CurrencyCode?,
     onSelect: (CurrencyCode) -> Unit,
+    frequent: List<CurrencyCode>,
     onDismiss: () -> Unit,
     title: String = stringResource(R.string.ds_currency_sheet_title),
-    frequent: List<CurrencyCode> = FrequentCurrencies,
 ) {
     val locale = appLocale()
     var query by rememberSaveable { mutableStateOf("") }

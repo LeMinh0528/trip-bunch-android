@@ -1,5 +1,8 @@
 package com.capybanana.tripbunch.feature.expense.form.components
 
+import com.capybanana.tripbunch.designsystem.format.MoneyFormat
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,10 +21,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -58,7 +59,6 @@ import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.expense.domain.ExpensePreview
 import com.capybanana.tripbunch.feature.expense.common.PreviewData
 import com.capybanana.tripbunch.feature.expense.common.SEP
-import com.capybanana.tripbunch.feature.expense.common.formatRate
 import com.capybanana.tripbunch.feature.expense.form.ExpenseFormUiState
 import com.capybanana.tripbunch.feature.expense.form.FxSource
 import com.capybanana.tripbunch.trip.domain.model.Member
@@ -110,7 +110,7 @@ internal fun FxRow(state: ExpenseFormUiState, onFxChange: (String) -> Unit, onEd
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(R.string.exf_fx_rate, state.currency.code, formatRate(state.fxText, state.base, locale)),
+                        stringResource(R.string.exf_fx_rate, state.currency.code, MoneyFormat.formatRate(state.fxText, state.base, locale)),
                         style = TripTheme.typography.money,
                         color = TripTheme.colors.onSurfaceVariant,
                     )

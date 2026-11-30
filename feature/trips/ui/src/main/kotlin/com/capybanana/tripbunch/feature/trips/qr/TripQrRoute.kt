@@ -1,12 +1,16 @@
 package com.capybanana.tripbunch.feature.trips.qr
 
+import com.capybanana.tripbunch.core.model.TripId
+import com.capybanana.tripbunch.feature.trips.navigation.TripQrDestination
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.capybanana.tripbunch.feature.trips.navigation.TripsDeps
+import androidx.compose.runtime.getValue
 import android.view.WindowManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
@@ -18,7 +22,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,16 +45,17 @@ import com.capybanana.tripbunch.feature.trips.common.shareText
 import com.capybanana.tripbunch.feature.trips.detail.components.PreviewData
 
 @Composable
-internal fun TripQrRoute(viewModel: TripQrViewModel, onClose: () -> Unit) {
+internal fun TripQrRoute(destination: TripQrDestination, deps: TripsDeps, onClose: () -> Unit) {
+    val viewModel = viewModel { TripQrViewModel(TripId(destination.tripId), deps.tripRepository, deps.memberRepository, deps.clock) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 // TODO(setup): share a PNG (QR + trip name) through a FileProvider; the link text is shared meanwhile.
-                is TripQrEffect.Share ->
+                is TripQrUiEffect.Share ->
                     context.shareText(context.getString(R.string.inv_message, effect.tripTitle, effect.url), context.getString(R.string.inv_share_qr_image))
-                TripQrEffect.Close -> onClose()
+                TripQrUiEffect.Close -> onClose()
             }
         }
     }

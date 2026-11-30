@@ -1,9 +1,12 @@
 package com.capybanana.tripbunch.feature.itinerary.itinerary
 
+import com.capybanana.tripbunch.core.model.TripId
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.capybanana.tripbunch.feature.itinerary.navigation.ItineraryDeps
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,7 +19,6 @@ import com.capybanana.tripbunch.designsystem.format.format
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +34,6 @@ import com.capybanana.tripbunch.designsystem.component.HelpText
 import com.capybanana.tripbunch.designsystem.component.LoadingState
 import com.capybanana.tripbunch.designsystem.component.OfflineNote
 import com.capybanana.tripbunch.designsystem.component.SegmentedControl
-import com.capybanana.tripbunch.designsystem.component.StateAction
 import com.capybanana.tripbunch.designsystem.component.TripButton
 import com.capybanana.tripbunch.designsystem.component.TripButtonStyle
 import com.capybanana.tripbunch.designsystem.component.TripExtendedFab
@@ -54,13 +55,17 @@ import com.capybanana.tripbunch.itinerary.domain.Itinerary
 
 @Composable
 internal fun ItineraryRoute(
-    viewModel: ItineraryViewModel,
+    tripId: String,
+    deps: ItineraryDeps,
     onOpenPlace: (PlaceId) -> Unit,
     onAddPlace: (dayId: DayId?, startMinute: Int?, budgetItem: Boolean) -> Unit,
     onEditPlace: (PlaceId) -> Unit,
     onOpenWishlist: () -> Unit,
     onEditTripDates: () -> Unit,
 ) {
+    val viewModel = viewModel(key = "itinerary-$tripId") {
+        ItineraryViewModel(TripId(tripId), deps.observeItinerary, deps.movePlaces, deps.addTripDay, deps.connectivity)
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -98,22 +103,29 @@ internal fun ItineraryScreen(
                     .padding(bottom = FAB_CLEARANCE),
                 verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
             ) {
-                SegmentedControl(
-                    options = listOf(stringResource(R.string.iti_view_day), stringResource(R.string.iti_view_trip)),
-                    selectedIndex = state.viewMode.ordinal,
-                    onSelect = { onIntent(ItineraryIntent.SelectMode(ItineraryViewMode.entries[it])) },
-                )
-                when (state.viewMode) {
-                    ItineraryViewMode.DAY -> DayModeContent(state, itinerary, onIntent)
-                    ItineraryViewMode.TRIP -> TripModeContent(state, itinerary, onIntent)
+                if (itinerary.days.isEmpty()) {
+                    // Trip without dates: no day / trip switch, day strip or hour axis; the trip view holds the no-date card.
+                    TripModeContent(state, itinerary, onIntent)
+                } else {
+                    SegmentedControl(
+                        options = listOf(stringResource(R.string.iti_view_day), stringResource(R.string.iti_view_trip)),
+                        selectedIndex = state.viewMode.ordinal,
+                        onSelect = { onIntent(ItineraryIntent.SelectMode(ItineraryViewMode.entries[it])) },
+                    )
+                    when (state.viewMode) {
+                        ItineraryViewMode.DAY -> DayModeContent(state, itinerary, onIntent)
+                        ItineraryViewMode.TRIP -> TripModeContent(state, itinerary, onIntent)
+                    }
                 }
             }
-            if (state.canAdd) {
+            // Owner only (SRS-SCR-005-FR-37), also on the empty state: it is the only "add" there. Participants suggest
+            // places through the Wishlist card.
+            if (state.canEdit) {
                 TripExtendedFab(
                     text = stringResource(R.string.iti_add),
                     icon = TripIcons.Plus,
-                    // Owner adds to the day being viewed; everyone else adds to the Wishlist (FR-MAP-08).
-                    onClick = { onIntent(ItineraryIntent.AddPlace(state.selectedDay?.day?.id.takeIf { state.canEdit })) },
+                    // Adds to the day being viewed; a trip without dates has none, so it goes to the Wishlist.
+                    onClick = { onIntent(ItineraryIntent.AddPlace(state.selectedDay?.day?.id)) },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(TripTheme.spacing.lg),
                 )
             }
@@ -126,14 +138,10 @@ internal fun ItineraryScreen(
 @Composable
 private fun DayModeContent(state: ItineraryUiState, itinerary: Itinerary, onIntent: (ItineraryIntent) -> Unit) {
     WishlistEntryCard(itinerary.wishlistCount, itinerary.budget.total, onClick = { onIntent(ItineraryIntent.OpenWishlist) })
-    if (itinerary.days.isEmpty()) {
-        NoDatesCard(isOwner = itinerary.trip.isOwner, onSetDates = { onIntent(ItineraryIntent.SetTripDates) })
-        return
-    }
     DayStrip(itinerary.days.map { it.day }, state.selectedDayIndex, onSelect = { onIntent(ItineraryIntent.SelectDay(it)) })
     val day = state.selectedDay ?: return
     if (day.timeline.placeCount == 0) {
-        ItineraryEmptyState(state.canEdit, onAdd = { onIntent(ItineraryIntent.AddPlace(day.day.id)) })
+        ItineraryEmptyState(state.canEdit, noDates = false)
         return
     }
     DayHeader(day, onOpenBudget = { onIntent(ItineraryIntent.OpenBudget(day.day.id)) })
@@ -166,7 +174,11 @@ private fun TripModeContent(state: ItineraryUiState, itinerary: Itinerary, onInt
     )
     if (itinerary.budget.missingFxCurrencies.isNotEmpty()) HelpText(stringResource(R.string.iti_budget_missing_fx))
     WishlistEntryCard(itinerary.wishlistCount, total = null, onClick = { onIntent(ItineraryIntent.OpenWishlist) })
-    if (itinerary.days.isEmpty()) NoDatesCard(isOwner = itinerary.trip.isOwner, onSetDates = { onIntent(ItineraryIntent.SetTripDates) })
+    if (itinerary.days.isEmpty()) {
+        NoDatesCard(isOwner = itinerary.trip.isOwner, onSetDates = { onIntent(ItineraryIntent.SetTripDates) })
+        // Shown even without dates: nothing is planned yet (new places wait in the Wishlist).
+        ItineraryEmptyState(state.canEdit, noDates = true)
+    }
     itinerary.days.forEachIndexed { index, day -> DayOverviewCard(day, onClick = { onIntent(ItineraryIntent.OpenDaySheet(index)) }) }
     if (itinerary.canAddDay) {
         TripButton(
@@ -181,15 +193,28 @@ private fun TripModeContent(state: ItineraryUiState, itinerary: Itinerary, onInt
     }
 }
 
+/**
+ * No button: the Owner adds with the FAB ([canEdit] = it is shown). Wireframe sizes the 136×116 art down to leave
+ * room: 104 wide with the FAB or under the no-date card, 80 with both. The column's [FAB_CLEARANCE] keeps the text
+ * clear of the FAB.
+ */
 @Composable
-private fun ItineraryEmptyState(canEdit: Boolean, onAdd: () -> Unit) {
+private fun ItineraryEmptyState(canEdit: Boolean, noDates: Boolean) {
     EmptyState(
         illustration = R.drawable.illo_empty_itinerary,
         title = stringResource(if (canEdit) R.string.iti_empty_title else R.string.iti_empty_participant),
-        body = if (canEdit) stringResource(R.string.iti_empty_body) else null,
-        primaryAction = if (canEdit) StateAction(stringResource(R.string.iti_empty_add), onAdd, TripIcons.Plus) else null,
+        body = stringResource(if (canEdit) R.string.iti_empty_body else R.string.iti_empty_participant_body),
+        illustrationScale = when {
+            canEdit && noDates -> SMALL_ART
+            canEdit || noDates -> MEDIUM_ART
+            else -> 1f
+        },
     )
 }
+
+// wireframe.css: empty `.illo` 104 / 80 of 136 wide.
+private const val MEDIUM_ART = 104f / 136f
+private const val SMALL_ART = 80f / 136f
 
 private val FAB_CLEARANCE = 88.dp
 

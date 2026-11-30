@@ -1,5 +1,8 @@
 package com.capybanana.tripbunch.feature.expense.tab
 
+import com.capybanana.tripbunch.core.model.TripId
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,11 +12,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -31,11 +32,11 @@ import com.capybanana.tripbunch.designsystem.component.ConfirmDialog
 import com.capybanana.tripbunch.designsystem.component.IconTileTone
 import com.capybanana.tripbunch.designsystem.component.ErrorState
 import com.capybanana.tripbunch.designsystem.component.LoadingState
-import com.capybanana.tripbunch.designsystem.component.StateAction
-import com.capybanana.tripbunch.designsystem.component.TripDialog
 import com.capybanana.tripbunch.designsystem.component.TripExtendedFab
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
+import com.capybanana.tripbunch.designsystem.component.TripSnackbarKind
 import com.capybanana.tripbunch.designsystem.component.showActionMessage
+import com.capybanana.tripbunch.designsystem.component.showTripMessage
 import com.capybanana.tripbunch.designsystem.format.TripDateFormat
 import com.capybanana.tripbunch.designsystem.format.appLocale
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
@@ -45,13 +46,13 @@ import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.feature.expense.common.PreviewData
 import com.capybanana.tripbunch.feature.expense.common.SEP
 import com.capybanana.tripbunch.feature.expense.common.csvLabels
-import com.capybanana.tripbunch.feature.expense.common.e3Message
+import com.capybanana.tripbunch.designsystem.text.e3
 import com.capybanana.tripbunch.feature.expense.common.shareCsv
-import com.capybanana.tripbunch.feature.expense.navigation.BalanceBreakdownRoute
+import com.capybanana.tripbunch.feature.expense.navigation.BalanceBreakdownDestination
 import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDeps
-import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDetailRoute
-import com.capybanana.tripbunch.feature.expense.navigation.ExpenseFormRoute
-import com.capybanana.tripbunch.feature.expense.navigation.ExpenseStatsRoute
+import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDetailDestination
+import com.capybanana.tripbunch.feature.expense.navigation.ExpenseFormDestination
+import com.capybanana.tripbunch.feature.expense.navigation.ExpenseStatsDestination
 import com.capybanana.tripbunch.feature.expense.tab.components.PayerFilterSheet
 import com.capybanana.tripbunch.feature.expense.tab.components.PlannedBudgetCard
 import com.capybanana.tripbunch.feature.expense.tab.components.PlannedBudgetSheet
@@ -59,28 +60,38 @@ import com.capybanana.tripbunch.feature.expense.tab.components.SummaryCard
 import com.capybanana.tripbunch.feature.expense.tab.components.expenseSections
 import com.capybanana.tripbunch.feature.expense.tab.components.headerCards
 import kotlinx.coroutines.launch
-import com.capybanana.tripbunch.designsystem.component.DialogArt
 
 @Composable
-internal fun ExpenseTabEntry(tripId: String, deps: ExpenseDeps, onNavigate: (Any) -> Unit, onOpenSyncStatus: () -> Unit) {
-    val viewModel = viewModel(key = "expense-tab-$tripId") { ExpenseTabViewModel(tripId, deps) }
+internal fun ExpenseTabRoute(tripId: String, deps: ExpenseDeps, onNavigate: (Any) -> Unit, onOpenSyncStatus: () -> Unit) {
+    val viewModel = viewModel(key = "expense-tab-$tripId") {
+        ExpenseTabViewModel(
+            TripId(tripId), deps.observeTripMoney, deps.observePlannedBudget, deps.observeExpenseFeed, deps.syncRepository,
+            deps.endTrip, deps.markSettlementPaid, deps.unmarkSettlementPaid, deps.buildExpenseCsv, deps.connectivity, deps.clock,
+        )
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val locale = appLocale()
     val retryLabel = stringResource(R.string.action_retry)
-    var tripChanged by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
             when (effect) {
                 is ExpenseTabUiEffect.ShowMessage -> launch { snackbar.showActionMessage(effect.text.resolve(context, locale)) }
                 is ExpenseTabUiEffect.ShowError -> launch {
-                    if (snackbar.showActionMessage(e3Message(context, locale, effect.what, effect.code), retryLabel)) {
+                    if (snackbar.showActionMessage(e3(effect.what, effect.code).resolve(context, locale), retryLabel)) {
                         viewModel.onIntent(effect.retry)
                     }
                 }
-                ExpenseTabUiEffect.TripChanged -> tripChanged = true
+                ExpenseTabUiEffect.TripChanged -> launch {
+                    snackbar.showTripMessage(
+                        context.getString(R.string.err_trip_changed_unknown),
+                        TripSnackbarKind.Rule,
+                        title = context.getString(R.string.err_trip_changed_title),
+                        icon = TripIcons.Sync,
+                    )
+                }
                 is ExpenseTabUiEffect.ShareCsv -> {
                     if (effect.unsyncedCount > 0) {
                         launch { snackbar.showActionMessage(context.resources.getQuantityString(R.plurals.csv_info_unsynced, effect.unsyncedCount, effect.unsyncedCount)) }
@@ -93,16 +104,16 @@ internal fun ExpenseTabEntry(tripId: String, deps: ExpenseDeps, onNavigate: (Any
 
     ExpenseTabScreen(state, snackbar) { intent ->
         when (intent) {
-            ExpenseTabIntent.AddExpense -> onNavigate(ExpenseFormRoute(tripId))
+            ExpenseTabIntent.AddExpense -> onNavigate(ExpenseFormDestination(tripId))
             is ExpenseTabIntent.OpenExpense ->
-                if (intent.expense.syncStatus == SyncStatus.REJECTED) onOpenSyncStatus() else onNavigate(ExpenseDetailRoute(tripId, intent.expense.id.value))
-            is ExpenseTabIntent.OpenBalance -> onNavigate(BalanceBreakdownRoute(tripId, intent.memberId.value))
-            ExpenseTabIntent.OpenStats -> onNavigate(ExpenseStatsRoute(tripId))
+                if (intent.expense.syncStatus == SyncStatus.REJECTED) onOpenSyncStatus() else onNavigate(ExpenseDetailDestination(tripId, intent.expense.id.value))
+            is ExpenseTabIntent.OpenBalance -> onNavigate(BalanceBreakdownDestination(tripId, intent.memberId.value))
+            ExpenseTabIntent.OpenStats -> onNavigate(ExpenseStatsDestination(tripId))
             ExpenseTabIntent.OpenSyncStatus -> onOpenSyncStatus()
             is ExpenseTabIntent.RecordPlanned -> {
                 val label = intent.line.cost.label
                 onNavigate(
-                    ExpenseFormRoute(
+                    ExpenseFormDestination(
                         tripId = tripId,
                         title = if (label == null) intent.place.name else intent.place.name + SEP + label,
                         amount = intent.line.lineTotal.amount,
@@ -118,16 +129,6 @@ internal fun ExpenseTabEntry(tripId: String, deps: ExpenseDeps, onNavigate: (Any
             }
             else -> viewModel.onIntent(intent)
         }
-    }
-
-    if (tripChanged) {
-        TripDialog(
-            title = stringResource(R.string.err_trip_changed_title),
-            text = stringResource(R.string.err_trip_changed_unknown),
-            art = DialogArt.TripChanged,
-            onDismiss = { tripChanged = false },
-            confirm = StateAction(stringResource(R.string.action_ok), { tripChanged = false }),
-        )
     }
 }
 
@@ -196,9 +197,8 @@ internal fun ExpenseTabScreen(state: ExpenseTabUiState, snackbar: SnackbarHostSt
     if (budgetSheet && money != null && state.budget != null) {
         PlannedBudgetSheet(
             budget = state.budget,
-            memberCount = money.members.count { it.isActive },
             canRecord = state.canAddExpense,
-            openDate = state.today?.takeIf { money.trip.status == TripStatus.ONGOING },
+            openDate = state.budgetOpenDate,
             onRecord = { place, line ->
                 budgetSheet = false
                 onIntent(ExpenseTabIntent.RecordPlanned(place, line))
@@ -247,7 +247,7 @@ private val FAB_SPACE = 96.dp
 @Composable
 private fun ExpenseTabOngoingPreview() = TripPreview {
     ExpenseTabScreen(
-        ExpenseTabUiState(loading = false, money = PreviewData.money(), budget = PreviewData.budget, feed = PreviewData.expenses, today = PreviewData.today),
+        ExpenseTabUiState(loading = false, money = PreviewData.money(), budget = PreviewData.budget, feedDays = listOf(FeedDay(PreviewData.today, PreviewData.expenses)), today = PreviewData.today),
         SnackbarHostState(),
     ) {}
 }
@@ -257,7 +257,7 @@ private fun ExpenseTabOngoingPreview() = TripPreview {
 private fun ExpenseTabSettlingOfflinePreview() = TripPreview {
     ExpenseTabScreen(
         ExpenseTabUiState(
-            loading = false, money = PreviewData.money(TripStatus.SETTLING, owner = false), feed = PreviewData.expenses,
+            loading = false, money = PreviewData.money(TripStatus.SETTLING, owner = false), feedDays = listOf(FeedDay(PreviewData.today, PreviewData.expenses)),
             isOnline = false, syncPaused = true, rejectedCount = 1, today = PreviewData.today,
         ),
         SnackbarHostState(),

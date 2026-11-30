@@ -1,5 +1,7 @@
 package com.capybanana.tripbunch.designsystem.component
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,9 +25,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -112,6 +111,8 @@ fun FullScreenSheet(
     scrollable: Boolean = true,
     trailing: (@Composable RowScope.() -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
+    /** Floats over the bottom of the sheet (a sheet is its own window, the screen's host is hidden behind it). */
+    snackbar: SnackbarHostState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = TripTheme.colors
@@ -130,19 +131,22 @@ fun FullScreenSheet(
         dragHandle = null,
     ) {
         FlatCards {
-            Column(Modifier.fillMaxSize().clearFocusOnTap().padding(top = TripComponents.Sheet.fullSheetTop)) {
-                SheetHead(title, subtitle, onClose, trailing)
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                        .padding(horizontal = TripTheme.spacing.lg)
-                        .padding(top = TripTheme.spacing.md, bottom = if (footer == null) TripComponents.Sheet.paddingBottom else TripTheme.spacing.md)
-                        .then(if (footer == null) Modifier.navigationBarsPadding() else Modifier),
-                    verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
-                    content = content,
-                )
-                footer?.invoke()
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().clearFocusOnTap().padding(top = TripComponents.Sheet.fullSheetTop)) {
+                    SheetHead(title, subtitle, onClose, trailing)
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                            .padding(horizontal = TripTheme.spacing.lg)
+                            .padding(top = TripTheme.spacing.md, bottom = if (footer == null) TripComponents.Sheet.paddingBottom else TripTheme.spacing.md)
+                            .then(if (footer == null) Modifier.navigationBarsPadding() else Modifier),
+                        verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
+                        content = content,
+                    )
+                    footer?.invoke()
+                }
+                snackbar?.let { TripSnackbarHost(it, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) }
             }
         }
     }

@@ -43,7 +43,7 @@ internal class SignInViewModel(
             SignInIntent.GoogleClicked -> {
                 val s = _state.value
                 if (!s.isOnline || s.isAuthenticating) return
-                _state.update { it.copy(isAuthenticating = true, failure = null) }
+                _state.update { it.copy(isAuthenticating = true) }
                 _effects.trySend(SignInUiEffect.RequestGoogleToken)
             }
             is SignInIntent.GoogleTokenReceived -> {
@@ -54,6 +54,10 @@ internal class SignInViewModel(
                 } else {
                     authenticate(token, transfer = false)
                 }
+            }
+            SignInIntent.GoogleFailed -> {
+                _state.update { it.copy(isAuthenticating = false) }
+                _effects.trySend(SignInUiEffect.ShowError(if (_state.value.isUpgrade) SignInStage.Upgrade else SignInStage.SignIn, AuthFailure.GOOGLE))
             }
             SignInIntent.ConfirmTransfer -> pendingIdToken?.let { token ->
                 _state.update { it.copy(transferTarget = null, isAuthenticating = true) }
@@ -86,10 +90,10 @@ internal class SignInViewModel(
                     val account = ExistingAccount(e.details["display_name"].orEmpty(), e.details["email"].orEmpty())
                     _state.update { it.copy(transferTarget = account) }
                 } else {
-                    _state.update { it.copy(failure = AuthFailure.of(e.code), failedStage = stage) }
+                    _effects.send(SignInUiEffect.ShowError(stage, AuthFailure.of(e.code)))
                 }
             } catch (e: Exception) {
-                _state.update { it.copy(failure = AuthFailure.SERVER, failedStage = stage) }
+                _effects.send(SignInUiEffect.ShowError(stage, AuthFailure.SERVER))
             } finally {
                 _state.update { it.copy(isAuthenticating = false) }
             }

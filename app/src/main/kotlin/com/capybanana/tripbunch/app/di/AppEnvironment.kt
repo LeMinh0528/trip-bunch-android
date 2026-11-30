@@ -5,7 +5,7 @@ import com.capybanana.tripbunch.app.BuildConfig
 /**
  * Runtime environment of this build flavor (alpha / prod), see app/build.gradle.kts.
  * The only place that reads the env BuildConfig fields; everything else gets these values through AppContainer.
- * [apiBaseUrl] is for :core:network once it exists (TODO(api)).
+ * [apiBaseUrl] is the :core:network base URL.
  */
 data class AppEnvironment(val name: String, val apiBaseUrl: String, val webBaseUrl: String) {
     companion object {

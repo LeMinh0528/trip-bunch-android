@@ -20,7 +20,7 @@ import kotlinx.datetime.LocalTime
 
 internal object PreviewData {
     private val trip = TripId("trip-dalat")
-    private val days = (1..3).map { TripDay(DayId("d$it"), trip, LocalDate(2026, 12, 11 + it), it, null, null) }
+    private val days = (1..3).map { TripDay(DayId("d$it"), trip, LocalDate(2026, 12, 11 + it), it, null) }
 
     private fun place(id: String, name: String, category: Category, voters: List<String>, day: DayId? = null) = Place(
         id = PlaceId(id), tripId = trip, dayId = day, position = 0, name = name, note = null, url = null, category = category,

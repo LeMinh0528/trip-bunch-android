@@ -41,7 +41,6 @@ import com.capybanana.tripbunch.designsystem.component.FooterBar
 import com.capybanana.tripbunch.designsystem.component.StateIllustration
 import com.capybanana.tripbunch.designsystem.component.TripButton
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
-import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme

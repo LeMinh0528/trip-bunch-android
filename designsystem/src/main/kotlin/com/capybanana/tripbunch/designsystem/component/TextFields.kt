@@ -1,5 +1,6 @@
 package com.capybanana.tripbunch.designsystem.component
 
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -208,8 +208,8 @@ internal fun FieldFrame(
 }
 
 @Composable
-internal fun FieldIcon(icon: ImageVector) {
-    Icon(icon, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant, modifier = Modifier.size(TripTheme.sizes.icon))
+internal fun FieldIcon(icon: ImageVector, modifier: Modifier = Modifier) {
+    Icon(icon, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant, modifier = modifier.size(TripTheme.sizes.icon))
 }
 
 @Composable

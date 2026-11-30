@@ -1,7 +1,7 @@
 package com.capybanana.tripbunch.feature.members.join
 
 import com.capybanana.tripbunch.core.model.MemberId
-import com.capybanana.tripbunch.feature.members.common.UiText
+import com.capybanana.tripbunch.designsystem.text.UiText
 import com.capybanana.tripbunch.trip.domain.model.JoinPreview
 import com.capybanana.tripbunch.trip.domain.model.MyJoinRequest
 
@@ -35,8 +35,6 @@ internal data class JoinUiState(
     val isSending: Boolean = false,
     val isOnline: Boolean = true,
     val loadError: UiText? = null,
-    /** E4 dialog: the chosen placeholder was just claimed by someone else. */
-    val takenName: String? = null,
 ) {
     val canSend: Boolean
         get() = isOnline && !isSending && nameError == null && (selected != null || newName.isNotBlank())
@@ -50,10 +48,12 @@ internal sealed interface JoinIntent {
     data object Send : JoinIntent
     data object Cancel : JoinIntent
     data object Resend : JoinIntent
-    data object DismissDialog : JoinIntent
 }
 
-internal sealed interface JoinEffect {
-    data class Joined(val tripId: String) : JoinEffect
-    data class Snackbar(val message: UiText, val retry: JoinIntent? = null) : JoinEffect
+internal sealed interface JoinUiEffect {
+    data class Joined(val tripId: String) : JoinUiEffect
+    data class Snackbar(val message: UiText, val retry: JoinIntent? = null) : JoinUiEffect
+
+    /** E4 rule snackbar: the chosen placeholder [name] was just claimed by someone else; the list is reloaded. */
+    data class PlaceholderTaken(val name: String) : JoinUiEffect
 }

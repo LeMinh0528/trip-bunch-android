@@ -1,6 +1,6 @@
 package com.capybanana.tripbunch.feature.members.scan
 
-import com.capybanana.tripbunch.feature.members.common.UiText
+import com.capybanana.tripbunch.designsystem.text.UiText
 
 internal enum class CameraState { CHECKING, READY, PERMISSION_DENIED, NO_CAMERA }
 
@@ -20,7 +20,7 @@ internal sealed interface ScanIntent {
     data class QrRead(val text: String?, val fromImage: Boolean) : ScanIntent
 }
 
-internal sealed interface ScanEffect {
-    data class OpenJoin(val token: String) : ScanEffect
-    data class Toast(val message: UiText) : ScanEffect
+internal sealed interface ScanUiEffect {
+    data class OpenJoin(val token: String) : ScanUiEffect
+    data class Toast(val message: UiText) : ScanUiEffect
 }

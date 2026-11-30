@@ -38,15 +38,15 @@ internal class OnboardingViewModel(
             OnboardingIntent.SkipClicked -> _state.update { it.copy(page = PAGE_COUNT - 1) }
             OnboardingIntent.SignInClicked -> _effects.trySend(OnboardingUiEffect.OpenSignIn(inviteToken))
             OnboardingIntent.TryGuestClicked -> _state.update { it.copy(step = OnboardingStep.GuestName) }
-            OnboardingIntent.BackClicked -> _state.update { it.copy(step = OnboardingStep.Welcome, failure = null) }
-            is OnboardingIntent.NameChanged -> _state.update { it.copy(displayName = intent.value, failure = null) }
+            OnboardingIntent.BackClicked -> _state.update { it.copy(step = OnboardingStep.Welcome) }
+            is OnboardingIntent.NameChanged -> _state.update { it.copy(displayName = intent.value) }
             OnboardingIntent.ContinueClicked -> startGuest()
         }
     }
 
     private fun startGuest() {
         if (!_state.value.canContinue) return
-        _state.update { it.copy(isSubmitting = true, failure = null) }
+        _state.update { it.copy(isSubmitting = true) }
         viewModelScope.launch {
             try {
                 signInAsGuest(_state.value.displayName)
@@ -55,9 +55,9 @@ internal class OnboardingViewModel(
                 throw e
             } catch (e: AppException) {
                 // Name is kept; nothing is written on failure (SRS-SCR-001-FR-10).
-                _state.update { it.copy(failure = AuthFailure.of(e.code)) }
+                _effects.send(OnboardingUiEffect.GuestFailed(AuthFailure.of(e.code)))
             } catch (e: Exception) {
-                _state.update { it.copy(failure = AuthFailure.SERVER) }
+                _effects.send(OnboardingUiEffect.GuestFailed(AuthFailure.SERVER))
             } finally {
                 _state.update { it.copy(isSubmitting = false) }
             }

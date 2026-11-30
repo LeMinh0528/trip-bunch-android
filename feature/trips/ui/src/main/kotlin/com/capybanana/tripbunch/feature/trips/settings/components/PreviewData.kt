@@ -7,7 +7,6 @@ import com.capybanana.tripbunch.core.model.Money
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.model.TripStatus
 import com.capybanana.tripbunch.feature.trips.detail.components.PreviewData as DetailPreview
-import com.capybanana.tripbunch.feature.trips.settings.SettingsDialog
 import com.capybanana.tripbunch.feature.trips.settings.TripSettingsUiState
 import com.capybanana.tripbunch.trip.domain.model.FxRate
 import com.capybanana.tripbunch.trip.domain.model.Member
@@ -28,6 +27,4 @@ internal object PreviewData {
     )
     val participantOffline = owner.copy(trip = trip.copy(myRole = MemberRole.PARTICIPANT), isOnline = false)
     val archived = owner.copy(trip = trip.copy(status = TripStatus.SETTLED, archivedAt = Instant.parse("2026-11-15T03:00:00Z")))
-    val leaveBlocked = participantOffline.copy(isOnline = true, myBalance = Money(-600_000, CurrencyCode.VND),
-        dialog = SettingsDialog.LeaveBlocked(Money(-600_000, CurrencyCode.VND)))
 }

@@ -8,6 +8,7 @@ android {
 
 dependencies {
     implementation(project(":feature:trip:domain"))
+    implementation(project(":feature:itinerary:domain"))
     implementation(project(":feature:user:domain"))
     implementation(project(":feature:settlement:domain"))
     implementation(project(":core:sync"))

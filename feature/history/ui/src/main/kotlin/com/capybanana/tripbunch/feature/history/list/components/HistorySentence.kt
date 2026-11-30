@@ -29,7 +29,10 @@ internal fun HistoryEntry.sentence(count: Int = 1): String {
     val other = counterpartName.orEmpty()
     return when (type) {
         HistoryType.EXPENSE_CREATED -> stringResource(R.string.his_expense_created, who, place, amountText)
-        HistoryType.EXPENSE_UPDATED -> stringResource(R.string.his_expense_updated, who, place, oldValue.orEmpty(), newValue.orEmpty())
+        HistoryType.EXPENSE_UPDATED -> stringResource(
+            R.string.his_expense_updated, who, place,
+            oldAmount?.format() ?: oldValue.orEmpty(), if (oldAmount != null) amountText else newValue.orEmpty(),
+        )
         HistoryType.SETTLEMENT_PAID -> stringResource(R.string.his_settlement_paid, who, amountText, other)
         HistoryType.SETTLEMENT_UNPAID -> stringResource(R.string.his_settlement_unpaid, who, amountText, other)
         HistoryType.PLAN_CREATED -> stringResource(R.string.his_plan_created)

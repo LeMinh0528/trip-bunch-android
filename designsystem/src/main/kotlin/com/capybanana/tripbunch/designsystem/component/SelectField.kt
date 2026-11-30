@@ -38,7 +38,8 @@ fun SelectField(
             compact = compact,
             modifier = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
             leading = leadingIcon?.let { icon -> @Composable { FieldIcon(icon) } },
-            trailing = trailingIcon?.let { icon -> @Composable { FieldIcon(icon) } },
+            // FieldFrame keeps only xs at the end (sized for a 48dp icon button); a bare chevron / lock needs the full lg.
+            trailing = trailingIcon?.let { icon -> @Composable { FieldIcon(icon, Modifier.padding(end = TripTheme.spacing.lg - TripTheme.spacing.xs)) } },
         ) {
             Text(
                 text = value ?: placeholder.orEmpty(),

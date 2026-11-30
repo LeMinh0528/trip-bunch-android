@@ -10,7 +10,11 @@ import com.capybanana.tripbunch.core.model.PlaceId
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.feature.itinerary.common.minuteToTime
-import com.capybanana.tripbunch.feature.itinerary.navigation.ItineraryDeps
+import com.capybanana.tripbunch.itinerary.domain.CreatePlaceUseCase
+import com.capybanana.tripbunch.itinerary.domain.DeletePlaceUseCase
+import com.capybanana.tripbunch.itinerary.domain.ItineraryRepository
+import com.capybanana.tripbunch.itinerary.domain.UpdatePlaceUseCase
+import com.capybanana.tripbunch.trip.domain.ObserveTripMembersUseCase
 import com.capybanana.tripbunch.itinerary.domain.ItineraryPermissions
 import com.capybanana.tripbunch.itinerary.domain.PlaceRules
 import com.capybanana.tripbunch.itinerary.domain.TimelineCalculator
@@ -35,7 +39,11 @@ internal class PlaceFormViewModel(
     startMinute: Int?,
     private val placeId: PlaceId?,
     budgetItem: Boolean,
-    private val deps: ItineraryDeps,
+    observeTripMembers: ObserveTripMembersUseCase,
+    itineraryRepository: ItineraryRepository,
+    private val createPlace: CreatePlaceUseCase,
+    private val updatePlace: UpdatePlaceUseCase,
+    private val deletePlace: DeletePlaceUseCase,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(PlaceFormUiState())
@@ -51,9 +59,9 @@ internal class PlaceFormViewModel(
 
     init {
         viewModelScope.launch {
-            val trip = deps.tripRepository.observeTrip(tripId).filterNotNull().first()
-            val days = deps.itineraryRepository.observeDays(tripId).first()
-            val places = deps.itineraryRepository.observePlaces(tripId).first()
+            val trip = observeTripMembers(tripId).filterNotNull().first().trip
+            val days = itineraryRepository.observeDays(tripId).first()
+            val places = itineraryRepository.observePlaces(tripId).first()
             val permissions = ItineraryPermissions.of(trip)
             myMemberId = trip.myMemberId
             val existing = places.firstOrNull { it.id == placeId }
@@ -129,7 +137,7 @@ internal class PlaceFormViewModel(
             PlaceFormIntent.Save -> save()
             PlaceFormIntent.RequestDelete -> mutableState.update { it.copy(confirmDelete = true) }
             PlaceFormIntent.DismissDelete -> mutableState.update { it.copy(confirmDelete = false) }
-            PlaceFormIntent.ConfirmDelete -> placeId?.let { id -> write { deps.deletePlace(id) } }
+            PlaceFormIntent.ConfirmDelete -> placeId?.let { id -> write { deletePlace(id) } }
             PlaceFormIntent.Close -> {
                 val s = mutableState.value
                 val dirty = !s.isLoading && pristine != null && pristine != s.toDraft()
@@ -157,7 +165,7 @@ internal class PlaceFormViewModel(
         }
         val me = myMemberId ?: return
         write {
-            if (placeId == null) deps.createPlace(tripId, draft, me) else deps.updatePlace(placeId, draft)
+            if (placeId == null) createPlace(tripId, draft, me) else updatePlace(placeId, draft)
         }
     }
 

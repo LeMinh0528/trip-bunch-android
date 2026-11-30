@@ -3,7 +3,11 @@ package com.capybanana.tripbunch.feature.itinerary.wishlist
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.core.model.TripId
-import com.capybanana.tripbunch.feature.itinerary.navigation.ItineraryDeps
+import com.capybanana.tripbunch.itinerary.domain.ItineraryRepository
+import com.capybanana.tripbunch.itinerary.domain.MovePlacesUseCase
+import com.capybanana.tripbunch.itinerary.domain.ObserveWishlistUseCase
+import com.capybanana.tripbunch.itinerary.domain.TogglePlaceVoteUseCase
+import com.capybanana.tripbunch.trip.domain.ObserveTripMembersUseCase
 import com.capybanana.tripbunch.itinerary.domain.ItineraryPermissions
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
 import kotlinx.coroutines.CancellationException
@@ -23,7 +27,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal class WishlistViewModel(private val tripId: TripId, private val deps: ItineraryDeps) : ViewModel() {
+internal class WishlistViewModel(
+    private val tripId: TripId,
+    observeWishlist: ObserveWishlistUseCase,
+    observeTripMembers: ObserveTripMembersUseCase,
+    itineraryRepository: ItineraryRepository,
+    private val toggleVote: TogglePlaceVoteUseCase,
+    private val movePlaces: MovePlacesUseCase,
+) : ViewModel() {
 
     /** Screen-local part of the state (filters, selection, sheets). */
     private val local = MutableStateFlow(WishlistUiState(isLoading = false))
@@ -31,15 +42,14 @@ internal class WishlistViewModel(private val tripId: TripId, private val deps: I
     val effects: Flow<WishlistUiEffect> = effectChannel.receiveAsFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val wishlist = local.map { it.filter }.distinctUntilChanged().flatMapLatest { deps.observeWishlist(tripId, it) }
+    private val wishlist = local.map { it.filter }.distinctUntilChanged().flatMapLatest { observeWishlist(tripId, it) }
 
     val state: StateFlow<WishlistUiState> = combine(
         wishlist,
-        deps.tripRepository.observeTrip(tripId).filterNotNull(),
-        deps.memberRepository.observeMembers(tripId),
-        deps.itineraryRepository.observePlaces(tripId),
+        observeTripMembers(tripId).filterNotNull(),
+        itineraryRepository.observePlaces(tripId),
         local,
-    ) { data, trip, members, places, l ->
+    ) { data, (trip, members), places, l ->
         val permissions = ItineraryPermissions.of(trip)
         l.copy(
             isLoading = false,
@@ -67,7 +77,7 @@ internal class WishlistViewModel(private val tripId: TripId, private val deps: I
             }
             is WishlistIntent.ToggleVote -> {
                 val me = state.value.myMemberId ?: return
-                write { deps.toggleVote(intent.place, me) }
+                write { toggleVote(intent.place, me) }
             }
             is WishlistIntent.SetSort -> local.update { it.copy(filter = it.filter.copy(sort = intent.sort), sheet = null) }
             WishlistIntent.ToggleMine -> local.update { it.copy(filter = it.filter.copy(mineOnly = !it.filter.mineOnly)) }
@@ -88,7 +98,7 @@ internal class WishlistViewModel(private val tripId: TripId, private val deps: I
         local.update { it.copy(sheet = null, isMoving = true) }
         write {
             // Timed items land at their own start; the rest go to "Chưa xếp giờ" (SCR-029).
-            deps.movePlaces(ids, intent.dayId, keepStart = true)
+            movePlaces(ids, intent.dayId, keepStart = true)
             exitSelection()
             send(WishlistUiEffect.Moved(ids.size, dayIndex))
         }

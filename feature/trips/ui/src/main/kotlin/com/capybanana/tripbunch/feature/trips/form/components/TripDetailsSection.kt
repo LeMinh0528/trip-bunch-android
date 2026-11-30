@@ -34,8 +34,43 @@ import java.util.Locale
 import java.util.TimeZone as JavaTimeZone
 
 /**
- * "Thêm chi tiết (tuỳ chọn)": dates (both fields open the "Chọn ngày đi" sheet), colour (+ live card preview),
- * destination, time zone ([onPickTimeZone] = create only; edit shows it read-only, FR-19).
+ * Optional start / end date, right under "Lời nhắn" (wireframe 03, 2026-11-29: no longer inside "Thêm chi tiết"). Both
+ * fields open the "Chọn ngày đi" sheet; the end one only once a start is set. Empty = trip without dates.
+ */
+@Composable
+internal fun TripDatesFields(startDate: LocalDate?, endDate: LocalDate?, enabled: Boolean, onPickDates: () -> Unit) {
+    val locale = appLocale()
+    Row(horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md)) {
+        SelectField(
+            value = startDate?.let { TripDateFormat.fullDate(it, locale) },
+            placeholder = stringResource(R.string.trf_date_unset),
+            onClick = onPickDates,
+            label = stringResource(R.string.trf_field_start_date),
+            leadingIcon = TripIcons.Calendar,
+            trailingIcon = null,
+            compact = true,
+            enabled = enabled,
+            modifier = Modifier.weight(1f),
+        )
+        SelectField(
+            value = endDate?.let { TripDateFormat.fullDate(it, locale) },
+            placeholder = stringResource(R.string.trf_date_unset),
+            onClick = onPickDates,
+            label = stringResource(R.string.trf_field_end_date),
+            leadingIcon = TripIcons.Calendar,
+            trailingIcon = null,
+            compact = true,
+            // End date only after a start date (wireframe 03).
+            enabled = enabled && startDate != null,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    HelpText(stringResource(R.string.trf_dates_hint))
+}
+
+/**
+ * "Thêm chi tiết (tuỳ chọn)": colour (+ live card preview, which shows the dates), destination, time zone
+ * ([onPickTimeZone] = create only; edit shows it read-only, FR-19).
  */
 @Composable
 internal fun TripDetailsSection(
@@ -48,40 +83,13 @@ internal fun TripDetailsSection(
     timeZone: TimeZone,
     today: LocalDate?,
     enabled: Boolean,
-    onPickDates: () -> Unit,
     onPickTimeZone: (() -> Unit)?,
     onColorSelect: (TripColor) -> Unit,
     onDestinationChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    datesEnabled: Boolean = enabled,
 ) {
     val locale = appLocale()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md)) {
-            SelectField(
-                value = startDate?.let { TripDateFormat.fullDate(it, locale) },
-                placeholder = stringResource(R.string.trf_date_sheet_title),
-                onClick = onPickDates,
-                label = stringResource(R.string.trf_field_start_date),
-                leadingIcon = TripIcons.Calendar,
-                trailingIcon = null,
-                compact = true,
-                enabled = datesEnabled,
-                modifier = Modifier.weight(1f),
-            )
-            SelectField(
-                value = endDate?.let { TripDateFormat.fullDate(it, locale) },
-                placeholder = stringResource(R.string.trf_date_sheet_pick_end),
-                onClick = onPickDates,
-                label = stringResource(R.string.trf_field_end_date),
-                leadingIcon = TripIcons.Calendar,
-                trailingIcon = null,
-                compact = true,
-                // End date only after a start date (wireframe 03).
-                enabled = datesEnabled && startDate != null,
-                modifier = Modifier.weight(1f),
-            )
-        }
         FieldLabel(stringResource(R.string.trf_field_color))
         ColorSwatchRow(color, onColorSelect, enabled)
         SectionHeader(stringResource(R.string.trf_card_preview))
@@ -120,8 +128,9 @@ internal fun TripDetailsSection(
 }
 
 /** "GMT+7 · Giờ Đông Dương" — readable name; the IANA id stays in the data. */
+@Composable
 private fun timeZoneLabel(zone: TimeZone, locale: Locale): String =
-    "GMT${gmtOffset(zone)} · ${JavaTimeZone.getTimeZone(zone.id).getDisplayName(false, JavaTimeZone.LONG, locale)}"
+    "${stringResource(R.string.gap_trf_tz_gmt_offset, gmtOffset(zone))} · ${JavaTimeZone.getTimeZone(zone.id).getDisplayName(false, JavaTimeZone.LONG, locale)}"
 
 @TripPreviews
 @Composable
@@ -136,7 +145,6 @@ private fun TripDetailsSectionPreview() = TripPreview {
         timeZone = TimeZone.of("Asia/Ho_Chi_Minh"),
         today = LocalDate(2026, 11, 22),
         enabled = true,
-        onPickDates = {},
         onPickTimeZone = {},
         onColorSelect = {},
         onDestinationChange = {},

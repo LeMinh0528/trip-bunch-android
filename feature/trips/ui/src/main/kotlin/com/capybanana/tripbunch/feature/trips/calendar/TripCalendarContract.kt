@@ -20,7 +20,10 @@ internal data class CalendarWeek(
     /** At most 3 lanes; the rest is counted per column as "+n". */
     val bars: List<CalendarBar>,
     val moreByCol: Map<Int, Int>,
-)
+) {
+    /** [bars] per lane, left to right; the grid draws one row per non-empty lane. */
+    val lanes: List<List<CalendarBar>> = (0 until MAX_LANES).map { lane -> bars.filter { it.lane == lane }.sortedBy { it.startCol } }
+}
 
 internal sealed interface CalendarTripTag {
     data object Ongoing : CalendarTripTag
@@ -53,8 +56,8 @@ internal sealed interface TripCalendarIntent {
     data object Back : TripCalendarIntent
 }
 
-internal sealed interface TripCalendarEffect {
-    data class OpenTrip(val tripId: TripId) : TripCalendarEffect
-    data object OpenCreate : TripCalendarEffect
-    data object Back : TripCalendarEffect
+internal sealed interface TripCalendarUiEffect {
+    data class OpenTrip(val tripId: TripId) : TripCalendarUiEffect
+    data object OpenCreate : TripCalendarUiEffect
+    data object Back : TripCalendarUiEffect
 }

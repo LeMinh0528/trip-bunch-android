@@ -5,12 +5,18 @@ plugins {
     alias(libs.plugins.tripbunch.android.application)
 }
 
-/** Endpoints + label of one runtime environment; read in :app via AppEnvironment only. */
-fun ApplicationProductFlavor.environment(name: String, apiBaseUrl: String, webBaseUrl: String, label: String) {
+/**
+ * Endpoints + label of one runtime environment; read in :app via AppEnvironment only.
+ * [googleWebClientId]: the environment's **web** OAuth client (Credential Manager `serverClientId`, so it is the
+ * id_token `aud` the backend checks). A string resource that overrides the empty default in :feature:auth:ui and
+ * :feature:settings:ui, which read it (docs/operations/SETUP_LOCAL_ALPHA.md C8).
+ */
+fun ApplicationProductFlavor.environment(name: String, apiBaseUrl: String, webBaseUrl: String, label: String, googleWebClientId: String) {
     dimension = "env"
     buildConfigField("String", "ENV_NAME", "\"$name\"")
     buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     buildConfigField("String", "WEB_BASE_URL", "\"$webBaseUrl\"")
+    resValue("string", "google_web_client_id", googleWebClientId)
     manifestPlaceholders["appLabel"] = label
     manifestPlaceholders["webHost"] = webBaseUrl.substringAfter("://")
 }
@@ -35,11 +41,15 @@ android {
     flavorDimensions += "env"
     productFlavors {
         create("alpha") {
-            environment("alpha", "https://alpha-api.tripbunchapp.com/v1", "https://alpha.tripbunchapp.com", "TripBunch α")
+            environment(
+                "alpha", "https://alpha-api.tripbunchapp.com/v1", "https://alpha.tripbunchapp.com", "TripBunch α",
+                googleWebClientId = "598559069780-hetpuhoa4tmtff14qidldq3024ferddg.apps.googleusercontent.com",
+            )
             applicationIdSuffix = ".alpha"
         }
         create("prod") {
-            environment("prod", "https://api.tripbunchapp.com/v1", "https://tripbunchapp.com", "TripBunch")
+            // TODO(setup): prod OAuth clients (own Google Cloud project, package without .alpha); empty = sign-in fails.
+            environment("prod", "https://api.tripbunchapp.com/v1", "https://tripbunchapp.com", "TripBunch", googleWebClientId = "")
         }
     }
     buildTypes {
@@ -54,6 +64,8 @@ dependencies {
     implementation(project(":designsystem"))
     implementation(project(":core:model"))
     implementation(project(":core:sync"))
+    implementation(project(":core:network"))
+    implementation(project(":core:database"))
 
     // Composition root: the only module that sees data modules (CODING_RULES §2.1).
     listOf("user", "trip", "itinerary", "expense", "settlement", "history").forEach { domain ->
@@ -71,4 +83,6 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.lifecycle.process)
 }

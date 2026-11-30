@@ -20,13 +20,15 @@ data class TimelineBlock(
     val timeState: TimeState,
 )
 
-/** "+n mục" block covering a cluster with more than 3 overlapping items; [places] feed the sheet. */
+/** "+n mục" block covering a cluster with more than 3 overlapping items; [places] (by start) feed the sheet. */
 data class TimelineOverflow(val startMinute: Int, val endMinute: Int, val hiddenCount: Int, val column: Int, val places: List<Place>)
 
 data class DayTimeline(
     val blocks: List<TimelineBlock>,
     val overflows: List<TimelineOverflow>,
-    /** Places of the day without a start time ("Chưa xếp giờ" tray). */
+    /** Every timed place of the day by start, then position: the hour-axis order (numbers 1..n). */
+    val timed: List<Place>,
+    /** Places of the day without a start time ("Chưa xếp giờ" tray), by position. */
     val untimed: List<Place>,
     val placeCount: Int,
     val scheduledMinutes: Int,
@@ -66,6 +68,7 @@ object TimelineCalculator {
         return DayTimeline(
             blocks = blocks,
             overflows = overflows,
+            timed = timed,
             untimed = dayPlaces.filter { it.plannedStart == null }.sortedBy { it.position },
             placeCount = dayPlaces.size,
             scheduledMinutes = timed.sumOf { it.durationMin ?: 0 },

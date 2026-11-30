@@ -1,19 +1,14 @@
 package com.capybanana.tripbunch.feature.itinerary.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import com.capybanana.tripbunch.core.model.DayId
-import com.capybanana.tripbunch.core.model.PlaceId
-import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.feature.itinerary.itinerary.ItineraryRoute
-import com.capybanana.tripbunch.feature.itinerary.itinerary.ItineraryViewModel
-import com.capybanana.tripbunch.feature.itinerary.placedetail.PlaceDetailViewModel
-import com.capybanana.tripbunch.feature.itinerary.placeform.PlaceFormViewModel
-import com.capybanana.tripbunch.feature.itinerary.wishlist.WishlistViewModel
+import com.capybanana.tripbunch.feature.itinerary.placedetail.PlaceDetailRoute
+import com.capybanana.tripbunch.feature.itinerary.placeform.PlaceFormRoute
+import com.capybanana.tripbunch.feature.itinerary.wishlist.WishlistRoute
 import com.capybanana.tripbunch.itinerary.domain.AddTripDayUseCase
 import com.capybanana.tripbunch.itinerary.domain.CreatePlaceUseCase
 import com.capybanana.tripbunch.itinerary.domain.DeletePlaceUseCase
@@ -23,23 +18,17 @@ import com.capybanana.tripbunch.itinerary.domain.ObserveItineraryUseCase
 import com.capybanana.tripbunch.itinerary.domain.ObserveWishlistUseCase
 import com.capybanana.tripbunch.itinerary.domain.TogglePlaceVoteUseCase
 import com.capybanana.tripbunch.itinerary.domain.UpdatePlaceUseCase
-import com.capybanana.tripbunch.itinerary.domain.UpdateTripDayUseCase
-import com.capybanana.tripbunch.trip.domain.MemberRepository
-import com.capybanana.tripbunch.trip.domain.TripRepository
+import com.capybanana.tripbunch.trip.domain.ObserveTripMembersUseCase
 import kotlinx.coroutines.flow.Flow
-import kotlinx.datetime.Clock
 import kotlinx.serialization.Serializable
-import com.capybanana.tripbunch.feature.itinerary.placedetail.PlaceDetailRoute as PlaceDetailEntry
-import com.capybanana.tripbunch.feature.itinerary.placeform.PlaceFormRoute as PlaceFormEntry
-import com.capybanana.tripbunch.feature.itinerary.wishlist.WishlistRoute as WishlistEntry
 
 /** SCR-006. */
 @Serializable
-data class PlaceDetailRoute(val tripId: String, val placeId: String)
+data class PlaceDetailDestination(val tripId: String, val placeId: String)
 
 /** SCR-007: add to a day (optionally at [startMinute]), add to the Wishlist ([dayId] null), or edit [placeId]. */
 @Serializable
-data class PlaceFormRoute(
+data class PlaceFormDestination(
     val tripId: String,
     val dayId: String? = null,
     val startMinute: Int? = null,
@@ -49,13 +38,12 @@ data class PlaceFormRoute(
 
 /** SCR-029. */
 @Serializable
-data class WishlistRoute(val tripId: String)
+data class WishlistDestination(val tripId: String)
 
-/** Everything the itinerary screens need, built by hand in :app (ADR-014 §2.4). */
+/** Everything the itinerary screens need, built by hand in :app (ADR-014 §2.4). Routes pick what each ViewModel uses. */
 class ItineraryDeps(
-    val tripRepository: TripRepository,
-    val memberRepository: MemberRepository,
     val itineraryRepository: ItineraryRepository,
+    val observeTripMembers: ObserveTripMembersUseCase,
     val observeItinerary: ObserveItineraryUseCase,
     val observeWishlist: ObserveWishlistUseCase,
     val createPlace: CreatePlaceUseCase,
@@ -64,46 +52,33 @@ class ItineraryDeps(
     val toggleVote: TogglePlaceVoteUseCase,
     val movePlaces: MovePlacesUseCase,
     val addTripDay: AddTripDayUseCase,
-    val updateTripDay: UpdateTripDayUseCase,
     val connectivity: Flow<Boolean>,
-    val clock: Clock,
 )
 
 /** [onEditTripDates]: SCR-004 with its date sheet open ("Đặt ngày đi" in the day picker of a trip without dates). */
 fun NavGraphBuilder.itineraryGraph(navController: NavController, deps: ItineraryDeps, onEditTripDates: (tripId: String) -> Unit) {
-    composable<PlaceDetailRoute> { entry ->
-        val route = entry.toRoute<PlaceDetailRoute>()
-        PlaceDetailEntry(
-            viewModel = viewModel(key = route.placeId) { PlaceDetailViewModel(TripId(route.tripId), PlaceId(route.placeId), deps) },
+    composable<PlaceDetailDestination> { entry ->
+        val destination = entry.toRoute<PlaceDetailDestination>()
+        PlaceDetailRoute(
+            destination = destination,
+            deps = deps,
             onBack = { navController.popBackStack() },
-            onEdit = { navController.navigate(PlaceFormRoute(route.tripId, placeId = route.placeId)) },
-            onEditTripDates = { onEditTripDates(route.tripId) },
+            onEdit = { navController.navigate(PlaceFormDestination(destination.tripId, placeId = destination.placeId)) },
+            onEditTripDates = { onEditTripDates(destination.tripId) },
         )
     }
-    composable<PlaceFormRoute> { entry ->
-        val route = entry.toRoute<PlaceFormRoute>()
-        PlaceFormEntry(
-            viewModel = viewModel {
-                PlaceFormViewModel(
-                    tripId = TripId(route.tripId),
-                    dayId = route.dayId?.let(::DayId),
-                    startMinute = route.startMinute,
-                    placeId = route.placeId?.let(::PlaceId),
-                    budgetItem = route.budgetItem,
-                    deps = deps,
-                )
-            },
-            onClose = { navController.popBackStack() },
-        )
+    composable<PlaceFormDestination> { entry ->
+        PlaceFormRoute(destination = entry.toRoute(), deps = deps, onClose = { navController.popBackStack() })
     }
-    composable<WishlistRoute> { entry ->
-        val route = entry.toRoute<WishlistRoute>()
-        WishlistEntry(
-            viewModel = viewModel { WishlistViewModel(TripId(route.tripId), deps) },
+    composable<WishlistDestination> { entry ->
+        val destination = entry.toRoute<WishlistDestination>()
+        WishlistRoute(
+            destination = destination,
+            deps = deps,
             onBack = { navController.popBackStack() },
-            onOpenPlace = { navController.navigate(PlaceDetailRoute(route.tripId, it.value)) },
-            onAdd = { navController.navigate(PlaceFormRoute(route.tripId)) },
-            onEditTripDates = { onEditTripDates(route.tripId) },
+            onOpenPlace = { navController.navigate(PlaceDetailDestination(destination.tripId, it.value)) },
+            onAdd = { navController.navigate(PlaceFormDestination(destination.tripId)) },
+            onEditTripDates = { onEditTripDates(destination.tripId) },
         )
     }
 }
@@ -112,13 +87,14 @@ fun NavGraphBuilder.itineraryGraph(navController: NavController, deps: Itinerary
 @Composable
 fun ItineraryTab(tripId: String, deps: ItineraryDeps, navController: NavController, onEditTripDates: (tripId: String) -> Unit) {
     ItineraryRoute(
-        viewModel = viewModel(key = "itinerary-$tripId") { ItineraryViewModel(TripId(tripId), deps) },
-        onOpenPlace = { navController.navigate(PlaceDetailRoute(tripId, it.value)) },
+        tripId = tripId,
+        deps = deps,
+        onOpenPlace = { navController.navigate(PlaceDetailDestination(tripId, it.value)) },
         onAddPlace = { dayId, startMinute, budgetItem ->
-            navController.navigate(PlaceFormRoute(tripId, dayId?.value, startMinute, budgetItem = budgetItem))
+            navController.navigate(PlaceFormDestination(tripId, dayId?.value, startMinute, budgetItem = budgetItem))
         },
-        onEditPlace = { navController.navigate(PlaceFormRoute(tripId, placeId = it.value)) },
-        onOpenWishlist = { navController.navigate(WishlistRoute(tripId)) },
+        onEditPlace = { navController.navigate(PlaceFormDestination(tripId, placeId = it.value)) },
+        onOpenWishlist = { navController.navigate(WishlistDestination(tripId)) },
         onEditTripDates = { onEditTripDates(tripId) },
     )
 }

@@ -1,5 +1,7 @@
 package com.capybanana.tripbunch.feature.trips.form
 
+import com.capybanana.tripbunch.designsystem.text.e3
+import com.capybanana.tripbunch.designsystem.text.UiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.core.model.AppException
@@ -8,14 +10,13 @@ import com.capybanana.tripbunch.core.model.TripColor
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.model.TripStatus
 import com.capybanana.tripbunch.designsystem.R
-import com.capybanana.tripbunch.designsystem.component.frequentCurrencies
-import com.capybanana.tripbunch.feature.trips.common.ErrorMessage
+import com.capybanana.tripbunch.core.model.frequentCurrencies
 import com.capybanana.tripbunch.feature.trips.form.components.dateSheetMinDate
 import com.capybanana.tripbunch.trip.domain.CreateTripUseCase
 import com.capybanana.tripbunch.trip.domain.TripRepository
 import com.capybanana.tripbunch.trip.domain.TripRules
-import com.capybanana.tripbunch.trip.domain.UpdateTripUseCase
-import com.capybanana.tripbunch.trip.domain.model.DateChangeImpact
+import com.capybanana.tripbunch.itinerary.domain.PreviewDateChangeUseCase
+import com.capybanana.tripbunch.itinerary.domain.UpdateTripUseCase
 import com.capybanana.tripbunch.trip.domain.model.TripDraft
 import com.capybanana.tripbunch.user.domain.UserRepository
 import kotlinx.coroutines.CancellationException
@@ -32,7 +33,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.todayIn
 
 /** SCR-004 create / edit. Saving is online-only (`trf_error_offline`); validation lives in [TripRules]. */
@@ -42,7 +42,7 @@ internal class TripFormViewModel(
     private val userRepository: UserRepository,
     private val createTrip: CreateTripUseCase,
     private val updateTrip: UpdateTripUseCase,
-    private val previewDateChange: suspend (TripId, LocalDate?, LocalDate?) -> DateChangeImpact,
+    private val previewDateChange: PreviewDateChangeUseCase,
     connectivity: Flow<Boolean>,
     clock: Clock,
     weekStart: DayOfWeek,
@@ -61,7 +61,7 @@ internal class TripFormViewModel(
     )
     val state: StateFlow<TripFormUiState> = _state.asStateFlow()
 
-    private val _effects = Channel<TripFormEffect>(Channel.BUFFERED)
+    private val _effects = Channel<TripFormUiEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
     // Declared before init: the launch below can assign it synchronously.
@@ -140,11 +140,11 @@ internal class TripFormViewModel(
                 save(datesConfirmed = true)
             }
             TripFormIntent.CancelDateChange -> _state.update { it.copy(dateChange = null) }
-            TripFormIntent.Close -> if (isDirty && !_state.value.readOnly) _state.update { it.copy(showDiscard = true) } else send(TripFormEffect.Close)
+            TripFormIntent.Close -> if (isDirty && !_state.value.readOnly) _state.update { it.copy(showDiscard = true) } else send(TripFormUiEffect.Close)
             TripFormIntent.KeepEditing -> _state.update { it.copy(showDiscard = false) }
             TripFormIntent.Discard -> {
                 _state.update { it.copy(showDiscard = false) }
-                send(TripFormEffect.Close)
+                send(TripFormUiEffect.Close)
             }
         }
     }
@@ -152,7 +152,7 @@ internal class TripFormViewModel(
     private fun openSheet(sheet: TripFormSheet) {
         if (sheet == TripFormSheet.DATES && _state.value.datesLocked) return
         if (sheet == TripFormSheet.CURRENCY && _state.value.baseCurrencyLocked) {
-            send(TripFormEffect.BaseCurrencyLocked)
+            send(TripFormUiEffect.BaseCurrencyLocked)
             return
         }
         _state.update { it.copy(sheet = sheet) }
@@ -180,24 +180,24 @@ internal class TripFormViewModel(
                     _state.update { it.copy(dateChange = impact) }
                 } else if (tripId == null) {
                     val trip = createTrip(s.draft())
-                    _effects.send(TripFormEffect.Created(trip.id))
+                    _effects.send(TripFormUiEffect.Created(trip.id))
                 } else {
-                    _effects.send(TripFormEffect.Saved(updateTrip(tripId, s.draft())))
+                    _effects.send(TripFormUiEffect.Saved(updateTrip(tripId, s.draft())))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AppException) {
                 val what = if (tripId == null) R.string.trf_err_create else R.string.trf_err_update
-                _effects.send(TripFormEffect.Error(ErrorMessage(what, listOf(s.title.trim()), e.code)))
+                _effects.send(TripFormUiEffect.Error(e3(UiText(what, listOf(s.title.trim())), e.code)))
             } catch (e: Exception) {
-                _effects.send(TripFormEffect.Error(ErrorMessage(R.string.trf_err_create, listOf(s.title.trim()), ErrorCode.SERVER)))
+                _effects.send(TripFormUiEffect.Error(e3(UiText(R.string.trf_err_create, listOf(s.title.trim())), ErrorCode.SERVER)))
             } finally {
                 _state.update { it.copy(isSaving = false) }
             }
         }
     }
 
-    private fun send(effect: TripFormEffect) {
+    private fun send(effect: TripFormUiEffect) {
         viewModelScope.launch { _effects.send(effect) }
     }
 }

@@ -44,7 +44,6 @@ import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.feature.trips.calendar.CalendarBar
 import com.capybanana.tripbunch.feature.trips.calendar.CalendarWeek
-import com.capybanana.tripbunch.feature.trips.calendar.MAX_LANES
 import kotlinx.datetime.LocalDate
 
 /**
@@ -114,8 +113,7 @@ private fun WeekRow(week: CalendarWeek, month: LocalDate, today: LocalDate, sele
         Row(Modifier.fillMaxWidth()) {
             week.days.forEachIndexed { col, day -> DayCell(day, col, week, month, today, day == selected, onSelect, Modifier.weight(1f)) }
         }
-        for (lane in 0 until MAX_LANES) {
-            val bars = week.bars.filter { it.lane == lane }.sortedBy { it.startCol }
+        for (bars in week.lanes) {
             if (bars.isEmpty()) continue
             Row(Modifier.fillMaxWidth().height(TripComponents.MonthCalendar.bar + 2.dp).clearAndSetSemantics { }) {
                 var col = 0

@@ -7,11 +7,11 @@ import com.capybanana.tripbunch.expense.domain.ExpenseRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.Clock
 import kotlinx.serialization.Serializable
-import com.capybanana.tripbunch.feature.stats.overview.SpendingOverviewRoute as SpendingOverviewEntry
+import com.capybanana.tripbunch.feature.stats.overview.SpendingOverviewRoute
 
 /** Root of the "Thống kê" tab (SCR-026). */
 @Serializable
-data object SpendingOverviewRoute
+data object SpendingOverviewDestination
 
 /** What :app hands to this feature (constructor injection, ADR-014 §2.4). */
 class StatsDeps(
@@ -23,7 +23,7 @@ class StatsDeps(
 )
 
 fun NavGraphBuilder.statsGraph(deps: StatsDeps, onOpenTripStats: (tripId: String) -> Unit) {
-    composable<SpendingOverviewRoute> {
-        SpendingOverviewEntry(deps = deps, onOpenTripStats = onOpenTripStats)
+    composable<SpendingOverviewDestination> {
+        SpendingOverviewRoute(deps = deps, onOpenTripStats = onOpenTripStats)
     }
 }

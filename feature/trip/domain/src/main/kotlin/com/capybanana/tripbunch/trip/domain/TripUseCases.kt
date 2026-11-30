@@ -48,13 +48,6 @@ class CreateTripUseCase(private val repository: TripRepository) {
     }
 }
 
-class UpdateTripUseCase(private val repository: TripRepository) {
-    suspend operator fun invoke(tripId: TripId, draft: TripDraft): List<String> {
-        if (TripRules.validate(draft).isNotEmpty()) throw AppException(ErrorCode.VALIDATION_FAILED)
-        return repository.updateTrip(tripId, draft.copy(title = draft.title.trim()))
-    }
-}
-
 class DeleteTripUseCase(private val repository: TripRepository) {
     suspend operator fun invoke(tripId: TripId) = repository.deleteTrip(tripId)
 }

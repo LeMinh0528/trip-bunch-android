@@ -1,5 +1,7 @@
 package com.capybanana.tripbunch.feature.expense.tab.components
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,15 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -26,6 +25,7 @@ import com.capybanana.tripbunch.core.model.Money
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.DayBlock
 import com.capybanana.tripbunch.designsystem.component.FullScreenSheet
+import com.capybanana.tripbunch.designsystem.component.HelpText
 import com.capybanana.tripbunch.designsystem.component.ListRow
 import com.capybanana.tripbunch.designsystem.component.ListRowKind
 import com.capybanana.tripbunch.designsystem.component.ListDivider
@@ -56,7 +56,7 @@ import com.capybanana.tripbunch.designsystem.theme.TripComponents
 /** "Ngân sách dự kiến": planned vs spent with a meter; amber when over (FR-MAP-21, SRS-SCR-010-FR-22). */
 @Composable
 internal fun PlannedBudgetCard(budget: PlannedBudget, spent: Money, onClick: () -> Unit) {
-    val over = spent.amount - budget.total.amount
+    val over = budget.overBy(spent)
     Panel(onClick = onClick) {
         val muted = TripTheme.colors.onSurfaceVariant
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -76,10 +76,10 @@ internal fun PlannedBudgetCard(budget: PlannedBudget, spent: Money, onClick: () 
             style = TripTheme.typography.moneySmall,
             color = muted,
         )
-        Meter(spent.amount, budget.total.amount, over = over > 0)
-        if (over > 0) {
+        Meter(spent.amount, budget.total.amount, over = over != null)
+        if (over != null) {
             Text(
-                stringResource(R.string.ext_budget_over, Money(over, spent.currency).format()),
+                stringResource(R.string.ext_budget_over, over.format()),
                 style = TripTheme.typography.bodySmall,
                 color = TripTheme.colors.warning,
             )
@@ -93,12 +93,12 @@ internal fun PlannedBudgetCard(budget: PlannedBudget, spent: Money, onClick: () 
 /**
  * "Khoản dự kiến" (FR-MAP-23, wireframe 05): head = title, "{n} ngày · {n} khoản", bold total on the right; one
  * collapsible day block per day. Opens on [openDate] (today while the trip is ongoing) or the first day.
- * "Ghi chi" prefills SCR-011; hidden when the user cannot add expenses.
+ * "Ghi chi" prefills SCR-011; hidden when the user cannot add expenses. The SCR-005 variant (itinerary feature) opens
+ * the line's place instead and can show a single day; kept separate because rows, head and opening day differ.
  */
 @Composable
 internal fun PlannedBudgetSheet(
     budget: PlannedBudget,
-    memberCount: Int,
     canRecord: Boolean,
     openDate: LocalDate?,
     onRecord: (Place, BudgetLine) -> Unit,
@@ -116,8 +116,9 @@ internal fun PlannedBudgetSheet(
         onClose = onDismiss,
         trailing = { SheetHeadTotal(budget.total.format(), label = stringResource(R.string.csv_row_total)) },
     ) {
+        if (budget.missingFxCurrencies.isNotEmpty()) HelpText(stringResource(R.string.iti_budget_missing_fx))
         budget.days.forEachIndexed { index, day ->
-            val lines = day.places.sumOf { it.lines.size }
+            val lines = day.lineCount
             val expanded = index in open
             val date = TripDateFormat.weekdayShort(day.day.date, locale) + " " + TripDateFormat.dayMonth(day.day.date, locale)
             val title = stringResource(R.string.iti_day_label, day.day.index)
@@ -135,13 +136,13 @@ internal fun PlannedBudgetSheet(
                 val rows = day.places.flatMap { pb -> pb.lines.map { pb.place to it } }
                 rows.forEachIndexed { i, (place, line) ->
                     if (i > 0) ListDivider()
-                    PlannedLineRow(place, line, memberCount, canRecord, onRecord)
+                    PlannedLineRow(place, line, budget.activeMembers, canRecord, onRecord)
                 }
             }
         }
         // Budget items of a trip without dates: no day block.
         budget.undated.flatMap { pb -> pb.lines.map { pb.place to it } }.forEach { (place, line) ->
-            PlannedLineRow(place, line, memberCount, canRecord, onRecord)
+            PlannedLineRow(place, line, budget.activeMembers, canRecord, onRecord)
         }
     }
 }

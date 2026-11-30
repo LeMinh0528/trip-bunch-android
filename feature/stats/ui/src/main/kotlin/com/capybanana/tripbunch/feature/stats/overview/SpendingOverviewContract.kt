@@ -8,6 +8,7 @@ import com.capybanana.tripbunch.expense.domain.model.CurrencySpending
 import com.capybanana.tripbunch.expense.domain.model.SpendingBucket
 import com.capybanana.tripbunch.expense.domain.model.SpendingOverview
 import com.capybanana.tripbunch.expense.domain.model.StatsPeriod
+import com.capybanana.tripbunch.expense.domain.model.TripSpending
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 
@@ -21,6 +22,8 @@ internal data class SpendingOverviewUiState(
     val canGoNext: Boolean = false,
     val isLoading: Boolean = true,
     val overview: SpendingOverview? = null,
+    /** Trips of every currency in [overview], newest first; each in its own base currency (FR-EXP-25). */
+    val trips: List<TripSpending> = emptyList(),
     val selectedCurrency: CurrencyCode? = null,
     val selectedBar: Int? = null,
     /** Set when [overview] comes from the cache while offline ("Cập nhật lúc …"). */
@@ -57,10 +60,10 @@ internal sealed interface SpendingOverviewIntent {
     data object Retry : SpendingOverviewIntent
 }
 
-internal sealed interface SpendingOverviewEffect {
-    data class OpenTripStats(val tripId: String) : SpendingOverviewEffect
+internal sealed interface SpendingOverviewUiEffect {
+    data class OpenTripStats(val tripId: String) : SpendingOverviewUiEffect
 
     /** E3: switching period failed while older data stays on screen. */
     data class PeriodLoadFailed(val period: StatsPeriod, val start: LocalDate, val end: LocalDate, val code: ErrorCode) :
-        SpendingOverviewEffect
+        SpendingOverviewUiEffect
 }

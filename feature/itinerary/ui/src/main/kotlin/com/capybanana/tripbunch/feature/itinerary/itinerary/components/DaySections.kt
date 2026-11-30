@@ -1,8 +1,8 @@
 package com.capybanana.tripbunch.feature.itinerary.itinerary.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,17 +27,20 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.capybanana.tripbunch.core.model.Money
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.Panel
 import com.capybanana.tripbunch.designsystem.component.SoftPanel
 import com.capybanana.tripbunch.designsystem.component.TripButton
+import com.capybanana.tripbunch.designsystem.component.TripButtonSize
 import com.capybanana.tripbunch.designsystem.component.TripButtonStyle
 import com.capybanana.tripbunch.designsystem.format.format
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
@@ -67,15 +70,34 @@ internal fun WishlistEntryCard(count: Int, total: Money?, onClick: () -> Unit, m
     }
 }
 
-/** Trip without dates: no day strip / hour axis; Owner can set dates, Participant just reads why. */
+/**
+ * Trip without dates, in place of the day strip (wireframe `.card.nodate`): one row, art | title + body | Owner's
+ * tonal "Đặt ngày" (→ SCR-004 date sheet). Art 44dp, 40dp next to the button; the mint tile is baked into the image.
+ */
 @Composable
 internal fun NoDatesCard(isOwner: Boolean, onSetDates: () -> Unit, modifier: Modifier = Modifier) {
-    Panel(modifier) {
-        Text(stringResource(R.string.iti_no_date_title), style = TripTheme.typography.titleSmall)
-        if (isOwner) {
-            TripButton(stringResource(R.string.iti_set_date), onSetDates, icon = TripIcons.Calendar, style = TripButtonStyle.Ghost)
-        } else {
-            Text(stringResource(R.string.iti_no_date_participant), style = TripTheme.typography.bodyMedium, color = TripTheme.colors.onSurfaceVariant)
+    Panel(modifier, contentPadding = 10.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Image(
+                painterResource(if (isOwner) R.drawable.illo_no_dates_owner else R.drawable.illo_no_dates_member),
+                contentDescription = null,
+                modifier = Modifier.size(if (isOwner) 40.dp else 44.dp),
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    stringResource(if (isOwner) R.string.iti_no_date_title else R.string.iti_no_date_participant),
+                    style = TripTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = TripTheme.colors.onSurface,
+                )
+                Text(
+                    stringResource(if (isOwner) R.string.iti_no_date_body else R.string.iti_no_date_participant_body),
+                    style = TripTheme.typography.bodySmall,
+                    color = TripTheme.colors.onSurfaceVariant,
+                )
+            }
+            if (isOwner) {
+                TripButton(stringResource(R.string.iti_set_date), onSetDates, style = TripButtonStyle.Ghost, size = TripButtonSize.Small)
+            }
         }
     }
 }
@@ -173,5 +195,6 @@ private fun DaySectionsPreview() = TripPreview {
         DayHeader(PreviewData.itinerary.days[1], {})
         UntimedTray(PreviewData.itinerary.days[1].timeline.untimed, {}, {})
         NoDatesCard(isOwner = true, onSetDates = {})
+        NoDatesCard(isOwner = false, onSetDates = {})
     }
 }

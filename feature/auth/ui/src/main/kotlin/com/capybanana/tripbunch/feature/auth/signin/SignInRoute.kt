@@ -1,5 +1,9 @@
 package com.capybanana.tripbunch.feature.auth.signin
 
+import com.capybanana.tripbunch.feature.auth.navigation.SignInDestination
+import com.capybanana.tripbunch.feature.auth.navigation.AuthDeps
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,10 +21,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,15 +45,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.capybanana.tripbunch.designsystem.R
-import com.capybanana.tripbunch.designsystem.component.ErrorBox
 import com.capybanana.tripbunch.designsystem.component.GoogleSignInButton
 import com.capybanana.tripbunch.designsystem.component.OfflineNote
 import com.capybanana.tripbunch.designsystem.component.TopBarIconButton
+import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
+import com.capybanana.tripbunch.designsystem.component.TripSnackbarKind
+import com.capybanana.tripbunch.designsystem.component.showTripMessage
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.feature.auth.common.GoogleIdTokenProvider
+import com.capybanana.tripbunch.feature.auth.common.GoogleSignInException
 import com.capybanana.tripbunch.feature.auth.common.OnboardingContentX
 import com.capybanana.tripbunch.feature.auth.common.OnboardingFooter
 import com.capybanana.tripbunch.feature.auth.common.OnboardingLogo
@@ -59,78 +67,102 @@ import com.capybanana.tripbunch.feature.auth.common.onboardingBodyColor
 import com.capybanana.tripbunch.feature.auth.common.onboardingTitle
 import com.capybanana.tripbunch.feature.auth.signin.components.SignInPreviewData
 import com.capybanana.tripbunch.feature.auth.signin.components.TransferGuestDialog
+import kotlinx.coroutines.launch
 import com.capybanana.tripbunch.feature.auth.R as AuthR
 
 /** SCR-002 entry: Google sign-in, or guest upgrade (same screen, different title / API). */
 @Composable
-internal fun SignInRoute(viewModel: SignInViewModel, onBack: () -> Unit, onDone: () -> Unit) {
+internal fun SignInRoute(destination: SignInDestination, deps: AuthDeps, onBack: () -> Unit, onDone: () -> Unit) {
+    val viewModel = viewModel { SignInViewModel(destination.upgrade, deps.signInWithGoogle, deps.upgradeGuest, deps.connectivity) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                SignInUiEffect.RequestGoogleToken ->
-                    viewModel.onIntent(SignInIntent.GoogleTokenReceived(GoogleIdTokenProvider.requestIdToken(context)))
+                SignInUiEffect.RequestGoogleToken -> viewModel.onIntent(
+                    try {
+                        SignInIntent.GoogleTokenReceived(GoogleIdTokenProvider.requestIdToken(context))
+                    } catch (e: GoogleSignInException) {
+                        SignInIntent.GoogleFailed
+                    },
+                )
                 SignInUiEffect.Done -> onDone()
+                // launch: the bar waits for its timeout / tap; Google effects must not queue behind it.
+                is SignInUiEffect.ShowError -> launch {
+                    val title = when (effect.stage) {
+                        SignInStage.SignIn -> R.string.auth_error_generic
+                        SignInStage.Upgrade -> R.string.auth_err_upgrade_title
+                        SignInStage.Transfer -> R.string.auth_err_transfer_title
+                    }
+                    val retry = snackbar.showTripMessage(
+                        context.getString(effect.failure.signInReason),
+                        TripSnackbarKind.Error,
+                        title = context.getString(title),
+                        actionLabel = context.getString(R.string.action_retry),
+                    )
+                    if (retry) viewModel.onIntent(SignInIntent.GoogleClicked)
+                }
             }
         }
     }
-    SignInScreen(state, viewModel::onIntent, onBack)
+    SignInScreen(state, viewModel::onIntent, onBack, snackbar)
 }
 
 @Composable
-internal fun SignInScreen(state: SignInUiState, onIntent: (SignInIntent) -> Unit, onBack: () -> Unit) {
+internal fun SignInScreen(
+    state: SignInUiState,
+    onIntent: (SignInIntent) -> Unit,
+    onBack: () -> Unit,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
+) {
     val colors = TripTheme.colors
     WhiteStatusBarIcons(enabled = true)
     Column(Modifier.fillMaxSize().background(colors.onboardingBackground)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            // Hero photo under the status bar and the clear top bar; wave bottom edge cut by code (tokens `assets.onboarding`).
-            Box {
-                Image(
-                    painterResource(AuthR.drawable.onb_sign_in_hero),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    alignment = Alignment.TopCenter,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(HERO_RATIO).clip(WaveBottomShape),
-                )
-                Box(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = TripTheme.sizes.topAppBar).padding(4.dp)) {
-                    TopBarIconButton(TripIcons.Back, stringResource(R.string.action_back), onBack, Modifier.align(Alignment.CenterStart), tint = Color.White)
-                    OnboardingLogo(onPhoto = true, modifier = Modifier.align(Alignment.Center))
+        // E3 snackbar sits right above the footer (wireframe `.snack.top-foot`), over the scrolling content.
+        Box(Modifier.weight(1f)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                // Hero photo under the status bar and the clear top bar; wave bottom edge cut by code (tokens `assets.onboarding`).
+                Box {
+                    Image(
+                        painterResource(AuthR.drawable.onb_sign_in_hero),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(HERO_RATIO).clip(WaveBottomShape),
+                    )
+                    Box(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = TripTheme.sizes.topAppBar).padding(4.dp)) {
+                        TopBarIconButton(TripIcons.Back, stringResource(R.string.action_back), onBack, Modifier.align(Alignment.CenterStart), tint = Color.White)
+                        OnboardingLogo(onPhoto = true, modifier = Modifier.align(Alignment.Center))
+                    }
+                }
+                Column(
+                    Modifier.padding(start = OnboardingContentX, end = OnboardingContentX, top = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        stringResource(if (state.isUpgrade) R.string.auth_title_upgrade else R.string.auth_title_sign_in),
+                        style = onboardingTitle,
+                        color = colors.onOnboarding,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        stringResource(if (state.isUpgrade) R.string.auth_subtitle_upgrade else R.string.auth_subtitle_sign_in),
+                        style = onboardingBody,
+                        color = onboardingBodyColor,
+                    )
+                    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Perk(TripIcons.Smartphone, stringResource(R.string.auth_perk_devices))
+                        Perk(TripIcons.Shield, stringResource(R.string.auth_perk_keep_data))
+                    }
                 }
             }
-            Column(
-                Modifier.padding(start = OnboardingContentX, end = OnboardingContentX, top = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    stringResource(if (state.isUpgrade) R.string.auth_title_upgrade else R.string.auth_title_sign_in),
-                    style = onboardingTitle,
-                    color = colors.onOnboarding,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    stringResource(if (state.isUpgrade) R.string.auth_subtitle_upgrade else R.string.auth_subtitle_sign_in),
-                    style = onboardingBody,
-                    color = onboardingBodyColor,
-                )
-                Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Perk(TripIcons.Smartphone, stringResource(R.string.auth_perk_devices))
-                    Perk(TripIcons.Shield, stringResource(R.string.auth_perk_keep_data))
-                }
-            }
+            TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         OnboardingFooter(spacing = 12.dp) {
-            state.failure?.let { failure ->
-                val title = when (state.failedStage) {
-                    SignInStage.SignIn -> R.string.auth_error_generic
-                    SignInStage.Upgrade -> R.string.auth_err_upgrade_title
-                    SignInStage.Transfer -> R.string.auth_err_transfer_title
-                }
-                ErrorBox(stringResource(title), stringResource(failure.signInReason))
-            }
             if (!state.isOnline) OfflineNote(stringResource(R.string.auth_error_offline))
             GoogleSignInButton(
-                text = stringResource(if (state.failure != null) R.string.auth_retry_google else R.string.auth_google),
+                text = stringResource(R.string.auth_google),
                 onClick = { onIntent(SignInIntent.GoogleClicked) },
                 modifier = Modifier.fillMaxWidth().semantics { if (state.isAuthenticating) liveRegion = LiveRegionMode.Polite },
                 enabled = state.isOnline,
@@ -185,10 +217,6 @@ private fun SignInPreview() = TripPreview { SignInScreen(SignInPreviewData.signI
 @TripPreviews
 @Composable
 private fun SignInOfflinePreview() = TripPreview { SignInScreen(SignInPreviewData.signIn.copy(isOnline = false), {}, {}) }
-
-@TripPreviews
-@Composable
-private fun SignInErrorPreview() = TripPreview { SignInScreen(SignInPreviewData.error, {}, {}) }
 
 @TripPreviews
 @Composable

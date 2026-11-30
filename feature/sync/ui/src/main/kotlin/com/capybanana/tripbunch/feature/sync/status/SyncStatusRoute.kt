@@ -1,5 +1,7 @@
 package com.capybanana.tripbunch.feature.sync.status
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,11 +13,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -30,7 +30,6 @@ import com.capybanana.tripbunch.designsystem.component.TripScaffold
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
 import com.capybanana.tripbunch.designsystem.component.TripTopBar
 import com.capybanana.tripbunch.designsystem.component.showActionMessage
-import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
@@ -54,9 +53,9 @@ internal fun SyncStatusRoute(
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
             when (effect) {
-                SyncStatusEffect.NavigateBack -> onBack()
-                is SyncStatusEffect.OpenEditor -> onEditRejected(effect.tripId, effect.entity, effect.entityId)
-                is SyncStatusEffect.DiscardFailed -> snackbar.showActionMessage(context.getString(R.string.err_local_write_failed))
+                SyncStatusUiEffect.NavigateBack -> onBack()
+                is SyncStatusUiEffect.OpenEditor -> onEditRejected(effect.tripId, effect.entity, effect.entityId)
+                is SyncStatusUiEffect.DiscardFailed -> snackbar.showActionMessage(context.getString(R.string.err_local_write_failed))
             }
         }
     }

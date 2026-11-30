@@ -27,7 +27,7 @@ internal class TripQrViewModel(
     private val _state = MutableStateFlow(TripQrUiState())
     val state: StateFlow<TripQrUiState> = _state.asStateFlow()
 
-    private val _effects = Channel<TripQrEffect>(Channel.BUFFERED)
+    private val _effects = Channel<TripQrUiEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
     init {
@@ -50,8 +50,8 @@ internal class TripQrViewModel(
     fun onIntent(intent: TripQrIntent) {
         val s = _state.value
         val effect = when (intent) {
-            TripQrIntent.Share -> s.trip?.let { t -> s.joinUrl?.let { TripQrEffect.Share(t.title, it) } }
-            TripQrIntent.Close -> TripQrEffect.Close
+            TripQrIntent.Share -> s.trip?.let { t -> s.joinUrl?.let { TripQrUiEffect.Share(t.title, it) } }
+            TripQrIntent.Close -> TripQrUiEffect.Close
         } ?: return
         viewModelScope.launch { _effects.send(effect) }
     }

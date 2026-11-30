@@ -1,7 +1,18 @@
 package com.capybanana.tripbunch.feature.trips.detail.components
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,7 +33,6 @@ import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.BandIconButton
 import com.capybanana.tripbunch.designsystem.component.BandTab
 import com.capybanana.tripbunch.designsystem.component.BandTabRow
-import com.capybanana.tripbunch.designsystem.component.BrandBand
 import com.capybanana.tripbunch.designsystem.component.FavoriteStar
 import com.capybanana.tripbunch.designsystem.component.TripMenu
 import com.capybanana.tripbunch.designsystem.component.TripMenuDivider
@@ -47,63 +57,75 @@ import com.capybanana.tripbunch.feature.trips.detail.TripDetailUiState
 internal fun TripHeroHeader(state: TripDetailUiState, onIntent: (TripDetailIntent) -> Unit, modifier: Modifier = Modifier) {
     val trip = state.trip ?: return
     Column(modifier) {
-        BrandBand {
-            Row(Modifier.fillMaxWidth().heightIn(min = TripTheme.sizes.topAppBar).padding(horizontal = TripTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                BandIconButton(TripIcons.Back, stringResource(R.string.action_back), { onIntent(TripDetailIntent.Back) })
-                Spacer(Modifier.weight(1f))
-                FavoriteStar(trip.isFavorite, { onIntent(TripDetailIntent.ToggleFavorite) })
-                if (trip.isOwner) {
-                    BandIconButton(TripIcons.Edit, stringResource(R.string.trd_edit), { onIntent(TripDetailIntent.Edit) })
-                }
-                Box {
-                    BandIconButton(TripIcons.More, stringResource(R.string.ds_more_actions), { onIntent(TripDetailIntent.OpenMenu) })
-                    TripMenu(expanded = state.isMenuOpen, onDismiss = { onIntent(TripDetailIntent.CloseMenu) }) {
-                        // "Mời bạn bè" (2026-11-25, replaces the top-bar Share). Archived: still tappable so the
-                        // reason is announced (E2), drawn dimmed.
-                        TripMenuItem(
-                            TripIcons.UserPlus,
-                            stringResource(R.string.mem_invite),
-                            { onIntent(TripDetailIntent.Share) },
-                            modifier = if (trip.isArchived) Modifier.alpha(DIMMED) else Modifier,
-                        )
-                        TripMenuDivider()
-                        TripMenuItem(TripIcons.History, stringResource(R.string.trd_menu_history), { onIntent(TripDetailIntent.OpenHistory) })
-                        TripMenuItem(TripIcons.Settings, stringResource(R.string.trd_menu_settings), { onIntent(TripDetailIntent.OpenSettings) })
+        // Band ground + misty ridges at the bottom-right, drawn behind the actions and hero (mock 2026-11-29).
+        Box(Modifier.background(TripTheme.colors.headerBand)) {
+            Image(
+                painterResource(R.drawable.header_mist),
+                contentDescription = null,
+                modifier = Modifier.align(Alignment.BottomEnd).size(228.dp, 95.dp),
+                alpha = if (TripTheme.colors.isDark) 0.45f else 1f,
+            )
+            Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = TripTheme.sizes.topAppBar).padding(horizontal = TripTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    BandIconButton(TripIcons.Back, stringResource(R.string.action_back), { onIntent(TripDetailIntent.Back) })
+                    Spacer(Modifier.weight(1f))
+                    FavoriteStar(trip.isFavorite, { onIntent(TripDetailIntent.ToggleFavorite) })
+                    if (trip.isOwner) {
+                        BandIconButton(TripIcons.Edit, stringResource(R.string.trd_edit), { onIntent(TripDetailIntent.Edit) })
+                    }
+                    Box {
+                        // UI-only: the ViewModel never reads it (rule: ephemeral toggles stay local).
+                        var menuOpen by rememberSaveable { mutableStateOf(false) }
+                        val pick = { intent: TripDetailIntent -> menuOpen = false; onIntent(intent) }
+                        BandIconButton(TripIcons.More, stringResource(R.string.ds_more_actions), { menuOpen = true })
+                        TripMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
+                            // "Mời bạn bè" (2026-11-25, replaces the top-bar Share). Archived: still tappable so the
+                            // reason is announced (E2), drawn dimmed.
+                            TripMenuItem(
+                                TripIcons.UserPlus,
+                                stringResource(R.string.mem_invite),
+                                { pick(TripDetailIntent.Share) },
+                                modifier = if (trip.isArchived) Modifier.alpha(DIMMED) else Modifier,
+                            )
+                            TripMenuDivider()
+                            TripMenuItem(TripIcons.History, stringResource(R.string.trd_menu_history), { pick(TripDetailIntent.OpenHistory) })
+                            TripMenuItem(TripIcons.Settings, stringResource(R.string.trd_menu_settings), { pick(TripDetailIntent.OpenSettings) })
+                        }
                     }
                 }
-            }
-            // Medium flexible top app bar hero: 48dp thumb + Headline Small name + status line.
-            Row(
-                Modifier.fillMaxWidth().padding(start = TripTheme.spacing.lg, end = TripTheme.spacing.md, top = TripTheme.spacing.xs, bottom = TripTheme.spacing.md),
-                horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TripThumb(trip.icon, trip.color, size = TripThumbSize.Hero)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        trip.title,
-                        style = TripTheme.typography.headlineSmall,
-                        color = TripTheme.colors.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    val today = state.today
-                    val status = state.statusLabel
-                    if (today != null && status != null) {
+                // Medium flexible top app bar hero: 48dp thumb + Headline Small name + status line.
+                Row(
+                    Modifier.fillMaxWidth().padding(start = TripTheme.spacing.lg, end = TripTheme.spacing.md, top = TripTheme.spacing.xs, bottom = TripTheme.spacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TripThumb(trip.icon, trip.color, size = TripThumbSize.Hero)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            "${trip.dateText(today)} · ${stringResource(status.labelRes())}",
-                            style = TripTheme.typography.bodySmall,
-                            color = TripTheme.colors.onSurfaceVariant,
+                            trip.title,
+                            style = TripTheme.typography.headlineSmall,
+                            color = TripTheme.colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() },
                         )
-                    }
-                    if (state.pendingSyncCount > 0) {
-                        TripSyncChip(
-                            state.pendingSyncCount,
-                            state.syncPaused,
-                            { onIntent(TripDetailIntent.OpenSyncStatus) },
-                            Modifier.padding(top = TripTheme.spacing.xs),
-                        )
+                        val today = state.today
+                        val status = state.statusLabel
+                        if (today != null && status != null) {
+                            Text(
+                                "${trip.dateText(today)} · ${stringResource(status.labelRes())}",
+                                style = TripTheme.typography.bodySmall,
+                                color = TripTheme.colors.onSurfaceVariant,
+                            )
+                        }
+                        if (state.pendingSyncCount > 0) {
+                            TripSyncChip(
+                                state.pendingSyncCount,
+                                state.syncPaused,
+                                { onIntent(TripDetailIntent.OpenSyncStatus) },
+                                Modifier.padding(top = TripTheme.spacing.xs),
+                            )
+                        }
                     }
                 }
             }

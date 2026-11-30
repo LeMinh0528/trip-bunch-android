@@ -43,7 +43,7 @@ internal object PreviewData {
     )
     val participantTrip = trip.copy(myRole = MemberRole.PARTICIPANT, myMemberId = MemberId("dl-huy"))
 
-    val days = (1..3).map { TripDay(DayId("d$it"), tripId, LocalDate(2026, 12, 11 + it), it, null, null) }
+    val days = (1..3).map { TripDay(DayId("d$it"), tripId, LocalDate(2026, 12, 11 + it), it, null) }
 
     fun place(
         id: String,

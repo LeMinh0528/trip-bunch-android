@@ -10,12 +10,13 @@ import com.capybanana.tripbunch.expense.domain.DeleteExpenseUseCase
 import com.capybanana.tripbunch.expense.domain.ExpenseRepository
 import com.capybanana.tripbunch.expense.domain.ObserveExpenseFeedUseCase
 import com.capybanana.tripbunch.expense.domain.PreviewSplitUseCase
+import com.capybanana.tripbunch.expense.domain.ResolveDefaultFxRateUseCase
 import com.capybanana.tripbunch.expense.domain.SaveExpenseUseCase
-import com.capybanana.tripbunch.feature.expense.balance.BalanceBreakdownEntry
-import com.capybanana.tripbunch.feature.expense.detail.ExpenseDetailEntry
-import com.capybanana.tripbunch.feature.expense.form.ExpenseFormEntry
-import com.capybanana.tripbunch.feature.expense.stats.ExpenseStatsEntry
-import com.capybanana.tripbunch.feature.expense.tab.ExpenseTabEntry
+import com.capybanana.tripbunch.feature.expense.balance.BalanceBreakdownRoute
+import com.capybanana.tripbunch.feature.expense.detail.ExpenseDetailRoute
+import com.capybanana.tripbunch.feature.expense.form.ExpenseFormRoute
+import com.capybanana.tripbunch.feature.expense.stats.ExpenseStatsRoute
+import com.capybanana.tripbunch.feature.expense.tab.ExpenseTabRoute
 import com.capybanana.tripbunch.itinerary.domain.ObservePlannedBudgetUseCase
 import com.capybanana.tripbunch.settlement.domain.BuildExpenseCsvUseCase
 import com.capybanana.tripbunch.settlement.domain.GenerateTripReportUseCase
@@ -24,7 +25,7 @@ import com.capybanana.tripbunch.settlement.domain.ObserveBalanceBreakdownUseCase
 import com.capybanana.tripbunch.settlement.domain.ObserveTripMoneyUseCase
 import com.capybanana.tripbunch.settlement.domain.UnmarkSettlementPaidUseCase
 import com.capybanana.tripbunch.trip.domain.EndTripUseCase
-import com.capybanana.tripbunch.trip.domain.MemberRepository
+import com.capybanana.tripbunch.trip.domain.ObserveTripMembersUseCase
 import com.capybanana.tripbunch.trip.domain.TripRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.Clock
@@ -32,7 +33,7 @@ import kotlinx.serialization.Serializable
 
 /** SCR-011. [expenseId] = edit mode; [title]/[amount]/[currency]/[category] prefill "Ghi chi" from planned costs. */
 @Serializable
-data class ExpenseFormRoute(
+data class ExpenseFormDestination(
     val tripId: String,
     val expenseId: String? = null,
     val transfer: Boolean = false,
@@ -44,27 +45,28 @@ data class ExpenseFormRoute(
 
 /** SCR-012. */
 @Serializable
-data class ExpenseDetailRoute(val tripId: String, val expenseId: String)
+data class ExpenseDetailDestination(val tripId: String, val expenseId: String)
 
 /** SCR-013. */
 @Serializable
-data class ExpenseStatsRoute(val tripId: String)
+data class ExpenseStatsDestination(val tripId: String)
 
 /** SCR-014. */
 @Serializable
-data class BalanceBreakdownRoute(val tripId: String, val memberId: String)
+data class BalanceBreakdownDestination(val tripId: String, val memberId: String)
 
-/** Everything the expense screens need, built by hand in :app (ADR-014 §2.4). */
+/** Everything the expense screens need, built by hand in :app (ADR-014 §2.4). Routes pick what each ViewModel uses. */
 class ExpenseDeps(
     val tripRepository: TripRepository,
-    val memberRepository: MemberRepository,
     val expenseRepository: ExpenseRepository,
     val syncRepository: SyncRepository,
+    val observeTripMembers: ObserveTripMembersUseCase,
     val observeTripMoney: ObserveTripMoneyUseCase,
     val observePlannedBudget: ObservePlannedBudgetUseCase,
     val observeExpenseFeed: ObserveExpenseFeedUseCase,
     val previewSplit: PreviewSplitUseCase,
     val saveExpense: SaveExpenseUseCase,
+    val resolveDefaultFxRate: ResolveDefaultFxRateUseCase,
     val deleteExpense: DeleteExpenseUseCase,
     val observeBalanceBreakdown: ObserveBalanceBreakdownUseCase,
     val markSettlementPaid: MarkSettlementPaidUseCase,
@@ -77,28 +79,28 @@ class ExpenseDeps(
 )
 
 fun NavGraphBuilder.expenseGraph(navController: NavController, deps: ExpenseDeps) {
-    composable<ExpenseFormRoute> { entry ->
-        ExpenseFormEntry(entry.toRoute(), deps, onClose = { navController.popBackStack() })
+    composable<ExpenseFormDestination> { entry ->
+        ExpenseFormRoute(entry.toRoute(), deps, onClose = { navController.popBackStack() })
     }
-    composable<ExpenseDetailRoute> { entry ->
-        val route = entry.toRoute<ExpenseDetailRoute>()
-        ExpenseDetailEntry(
-            route = route,
+    composable<ExpenseDetailDestination> { entry ->
+        val destination = entry.toRoute<ExpenseDetailDestination>()
+        ExpenseDetailRoute(
+            destination = destination,
             deps = deps,
             onBack = { navController.popBackStack() },
-            onEdit = { navController.navigate(ExpenseFormRoute(route.tripId, expenseId = route.expenseId)) },
+            onEdit = { navController.navigate(ExpenseFormDestination(destination.tripId, expenseId = destination.expenseId)) },
         )
     }
-    composable<ExpenseStatsRoute> { entry ->
-        ExpenseStatsEntry(entry.toRoute(), deps, onBack = { navController.popBackStack() })
+    composable<ExpenseStatsDestination> { entry ->
+        ExpenseStatsRoute(entry.toRoute(), deps, onBack = { navController.popBackStack() })
     }
-    composable<BalanceBreakdownRoute> { entry ->
-        val route = entry.toRoute<BalanceBreakdownRoute>()
-        BalanceBreakdownEntry(
-            route = route,
+    composable<BalanceBreakdownDestination> { entry ->
+        val destination = entry.toRoute<BalanceBreakdownDestination>()
+        BalanceBreakdownRoute(
+            destination = destination,
             deps = deps,
             onBack = { navController.popBackStack() },
-            onOpenExpense = { navController.navigate(ExpenseDetailRoute(route.tripId, it)) },
+            onOpenExpense = { navController.navigate(ExpenseDetailDestination(destination.tripId, it)) },
         )
     }
 }
@@ -106,10 +108,10 @@ fun NavGraphBuilder.expenseGraph(navController: NavController, deps: ExpenseDeps
 /** Content of the "Chi phí" tab inside SCR-028 (renders its own FAB). */
 @Composable
 fun ExpenseTab(tripId: String, deps: ExpenseDeps, navController: NavController, onOpenSyncStatus: (tripId: String) -> Unit) {
-    ExpenseTabEntry(
+    ExpenseTabRoute(
         tripId = tripId,
         deps = deps,
-        onNavigate = { route -> navController.navigate(route) },
+        onNavigate = { destination -> navController.navigate(destination) },
         onOpenSyncStatus = { onOpenSyncStatus(tripId) },
     )
 }

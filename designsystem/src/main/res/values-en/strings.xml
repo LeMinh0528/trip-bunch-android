@@ -29,6 +29,8 @@
     <string name="trf_field_title">Title</string>
     <string name="trf_field_start_date">Start date</string>
     <string name="trf_field_end_date">End date</string>
+    <string name="trf_date_unset">Not set</string>
+    <string name="trf_dates_hint">Optional. Not sure yet? Leave them empty and set them later.</string>
     <plurals name="trf_moved_to_wishlist">
         <item quantity="one">%1$s place moved back to Wishlist</item>
         <item quantity="other">%1$s places moved back to Wishlist</item>
@@ -582,6 +584,8 @@
     <string name="iti_no_date_title">No trip dates yet</string>
     <string name="iti_set_date">Set dates</string>
     <string name="iti_no_date_participant">The Organizer hasn\'t set dates yet</string>
+    <string name="iti_no_date_body">Split the itinerary by day</string>
+    <string name="iti_no_date_participant_body">The itinerary will split into days on its own</string>
     <string name="exf_fx_from_trip">Trip rate</string>
     <string name="exf_fx_reference">Reference %1$s</string>
     <string name="exf_fx_manual">Manual</string>
@@ -620,6 +624,7 @@
     <string name="iti_empty_body">Add the first stop so the whole group can see the itinerary</string>
     <string name="iti_empty_add">Add activity</string>
     <string name="iti_empty_participant">The Organizer hasn\'t added any activities yet</string>
+    <string name="iti_empty_participant_body">You can still suggest places in Wishlist</string>
     <string name="auth_transfer_guest_body">%1$s already has an account. Your trips will move to it and you\'ll be signed in to it.</string>
     <string name="auth_transfer_guest_confirm">Move data</string>
     <string name="plc_cost_type_total">Total</string>
@@ -922,7 +927,7 @@
     <string name="trf_currency_no_result">No currencies found</string>
     <string name="trf_destination_clear">Clear</string>
     <string name="trf_card_preview">Trip card preview</string>
-    <string name="trf_more_details_summary">Dates · Color · Destination · Time zone</string>
+    <string name="trf_more_details_summary">Color · Destination · Time zone</string>
     <string name="trf_timezone_search_hint">Search by city or country</string>
     <string name="trf_timezone_device">Use device</string>
     <string name="trf_timezone_all">All time zones</string>

@@ -15,7 +15,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 
 /**
  * Material 3 colour roles from tokens.json 0.5.0 (tonal spot from seed #0F5257) + success / warning custom colours
@@ -68,8 +67,6 @@ data class TripColors(
     val headerBand: Color,
     /** Content tray under the band, ticket notches (secondaryContainer 26% over surface; dark 10%). */
     val contentTray: Color,
-    /** Error glyph on the inverse-surface snackbar (light #FFB4AB, dark #BA1A1A). */
-    val inverseError: Color,
     val isDark: Boolean,
 ) {
     /**
@@ -102,6 +99,12 @@ data class TripColors(
     val rootHeaderGlowWarm: Color get() = if (isDark) Tokens.RootHeader.glowWarmDark else Tokens.RootHeader.glowWarm
     val rootHeaderGlowCool: Color get() = if (isDark) Tokens.RootHeader.glowCoolDark else Tokens.RootHeader.glowCool
     val onRootHeader: Color get() = if (isDark) Tokens.RootHeader.onHeaderDark else Tokens.RootHeader.onHeader
+
+    /** TripBunch snackbar (tokens.json `color.snackbar`, wireframe `.snack`): teal ground, white ink, pale-cyan action pill. */
+    val snackbar: Color get() = if (isDark) Tokens.Snackbar.backgroundDark else Tokens.Snackbar.background
+    val onSnackbar: Color get() = if (isDark) Tokens.Snackbar.contentDark else Tokens.Snackbar.content
+    val snackbarAction: Color get() = if (isDark) Tokens.Snackbar.actionDark else Tokens.Snackbar.action
+    val onSnackbarAction: Color get() = if (isDark) Tokens.Snackbar.onActionDark else Tokens.Snackbar.onAction
 }
 
 internal val LightTripColors = with(Tokens.Light) {
@@ -111,7 +114,7 @@ internal val LightTripColors = with(Tokens.Light) {
         onErrorContainer, surface, surfaceDim, surfaceBright, surfaceContainerLowest, surfaceContainerLow, surfaceContainer,
         surfaceContainerHigh, surfaceContainerHighest, onSurface, onSurfaceVariant, outline, outlineVariant, inverseSurface,
         inverseOnSurface, inversePrimary, scrim, shadow, success, onSuccess, successContainer, onSuccessContainer, warning,
-        onWarning, warningContainer, onWarningContainer, headerBand, contentTray, inverseError, isDark = false,
+        onWarning, warningContainer, onWarningContainer, headerBand, contentTray, isDark = false,
     )
 }
 
@@ -125,7 +128,7 @@ internal val DarkTripColors = with(Tokens.Dark) {
         surfaceContainerLow, surfaceContainer,
         surfaceContainerHigh, surfaceContainerHighest, onSurface, onSurfaceVariant, outline, outlineVariant, inverseSurface,
         inverseOnSurface, inversePrimary, scrim, shadow, success, onSuccess, successContainer, onSuccessContainer, warning,
-        onWarning, warningContainer, onWarningContainer, headerBand, contentTray, inverseError, isDark = true,
+        onWarning, warningContainer, onWarningContainer, headerBand, contentTray, isDark = true,
     )
 }
 
@@ -252,6 +255,8 @@ data class TripMotion(
     val pendingDotLoop: Int = Tokens.Motion.loopPendingDot,
     val snackbarTimeout: Long = Tokens.Motion.snackbarTimeoutDefault.toLong(),
     val snackbarTimeoutWithAction: Long = Tokens.Motion.snackbarTimeoutWithAction.toLong(),
+    /** E3 with "Thử lại" and E4 without a button (10 s, 09-errors.html). */
+    val snackbarTimeoutError: Long = Tokens.Motion.snackbarTimeoutError.toLong(),
 ) {
     /** Old aliases: short = short4, medium = medium2, long = long2. */
     val short: Int get() = short4

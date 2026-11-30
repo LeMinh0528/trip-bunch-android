@@ -7,34 +7,34 @@ import androidx.navigation.NavHostController
 import androidx.navigation.navigation
 import com.capybanana.tripbunch.app.di.AppContainer
 import com.capybanana.tripbunch.core.sync.SyncEntity
-import com.capybanana.tripbunch.feature.auth.navigation.OnboardingRoute
-import com.capybanana.tripbunch.feature.auth.navigation.SignInRoute
+import com.capybanana.tripbunch.feature.auth.navigation.OnboardingDestination
+import com.capybanana.tripbunch.feature.auth.navigation.SignInDestination
 import com.capybanana.tripbunch.feature.auth.navigation.authGraph
-import com.capybanana.tripbunch.feature.expense.navigation.BalanceBreakdownRoute
-import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDetailRoute
-import com.capybanana.tripbunch.feature.expense.navigation.ExpenseFormRoute
-import com.capybanana.tripbunch.feature.expense.navigation.ExpenseStatsRoute
+import com.capybanana.tripbunch.feature.expense.navigation.BalanceBreakdownDestination
+import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDetailDestination
+import com.capybanana.tripbunch.feature.expense.navigation.ExpenseFormDestination
+import com.capybanana.tripbunch.feature.expense.navigation.ExpenseStatsDestination
 import com.capybanana.tripbunch.feature.expense.navigation.ExpenseTab
 import com.capybanana.tripbunch.feature.expense.navigation.expenseGraph
-import com.capybanana.tripbunch.feature.history.navigation.HistoryRoute
+import com.capybanana.tripbunch.feature.history.navigation.HistoryDestination
 import com.capybanana.tripbunch.feature.history.navigation.historyGraph
 import com.capybanana.tripbunch.feature.itinerary.navigation.ItineraryTab
-import com.capybanana.tripbunch.feature.itinerary.navigation.PlaceDetailRoute
-import com.capybanana.tripbunch.feature.itinerary.navigation.PlaceFormRoute
+import com.capybanana.tripbunch.feature.itinerary.navigation.PlaceDetailDestination
+import com.capybanana.tripbunch.feature.itinerary.navigation.PlaceFormDestination
 import com.capybanana.tripbunch.feature.itinerary.navigation.itineraryGraph
-import com.capybanana.tripbunch.feature.members.navigation.JoinLinkRoute
-import com.capybanana.tripbunch.feature.members.navigation.JoinScanRoute
-import com.capybanana.tripbunch.feature.members.navigation.JoinTripRoute
+import com.capybanana.tripbunch.feature.members.navigation.JoinLinkDestination
+import com.capybanana.tripbunch.feature.members.navigation.JoinScanDestination
+import com.capybanana.tripbunch.feature.members.navigation.JoinTripDestination
 import com.capybanana.tripbunch.feature.members.navigation.MembersTab
 import com.capybanana.tripbunch.feature.members.navigation.membersGraph
 import com.capybanana.tripbunch.feature.settings.navigation.settingsGraph
 import com.capybanana.tripbunch.feature.stats.navigation.statsGraph
-import com.capybanana.tripbunch.feature.sync.navigation.SyncStatusRoute
+import com.capybanana.tripbunch.feature.sync.navigation.SyncStatusDestination
 import com.capybanana.tripbunch.feature.sync.navigation.syncGraph
-import com.capybanana.tripbunch.feature.trips.navigation.TripDetailRoute
+import com.capybanana.tripbunch.feature.trips.navigation.TripDetailDestination
 import com.capybanana.tripbunch.feature.trips.navigation.TripDetailTabs
-import com.capybanana.tripbunch.feature.trips.navigation.TripFormRoute
-import com.capybanana.tripbunch.feature.trips.navigation.TripListRoute
+import com.capybanana.tripbunch.feature.trips.navigation.TripFormDestination
+import com.capybanana.tripbunch.feature.trips.navigation.TripListDestination
 import com.capybanana.tripbunch.feature.trips.navigation.tripsGraph
 import kotlinx.serialization.Serializable
 
@@ -47,69 +47,69 @@ data object MainGraph
  * is a callback resolved here (CODING_RULES §2.1).
  */
 /** Home tab root on top of nothing (join flows may start from any tab; only one tab lives in the back stack). */
-private fun NavHostController.resetToHome() = navigate(TripListRoute) { popUpTo<MainGraph>() }
+private fun NavHostController.resetToHome() = navigate(TripListDestination) { popUpTo<MainGraph>() }
 
 internal fun NavGraphBuilder.appGraph(navController: NavHostController, c: AppContainer) {
     authGraph(navController, c.authDeps, onAuthenticated = { token ->
         navController.navigate(MainGraph) { popUpTo(navController.graph.id) { inclusive = true } }
-        token?.let { navController.navigate(JoinTripRoute(it)) }
+        token?.let { navController.navigate(JoinTripDestination(it)) }
     })
 
-    navigation<MainGraph>(startDestination = TripListRoute) {
+    navigation<MainGraph>(startDestination = TripListDestination) {
         tripsGraph(
             navController = navController,
             deps = c.tripsDeps,
             itineraryTab = { tripId ->
-                ItineraryTab(tripId, c.itineraryDeps, navController, onEditTripDates = { navController.navigate(TripFormRoute(it)) })
+                ItineraryTab(tripId, c.itineraryDeps, navController, onEditTripDates = { navController.navigate(TripFormDestination(it)) })
             },
             expenseTab = { tripId ->
-                ExpenseTab(tripId, c.expenseDeps, navController, onOpenSyncStatus = { navController.navigate(SyncStatusRoute(it)) })
+                ExpenseTab(tripId, c.expenseDeps, navController, onOpenSyncStatus = { navController.navigate(SyncStatusDestination(it)) })
             },
             membersTab = { tripId, onInvite ->
                 MembersTab(
                     tripId = tripId,
                     deps = c.membersDeps,
-                    onOpenBalance = { trip, member -> navController.navigate(BalanceBreakdownRoute(trip, member)) },
+                    onOpenBalance = { trip, member -> navController.navigate(BalanceBreakdownDestination(trip, member)) },
                     onInvite = onInvite,
                 )
             },
-            onOpenJoinScan = { navController.navigate(JoinScanRoute) },
-            onOpenJoinLink = { navController.navigate(JoinLinkRoute) },
-            onUpgradeAccount = { navController.navigate(SignInRoute(upgrade = true)) },
-            onOpenHistory = { navController.navigate(HistoryRoute(it)) },
-            onOpenSyncStatus = { navController.navigate(SyncStatusRoute(it)) },
+            onOpenJoinScan = { navController.navigate(JoinScanDestination) },
+            onOpenJoinLink = { navController.navigate(JoinLinkDestination) },
+            onUpgradeAccount = { navController.navigate(SignInDestination(upgrade = true)) },
+            onOpenHistory = { navController.navigate(HistoryDestination(it)) },
+            onOpenSyncStatus = { navController.navigate(SyncStatusDestination(it)) },
         )
-        itineraryGraph(navController, c.itineraryDeps, onEditTripDates = { navController.navigate(TripFormRoute(it, editDates = true)) })
+        itineraryGraph(navController, c.itineraryDeps, onEditTripDates = { navController.navigate(TripFormDestination(it, editDates = true)) })
         expenseGraph(navController, c.expenseDeps)
         membersGraph(
             navController = navController,
             deps = c.membersDeps,
             onJoined = { tripId ->
                 navController.resetToHome()
-                navController.navigate(TripDetailRoute(tripId))
+                navController.navigate(TripDetailDestination(tripId))
             },
             onGoHome = { navController.resetToHome() },
         )
         historyGraph(
             navController = navController,
             deps = c.historyDeps,
-            onOpenExpense = { trip, expense -> navController.navigate(ExpenseDetailRoute(trip, expense)) },
-            onOpenPlace = { trip, place -> navController.navigate(PlaceDetailRoute(trip, place)) },
-            onOpenMembers = { navController.navigate(TripDetailRoute(it, TripDetailTabs.MEMBERS)) },
-            onOpenSettlements = { navController.navigate(TripDetailRoute(it, TripDetailTabs.EXPENSE)) },
+            onOpenExpense = { trip, expense -> navController.navigate(ExpenseDetailDestination(trip, expense)) },
+            onOpenPlace = { trip, place -> navController.navigate(PlaceDetailDestination(trip, place)) },
+            onOpenMembers = { navController.navigate(TripDetailDestination(it, TripDetailTabs.MEMBERS)) },
+            onOpenSettlements = { navController.navigate(TripDetailDestination(it, TripDetailTabs.EXPENSE)) },
         )
-        statsGraph(c.statsDeps, onOpenTripStats = { navController.navigate(ExpenseStatsRoute(it)) })
+        statsGraph(c.statsDeps, onOpenTripStats = { navController.navigate(ExpenseStatsDestination(it)) })
         settingsGraph(
             navController = navController,
             deps = c.settingsDeps,
-            onUpgradeAccount = { navController.navigate(SignInRoute(upgrade = true)) },
-            onSignedOut = { navController.navigate(OnboardingRoute()) { popUpTo(navController.graph.id) { inclusive = true } } },
+            onUpgradeAccount = { navController.navigate(SignInDestination(upgrade = true)) },
+            onSignedOut = { navController.navigate(OnboardingDestination()) { popUpTo(navController.graph.id) { inclusive = true } } },
             onLanguageChanged = { tag -> AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag)) },
         )
         syncGraph(navController, c.syncDeps, onEditRejected = { tripId, entity, entityId ->
             when (entity) {
-                SyncEntity.EXPENSE -> navController.navigate(ExpenseFormRoute(tripId, expenseId = entityId))
-                SyncEntity.PLACE -> navController.navigate(PlaceFormRoute(tripId, placeId = entityId))
+                SyncEntity.EXPENSE -> navController.navigate(ExpenseFormDestination(tripId, expenseId = entityId))
+                SyncEntity.PLACE -> navController.navigate(PlaceFormDestination(tripId, placeId = entityId))
                 // Votes and favourites have no form: SCR-025 only offers "Huỷ" for them.
                 SyncEntity.PLACE_VOTE, SyncEntity.TRIP_FAVORITE -> Unit
             }

@@ -1,54 +1,105 @@
 package com.capybanana.tripbunch.trip.data
 
-import com.capybanana.tripbunch.core.model.CurrencyCode
+import com.capybanana.tripbunch.core.database.AppDatabase
+import com.capybanana.tripbunch.core.database.TripEntity
+import com.capybanana.tripbunch.core.model.SyncStatus
 import com.capybanana.tripbunch.core.model.TripId
-import com.capybanana.tripbunch.trip.domain.InviteLinkParser
+import com.capybanana.tripbunch.core.network.Network
+import com.capybanana.tripbunch.core.network.generated.apis.JoinApi
+import com.capybanana.tripbunch.core.network.generated.apis.MembersApi
+import com.capybanana.tripbunch.core.network.generated.apis.TripsApi
+import com.capybanana.tripbunch.core.network.generated.models.FxReference as ApiFxReference
+import com.capybanana.tripbunch.core.network.generated.models.Trip as ApiTrip
+import com.capybanana.tripbunch.core.sync.SyncEngine
 import com.capybanana.tripbunch.trip.domain.JoinRepository
 import com.capybanana.tripbunch.trip.domain.MemberRepository
 import com.capybanana.tripbunch.trip.domain.TripRepository
-import com.capybanana.tripbunch.trip.domain.model.FxRate
 import com.capybanana.tripbunch.trip.domain.model.JoinRequest
-import com.capybanana.tripbunch.trip.domain.model.Member
-import com.capybanana.tripbunch.trip.domain.model.MyJoinRequest
-import com.capybanana.tripbunch.trip.domain.model.Trip
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.Clock
+import kotlinx.datetime.LocalDate
 
 /**
- * ponytail: shared in-memory tables standing in for Room `trips`, `trip_members`, `trip_fx_rates`
- * and the online-only join request endpoints. Lost on process death; swap for :core:database + :core:network.
+ * Trip data on Room (source of truth for reads, LOCAL_DATA_MODEL) + the generated API for online-only writes.
+ * Join requests and the FX reference table are not mirrored in Room (not in LOCAL_DATA_MODEL §3): memory, online.
  */
-internal class TripStore(val clock: Clock, val inviteLinks: InviteLinkParser, debugSamples: Boolean = false) {
-    val trips = MutableStateFlow(TripSeed.trips(clock, inviteLinks, debugSamples))
-    val members = MutableStateFlow(TripSeed.members(debugSamples))
-    val joinRequests = MutableStateFlow(TripSeed.joinRequests(clock, debugSamples))
-    val fxRates = MutableStateFlow<Map<TripId, List<FxRate>>>(TripSeed.fxRates())
-    val myJoinRequests = MutableStateFlow<Map<String, MyJoinRequest>>(emptyMap())
+internal class TripStore(val network: Network, val db: AppDatabase, val engine: SyncEngine, val clock: Clock) {
+    val tripsApi = network.api(::TripsApi)
+    val membersApi = network.api(::MembersApi)
+    val joinApi = network.api(::JoinApi)
+    val dao = db.trips()
 
-    fun membersOf(tripId: TripId): List<Member> = members.value.filter { it.tripId == tripId }
+    val joinRequests = MutableStateFlow<Map<TripId, List<JoinRequest>>>(emptyMap())
+    var fxReference: Pair<LocalDate, ApiFxReference>? = null
 
-    fun trip(tripId: TripId): Trip? = trips.value.firstOrNull { it.id == tripId }
+    /** Signed-in user id, for Member.isMe. */
+    val me: Flow<String?> = network.session.session.map { it?.user?.id?.toString() }.distinctUntilChanged()
 
-    fun requestsOf(tripId: TripId): List<JoinRequest> = joinRequests.value.filter { it.tripId == tripId }
+    suspend fun meNow(): String? = me.first()
+
+    /**
+     * A Trip payload from the server (LOCAL_DATA_MODEL §2): the whole row when newer (or [own] 2xx response), else only
+     * the viewer columns (member_count, member_preview, my_*, favourite). A favourite toggle still in the outbox wins.
+     */
+    suspend fun putServerTrip(api: ApiTrip, own: Boolean) {
+        val local = dao.trip(api.id.toString())
+        val server = api.toEntity(local)
+        var row = if (own || local == null || api.version > local.version) {
+            server
+        } else {
+            local.copy(
+                memberCount = server.memberCount,
+                memberPreview = server.memberPreview,
+                myMemberId = server.myMemberId,
+                myRole = server.myRole,
+                isFavorite = server.isFavorite,
+                favoritedAt = server.favoritedAt,
+            )
+        }
+        if (local != null && db.outbox().count(local.id, FAVORITE) > 0) {
+            row = row.copy(isFavorite = local.isFavorite, favoritedAt = local.favoritedAt)
+        }
+        dao.upsertTrip(row)
+    }
+
+    /** `trip_favorite` rows in the outbox → the favourite badge of each trip (FR-SYNC-05). */
+    val favoriteSync: Flow<Map<String, SyncStatus>> = db.outbox().observeAll().map { rows ->
+        rows.filter { it.entity == FAVORITE }.groupBy { it.tripId }.mapValues { (_, list) ->
+            if (list.any { it.status == "rejected" }) SyncStatus.REJECTED else SyncStatus.PENDING
+        }
+    }
+
+    /** Local facts the API Trip lacks: favourite outbox state, trips with expenses (base currency locked, FR-TRIP-03). */
+    val local: Flow<LocalTripState> = combine(favoriteSync, db.expenses().observeTripsWithExpenses()) { favorite, withExpenses ->
+        LocalTripState(favorite, withExpenses.toSet())
+    }
+
+    fun TripEntity.domain(state: LocalTripState) = toDomain(state.favorite[id] ?: SyncStatus.SYNCED, id in state.withExpenses)
 
     companion object {
-        const val WRITE_DELAY = 400L
-        val REFERENCE_RATES = mapOf(
-            CurrencyCode("USD") to "25380",
-            CurrencyCode("EUR") to "27500",
-            CurrencyCode("THB") to "718",
-            CurrencyCode("JPY") to "170",
-        )
+        const val FAVORITE = "trip_favorite"
     }
 }
 
-/** Public builder: one store behind the three trip-domain repositories. */
+internal data class LocalTripState(val favorite: Map<String, SyncStatus> = emptyMap(), val withExpenses: Set<String> = emptySet())
+
+/** Public builder: one store behind the three trip-domain repositories, plugged into the sync engine. */
 class TripData internal constructor(store: TripStore) {
-    val trips: TripRepository = InMemoryTripRepository(store)
-    val members: MemberRepository = InMemoryMemberRepository(store)
-    val join: JoinRepository = InMemoryJoinRepository(store)
+    val trips: TripRepository = RoomTripRepository(store)
+    val members: MemberRepository = RoomMemberRepository(store)
+    val join: JoinRepository = NetworkJoinRepository(store)
+
+    init {
+        val sync = TripSync(store)
+        store.engine.register(sync)
+        store.engine.tripIndex = sync::refreshIndex
+    }
 }
 
-/** [debugSamples]: debug builds only, extra long sample trips (see [TripSeed.trips]). */
-fun tripData(inviteLinks: InviteLinkParser, clock: Clock = Clock.System, debugSamples: Boolean = false): TripData =
-    TripData(TripStore(clock, inviteLinks, debugSamples))
+fun tripData(network: Network, db: AppDatabase, engine: SyncEngine, clock: Clock = Clock.System): TripData =
+    TripData(TripStore(network, db, engine, clock))

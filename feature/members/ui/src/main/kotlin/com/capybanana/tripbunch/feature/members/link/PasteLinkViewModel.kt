@@ -1,8 +1,8 @@
 package com.capybanana.tripbunch.feature.members.link
 
+import com.capybanana.tripbunch.trip.domain.InviteLinkParser
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.capybanana.tripbunch.feature.members.navigation.MembersDeps
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,16 +13,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** SCR-031 link mode: parse on every change, report bad format only after paste / blur. No API call here. */
-internal class PasteLinkViewModel(private val deps: MembersDeps) : ViewModel() {
+internal class PasteLinkViewModel(private val inviteLinks: InviteLinkParser, private val connectivity: Flow<Boolean>) : ViewModel() {
 
     private val mutableState = MutableStateFlow(PasteLinkUiState())
     val state: StateFlow<PasteLinkUiState> = mutableState.asStateFlow()
-    private val effectChannel = Channel<PasteLinkEffect>(Channel.BUFFERED)
-    val effects: Flow<PasteLinkEffect> = effectChannel.receiveAsFlow()
+    private val effectChannel = Channel<PasteLinkUiEffect>(Channel.BUFFERED)
+    val effects: Flow<PasteLinkUiEffect> = effectChannel.receiveAsFlow()
 
     init {
         viewModelScope.launch {
-            deps.connectivity.collect { online -> mutableState.update { it.copy(isOnline = online, showOffline = it.showOffline && !online) } }
+            connectivity.collect { online -> mutableState.update { it.copy(isOnline = online, showOffline = it.showOffline && !online) } }
         }
     }
 
@@ -40,13 +40,13 @@ internal class PasteLinkViewModel(private val deps: MembersDeps) : ViewModel() {
             PasteLinkIntent.Continue -> {
                 val s = mutableState.value
                 val token = s.token ?: return
-                if (s.isOnline) effectChannel.trySend(PasteLinkEffect.OpenJoin(token)) else mutableState.update { it.copy(showOffline = true) }
+                if (s.isOnline) effectChannel.trySend(PasteLinkUiEffect.OpenJoin(token)) else mutableState.update { it.copy(showOffline = true) }
             }
         }
     }
 
     private fun setInput(text: String, revealError: Boolean) {
-        val token = deps.inviteLinks.parse(text)
+        val token = inviteLinks.parse(text)
         mutableState.update {
             it.copy(
                 input = text,

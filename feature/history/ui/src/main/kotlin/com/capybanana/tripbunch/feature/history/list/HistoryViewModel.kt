@@ -1,11 +1,13 @@
 package com.capybanana.tripbunch.feature.history.list
 
+import kotlinx.coroutines.flow.map
+import com.capybanana.tripbunch.history.domain.LoadHistoryPageUseCase
+import com.capybanana.tripbunch.trip.domain.ObserveTripMembersUseCase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.core.model.AppException
 import com.capybanana.tripbunch.core.model.ErrorCode
 import com.capybanana.tripbunch.core.model.TripId
-import com.capybanana.tripbunch.feature.history.navigation.HistoryDeps
 import com.capybanana.tripbunch.history.domain.model.HistoryFilter
 import com.capybanana.tripbunch.history.domain.model.HistoryRow
 import kotlinx.coroutines.Job
@@ -14,7 +16,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -23,12 +24,17 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.coroutines.cancellation.CancellationException
 
 /** SCR-020: online cursor pages, grouped by day in the trip time zone; loaded on open and on filter change. */
-internal class HistoryViewModel(private val tripId: TripId, private val deps: HistoryDeps) : ViewModel() {
+internal class HistoryViewModel(
+    private val tripId: TripId,
+    observeTripMembers: ObserveTripMembersUseCase,
+    private val loadHistoryPage: LoadHistoryPageUseCase,
+    connectivity: Flow<Boolean>,
+) : ViewModel() {
 
     private val mutableState = MutableStateFlow(HistoryUiState())
     val state: StateFlow<HistoryUiState> = mutableState.asStateFlow()
-    private val effectChannel = Channel<HistoryEffect>(Channel.BUFFERED)
-    val effects: Flow<HistoryEffect> = effectChannel.receiveAsFlow()
+    private val effectChannel = Channel<HistoryUiEffect>(Channel.BUFFERED)
+    val effects: Flow<HistoryUiEffect> = effectChannel.receiveAsFlow()
 
     /** Rows of every loaded page, in server order. */
     private var rows: List<HistoryRow> = emptyList()
@@ -36,7 +42,7 @@ internal class HistoryViewModel(private val tripId: TripId, private val deps: Hi
 
     init {
         viewModelScope.launch {
-            combine(deps.tripRepository.observeTrip(tripId).filterNotNull(), deps.memberRepository.observeMembers(tripId)) { trip, members ->
+            observeTripMembers(tripId).filterNotNull().map { (trip, members) ->
                 trip.timeZone to members.map { HistoryActorOption(it.id, it.displayName) }
             }.collect { (zone, actors) ->
                 val changed = zone != mutableState.value.timeZone
@@ -45,7 +51,7 @@ internal class HistoryViewModel(private val tripId: TripId, private val deps: Hi
             }
         }
         viewModelScope.launch {
-            deps.connectivity.collect { online ->
+            connectivity.collect { online ->
                 val cameBack = online && !mutableState.value.isOnline
                 mutableState.update { it.copy(isOnline = online) }
                 // Back online: reload automatically (no "Thử lại" needed, E6/E7 rules).
@@ -70,7 +76,7 @@ internal class HistoryViewModel(private val tripId: TripId, private val deps: Hi
             is HistoryIntent.ToggleGroup -> mutableState.update {
                 it.copy(expanded = if (intent.eventId in it.expanded) it.expanded - intent.eventId else it.expanded + intent.eventId)
             }
-            is HistoryIntent.Open -> if (intent.target.isOpenable) effectChannel.trySend(HistoryEffect.Open(intent.target))
+            is HistoryIntent.Open -> if (intent.target.isOpenable) effectChannel.trySend(HistoryUiEffect.Open(intent.target))
         }
     }
 
@@ -79,7 +85,7 @@ internal class HistoryViewModel(private val tripId: TripId, private val deps: Hi
         mutableState.update { it.copy(isLoading = true, error = null, filter = filter, loadMoreError = null) }
         loadJob = viewModelScope.launch {
             try {
-                val page = deps.loadHistoryPage(tripId, filter, cursor = null)
+                val page = loadHistoryPage(tripId, filter, cursor = null)
                 rows = page.rows
                 mutableState.update { it.copy(isLoading = false, nextCursor = page.nextCursor, isStale = page.isStale) }
                 regroup()
@@ -105,7 +111,7 @@ internal class HistoryViewModel(private val tripId: TripId, private val deps: Hi
         mutableState.update { it.copy(isLoadingMore = true, loadMoreError = null) }
         viewModelScope.launch {
             try {
-                val page = deps.loadHistoryPage(tripId, s.filter, cursor)
+                val page = loadHistoryPage(tripId, s.filter, cursor)
                 rows = rows + page.rows
                 mutableState.update { it.copy(isLoadingMore = false, nextCursor = page.nextCursor) }
                 regroup()

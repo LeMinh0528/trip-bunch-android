@@ -8,5 +8,6 @@ android {
 
 dependencies {
     api(project(":feature:user:domain"))
+    implementation(project(":core:network"))
 
 }

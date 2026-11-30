@@ -1,5 +1,6 @@
 package com.capybanana.tripbunch.feature.stats.overview
 
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.WindowInsets
 import com.capybanana.tripbunch.designsystem.component.navBarClearance
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +15,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -22,8 +22,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.capybanana.tripbunch.core.model.ErrorCode
 import com.capybanana.tripbunch.designsystem.R
+import com.capybanana.tripbunch.designsystem.text.e3Res
 import com.capybanana.tripbunch.designsystem.component.BandSegmentedControl
 import com.capybanana.tripbunch.designsystem.component.BrandRootHeader
 import com.capybanana.tripbunch.designsystem.component.CategoryMeterRow
@@ -37,7 +37,6 @@ import com.capybanana.tripbunch.designsystem.component.TripScaffold
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
 import com.capybanana.tripbunch.designsystem.component.showActionMessage
 import com.capybanana.tripbunch.designsystem.format.formatTime
-import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
@@ -69,14 +68,10 @@ internal fun SpendingOverviewRoute(deps: StatsDeps, onOpenTripStats: (String) ->
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
             when (effect) {
-                is SpendingOverviewEffect.OpenTripStats -> onOpenTripStats(effect.tripId)
-                is SpendingOverviewEffect.PeriodLoadFailed -> {
+                is SpendingOverviewUiEffect.OpenTripStats -> onOpenTripStats(effect.tripId)
+                is SpendingOverviewUiEffect.PeriodLoadFailed -> {
                     val what = context.getString(R.string.spo_err_period, periodPhrase(context, effect.period, effect.start, effect.end, state.today))
-                    val message = when (effect.code) {
-                        ErrorCode.NETWORK -> context.getString(R.string.err_e3_network, what)
-                        ErrorCode.RATE_LIMITED -> context.getString(R.string.err_e3_rate_limited, what)
-                        else -> context.getString(R.string.err_e3_server, what)
-                    }
+                    val message = context.getString(effect.code.e3Res(), what)
                     if (snackbar.showActionMessage(message, context.getString(R.string.action_retry))) {
                         viewModel.onIntent(SpendingOverviewIntent.PeriodSelected(effect.period))
                     }
@@ -206,8 +201,7 @@ private fun LazyListScope.overviewSections(state: SpendingOverviewUiState, onInt
             Panel { categories.forEach { CategoryMeterRow(it.category, it.amount, it.percent) } }
         }
     }
-    // Trips of every currency, newest first; each row is in its trip's own base currency (FR-EXP-25).
-    val trips = overview.currencies.flatMap { it.trips }.sortedByDescending { it.startDate }
+    val trips = state.trips
     item(key = "trip-header") {
         SectionHeader(stringResource(R.string.spo_by_trip)) {
             // "0 chuyến" too (FR-13).

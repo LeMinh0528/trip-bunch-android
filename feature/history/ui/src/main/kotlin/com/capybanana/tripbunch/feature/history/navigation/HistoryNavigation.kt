@@ -4,19 +4,17 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import com.capybanana.tripbunch.feature.history.list.TripHistoryRoute
+import com.capybanana.tripbunch.feature.history.list.HistoryRoute
 import com.capybanana.tripbunch.history.domain.LoadHistoryPageUseCase
-import com.capybanana.tripbunch.trip.domain.MemberRepository
-import com.capybanana.tripbunch.trip.domain.TripRepository
+import com.capybanana.tripbunch.trip.domain.ObserveTripMembersUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
 /** SCR-020, opened from the trip "⋯" menu. */
-@Serializable data class HistoryRoute(val tripId: String)
+@Serializable data class HistoryDestination(val tripId: String)
 
 class HistoryDeps(
-    val tripRepository: TripRepository,
-    val memberRepository: MemberRepository,
+    val observeTripMembers: ObserveTripMembersUseCase,
     val loadHistoryPage: LoadHistoryPageUseCase,
     val connectivity: Flow<Boolean>,
 )
@@ -29,9 +27,9 @@ fun NavGraphBuilder.historyGraph(
     onOpenMembers: (tripId: String) -> Unit,
     onOpenSettlements: (tripId: String) -> Unit,
 ) {
-    composable<HistoryRoute> { entry ->
-        val tripId = entry.toRoute<HistoryRoute>().tripId
-        TripHistoryRoute(
+    composable<HistoryDestination> { entry ->
+        val tripId = entry.toRoute<HistoryDestination>().tripId
+        HistoryRoute(
             tripId = tripId,
             deps = deps,
             onBack = { navController.popBackStack() },

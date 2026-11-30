@@ -1,5 +1,9 @@
 package com.capybanana.tripbunch.trip.domain
 
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.Flow
+import com.capybanana.tripbunch.trip.domain.model.Member
+import com.capybanana.tripbunch.trip.domain.model.Trip
 import com.capybanana.tripbunch.core.model.AppException
 import com.capybanana.tripbunch.core.model.ErrorCode
 import com.capybanana.tripbunch.core.model.JoinRequestId
@@ -66,4 +70,15 @@ class SendJoinRequestUseCase(private val repository: JoinRepository) {
 
 class CancelJoinRequestUseCase(private val repository: JoinRepository) {
     suspend operator fun invoke(requestId: JoinRequestId) = repository.cancelRequest(requestId)
+}
+
+/** A trip with every member row (left members included, for names on old expenses / history). */
+data class TripMembers(val trip: Trip, val members: List<Member>) {
+    val activeMembers: List<Member> get() = members.filter { it.isActive }
+}
+
+/** Read model for screens that show a trip together with its members. Null while the trip is missing (deleted, left). */
+class ObserveTripMembersUseCase(private val trips: TripRepository, private val members: MemberRepository) {
+    operator fun invoke(tripId: TripId): Flow<TripMembers?> =
+        combine(trips.observeTrip(tripId), members.observeMembers(tripId)) { trip, list -> trip?.let { TripMembers(it, list) } }
 }

@@ -27,7 +27,6 @@ internal data class TripListUiState(
     val past: List<TripListItem> = emptyList(),
     val favorites: List<TripListItem> = emptyList(),
     val archived: List<TripListItem> = emptyList(),
-    val isMenuOpen: Boolean = false,
 ) {
     /** No trip at all: the "Tất cả" tab shows the create / join empty state and no FAB. */
     val hasNoTrips: Boolean get() = ongoing.isEmpty() && upcoming.isEmpty() && past.isEmpty() && archived.isEmpty()
@@ -39,8 +38,6 @@ internal sealed interface TripListIntent {
     data class OpenTrip(val tripId: TripId) : TripListIntent
     data class ToggleFavorite(val trip: Trip) : TripListIntent
     data class UndoUnfavorite(val tripId: TripId) : TripListIntent
-    data object OpenMenu : TripListIntent
-    data object CloseMenu : TripListIntent
     data object CreateTrip : TripListIntent
     data object JoinByScan : TripListIntent
     data object JoinByLink : TripListIntent
@@ -48,12 +45,12 @@ internal sealed interface TripListIntent {
     data object UpgradeAccount : TripListIntent
 }
 
-internal sealed interface TripListEffect {
-    data class OpenTrip(val tripId: TripId) : TripListEffect
-    data object OpenCreate : TripListEffect
-    data object OpenJoinScan : TripListEffect
-    data object OpenJoinLink : TripListEffect
-    data object OpenCalendar : TripListEffect
-    data object OpenUpgrade : TripListEffect
-    data class Unfavorited(val tripId: TripId) : TripListEffect
+internal sealed interface TripListUiEffect {
+    data class OpenTrip(val tripId: TripId) : TripListUiEffect
+    data object OpenCreate : TripListUiEffect
+    data object OpenJoinScan : TripListUiEffect
+    data object OpenJoinLink : TripListUiEffect
+    data object OpenCalendar : TripListUiEffect
+    data object OpenUpgrade : TripListUiEffect
+    data class Unfavorited(val tripId: TripId) : TripListUiEffect
 }

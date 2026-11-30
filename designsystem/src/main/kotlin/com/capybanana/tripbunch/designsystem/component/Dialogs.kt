@@ -1,10 +1,11 @@
 package com.capybanana.tripbunch.designsystem.component
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -17,10 +18,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -194,8 +193,6 @@ fun TripDialog(
  */
 enum class DialogArt(@DrawableRes val image: Int, val tone: IconTileTone?) {
     Discard(R.drawable.dialog_discard, IconTileTone.Danger),
-    Balance(R.drawable.dialog_balance, null),
-    TripChanged(R.drawable.dialog_trip_changed, null),
 }
 
 /** 52dp white tile, 16dp corners, small teal-tinted shadow, 26dp glyph in the dialog kind colour. */

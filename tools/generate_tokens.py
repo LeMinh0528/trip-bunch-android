@@ -5,7 +5,7 @@ Usage: python3 tools/generate_tokens.py <path/to/tokens.json>
        python3 tools/generate_tokens.py --check   (self-check of the CSS shadow / easing parsers)
 
 Schema 0.5.0 (Material Design 3): color.light / color.dark (M3 roles + success / warning / headerBand / contentTray /
-card / inverseError; a null value is skipped), color.trip (+ dark overrides), color.hue (light + dark container / on
+card / inverseError; a null value is skipped), color.onboarding / rootHeader / snackbar (+ snackbar shadow), color.trip (+ dark overrides), color.hue (light + dark container / on
 pairs), typography (M3 roles, tracking in sp; a negative tracking is the figure tracking in em), shape (+ custom),
 elevation (CSS box-shadow strings → ShadowToken layers, + elevation.dark), stateLayer, spacing, size, motion
 (easing, duration, stagger, loop, snackbar timeouts, spring), assets.tripIcons (sizes, mixes), adaptation, platform.
@@ -139,11 +139,14 @@ def main(source: Path):
             out.append(f"        val {key}OnDark = {color(value['dark']['on'])}")
     out.append("    }")
 
-    for group, obj in (("onboarding", "Onboarding"), ("rootHeader", "RootHeader")):
+    for group, obj in (("onboarding", "Onboarding"), ("rootHeader", "RootHeader"), ("snackbar", "Snackbar")):
         out.append(f"    object {obj} {{")
         for mode in ("light", "dark"):
             for key, value in t["color"][group][mode].items():
                 out.append(f"        val {key}{'' if mode == 'light' else 'Dark'} = {color(value)}")
+        shadow = t["color"][group].get("derived", {}).get("shadow")
+        if isinstance(shadow, str) and shadow_layers(shadow):  # snackbar: CSS box-shadow in `derived.shadow`
+            out.append(f"        val shadow = listOf({', '.join(shadow_layers(shadow))})")
         out.append("    }")
 
     out.append("    object Type {")

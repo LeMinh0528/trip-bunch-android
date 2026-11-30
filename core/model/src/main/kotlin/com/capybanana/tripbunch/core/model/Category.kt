@@ -36,6 +36,9 @@ enum class Category(val key: String, val group: CategoryGroup) {
 
     companion object {
         val DEFAULT = FOOD
+
+        /** Default tiles of the one-row category field (SCR-007 / SCR-011). */
+        val QUICK_ROW = listOf(FOOD, DRINKS, STAY, TRANSPORT)
         fun fromKey(key: String): Category = entries.firstOrNull { it.key == key } ?: OTHER
     }
 }

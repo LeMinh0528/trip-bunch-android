@@ -1,14 +1,16 @@
 package com.capybanana.tripbunch.feature.expense.detail
 
+import com.capybanana.tripbunch.expense.domain.ExpensePermissions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.core.model.ExpenseId
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.designsystem.R
-import com.capybanana.tripbunch.feature.expense.common.UiText
-import com.capybanana.tripbunch.feature.expense.common.errorCode
-import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDeps
-import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDetailRoute
+import com.capybanana.tripbunch.designsystem.text.UiText
+import com.capybanana.tripbunch.expense.domain.DeleteExpenseUseCase
+import com.capybanana.tripbunch.expense.domain.ExpenseRepository
+import com.capybanana.tripbunch.trip.domain.ObserveTripMembersUseCase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,9 +22,14 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal class ExpenseDetailViewModel(route: ExpenseDetailRoute, private val deps: ExpenseDeps) : ViewModel() {
-    private val tripId = TripId(route.tripId)
-    private val expenseId = ExpenseId(route.expenseId)
+internal class ExpenseDetailViewModel(
+    private val tripId: TripId,
+    private val expenseId: ExpenseId,
+    private val expenseRepository: ExpenseRepository,
+    observeTripMembers: ObserveTripMembersUseCase,
+    private val deleteExpense: DeleteExpenseUseCase,
+    connectivity: Flow<Boolean>,
+) : ViewModel() {
     private val mutableState = MutableStateFlow(ExpenseDetailUiState())
     val state: StateFlow<ExpenseDetailUiState> = mutableState.asStateFlow()
     private val effects = Channel<ExpenseDetailUiEffect>(Channel.BUFFERED)
@@ -31,20 +38,25 @@ internal class ExpenseDetailViewModel(route: ExpenseDetailRoute, private val dep
 
     init {
         viewModelScope.launch {
-            combine(
-                deps.expenseRepository.observeExpense(expenseId),
-                deps.tripRepository.observeTrip(tripId),
-                deps.memberRepository.observeMembers(tripId),
-            ) { expense, trip, members -> Triple(expense, trip, members) }
+            combine(expenseRepository.observeExpense(expenseId), observeTripMembers(tripId)) { expense, tripMembers ->
+                Triple(expense, tripMembers?.trip, tripMembers?.members.orEmpty())
+            }
                 .collect { (expense, trip, members) ->
                     mutableState.update {
                         // Our own delete navigates away; do not flash the "deleted" error meanwhile.
-                        if (expense == null && it.deleting) it else it.copy(loading = false, deleted = expense == null, expense = expense, trip = trip, members = members)
+                        if (expense == null && it.deleting) it else it.copy(
+                            loading = false,
+                            deleted = expense == null,
+                            expense = expense,
+                            trip = trip,
+                            members = members,
+                            canEdit = expense != null && trip != null && ExpensePermissions.of(trip).canEdit(expense, trip, members),
+                        )
                     }
                 }
         }
         viewModelScope.launch {
-            combine(deps.connectivity, retryRevisions) { online, _ -> online }.collectLatest { online -> loadRevisions(online) }
+            combine(connectivity, retryRevisions) { online, _ -> online }.collectLatest { online -> loadRevisions(online) }
         }
     }
 
@@ -55,9 +67,10 @@ internal class ExpenseDetailViewModel(route: ExpenseDetailRoute, private val dep
         }
         mutableState.update { it.copy(revisions = RevisionsState.Loading) }
         val result = try {
-            RevisionsState.Loaded(deps.expenseRepository.getRevisions(expenseId))
+            RevisionsState.Loaded(expenseRepository.getRevisions(expenseId))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            e.errorCode()
             RevisionsState.Error
         }
         mutableState.update { it.copy(revisions = result) }
@@ -76,10 +89,11 @@ internal class ExpenseDetailViewModel(route: ExpenseDetailRoute, private val dep
         viewModelScope.launch {
             mutableState.update { it.copy(deleting = true) }
             try {
-                deps.deleteExpense(expenseId)
+                deleteExpense(expenseId)
                 effects.send(ExpenseDetailUiEffect.Deleted)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.errorCode()
                 mutableState.update { it.copy(deleting = false) }
                 effects.send(ExpenseDetailUiEffect.ShowError(UiText(R.string.err_local_write_failed)))
             }

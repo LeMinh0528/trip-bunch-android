@@ -38,11 +38,9 @@ import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.designsystem.theme.labelRes
 
-/** Default tiles of the one-row picker; the selected category always moves to the first tile. */
-val DefaultCategoryRow = listOf(Category.FOOD, Category.DRINKS, Category.STAY, Category.TRANSPORT)
-
 /**
  * Category field of SCR-007 / SCR-011: label "Danh mục" + "Tất cả ›", then 4 tiles. Required, default Đồ ăn.
+ * The selected category always moves to the first tile, followed by [defaults].
  */
 @Composable
 fun CategoryField(
@@ -51,7 +49,7 @@ fun CategoryField(
     onSeeAll: () -> Unit,
     label: String,
     modifier: Modifier = Modifier,
-    defaults: List<Category> = DefaultCategoryRow,
+    defaults: List<Category> = Category.QUICK_ROW,
 ) {
     val tiles = (listOf(selected) + defaults.filter { it != selected }).take(TILES)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {

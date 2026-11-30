@@ -1,8 +1,16 @@
 package com.capybanana.tripbunch.feature.trips.form
 
+import com.capybanana.tripbunch.feature.trips.form.components.DateChangeDialog
+import com.capybanana.tripbunch.feature.trips.form.components.FormSheets
+import com.capybanana.tripbunch.feature.trips.navigation.TripFormDestination
+import com.capybanana.tripbunch.feature.trips.common.deviceWeekStart
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.capybanana.tripbunch.feature.trips.navigation.TripsDeps
+import androidx.compose.runtime.getValue
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,30 +24,25 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.ContentTray
-import com.capybanana.tripbunch.designsystem.component.CurrencyPickerSheet
 import com.capybanana.tripbunch.designsystem.component.DiscardDialog
 import com.capybanana.tripbunch.designsystem.component.ErrorState
 import com.capybanana.tripbunch.designsystem.component.FieldLabel
 import com.capybanana.tripbunch.designsystem.component.FooterBar
-import com.capybanana.tripbunch.designsystem.component.IconTileTone
 import com.capybanana.tripbunch.designsystem.component.LoadingState
 import com.capybanana.tripbunch.designsystem.component.OfflineNote
 import com.capybanana.tripbunch.designsystem.component.SelectField
 import com.capybanana.tripbunch.designsystem.component.SoftPanel
 import com.capybanana.tripbunch.designsystem.component.StateAction
 import com.capybanana.tripbunch.designsystem.component.TopBarNavigation
-import com.capybanana.tripbunch.designsystem.component.TripDialog
 import com.capybanana.tripbunch.designsystem.component.TripButton
 import com.capybanana.tripbunch.designsystem.component.TripButtonSize
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
@@ -52,31 +55,33 @@ import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
-import com.capybanana.tripbunch.feature.trips.common.resolve
-import com.capybanana.tripbunch.feature.trips.form.components.DateRangeSheet
 import com.capybanana.tripbunch.feature.trips.form.components.IconPickerRow
-import com.capybanana.tripbunch.feature.trips.form.components.IconPickerSheet
 import com.capybanana.tripbunch.feature.trips.form.components.MembersSection
 import com.capybanana.tripbunch.feature.trips.form.components.PreviewData
-import com.capybanana.tripbunch.feature.trips.form.components.TimeZonePickerSheet
+import com.capybanana.tripbunch.feature.trips.form.components.TripDatesFields
 import com.capybanana.tripbunch.feature.trips.form.components.TripDetailsSection
 import com.capybanana.tripbunch.trip.domain.TripRules
-import com.capybanana.tripbunch.trip.domain.model.DateChangeImpact
-import kotlinx.datetime.TimeZone
 
 @Composable
-internal fun TripFormRoute(viewModel: TripFormViewModel, onCreated: (TripId) -> Unit, onClose: () -> Unit) {
+internal fun TripFormRoute(destination: TripFormDestination, deps: TripsDeps, onCreated: (TripId) -> Unit, onClose: () -> Unit) {
+    val viewModel = viewModel {
+        TripFormViewModel(
+            destination.tripId?.let(::TripId), deps.tripRepository, deps.userRepository, deps.createTrip, deps.updateTrip,
+            deps.previewDateChange, deps.connectivity, deps.clock, deviceWeekStart(), destination.editDates,
+        )
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val locale = appLocale()
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is TripFormEffect.Created -> onCreated(effect.tripId)
+                is TripFormUiEffect.Created -> onCreated(effect.tripId)
                 // TODO(design): list places moved back to the Wishlist (`trf_moved_to_wishlist`) once the copy exists.
-                is TripFormEffect.Saved, TripFormEffect.Close -> onClose()
-                is TripFormEffect.Error -> snackbar.showActionMessage(effect.message.resolve(context))
-                TripFormEffect.BaseCurrencyLocked -> snackbar.showActionMessage(context.getString(R.string.trf_err_base_currency_locked))
+                is TripFormUiEffect.Saved, TripFormUiEffect.Close -> onClose()
+                is TripFormUiEffect.Error -> snackbar.showActionMessage(effect.message.resolve(context, locale))
+                TripFormUiEffect.BaseCurrencyLocked -> snackbar.showActionMessage(context.getString(R.string.trf_err_base_currency_locked))
             }
         }
     }
@@ -102,46 +107,47 @@ internal fun TripFormScreen(state: TripFormUiState, onIntent: (TripFormIntent) -
                         secondaryAction = StateAction(stringResource(R.string.action_back), { onIntent(TripFormIntent.Close) }),
                     )
                     else -> {
-                        Column(
-                            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(TripTheme.spacing.lg),
-                            verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
-                        ) {
-                            RequiredFields(state, onIntent)
-                            if (!state.isEdit) {
-                                MembersSection(
-                                    ownerName = state.ownerName,
-                                    placeholders = state.placeholders,
-                                    input = state.memberInput,
-                                    error = state.memberError,
-                                    onInputChange = { onIntent(TripFormIntent.MemberInputChanged(it)) },
-                                    onAdd = { onIntent(TripFormIntent.AddMember) },
-                                    onRemove = { onIntent(TripFormIntent.RemoveMember(it)) },
-                                )
+                        // Snackbar floats over the bottom of the form, just above the footer: it never pushes the button up.
+                        Box(Modifier.weight(1f)) {
+                            Column(
+                                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(TripTheme.spacing.lg),
+                                verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
+                            ) {
+                                RequiredFields(state, onIntent)
+                                if (!state.isEdit) {
+                                    MembersSection(
+                                        ownerName = state.ownerName,
+                                        placeholders = state.placeholders,
+                                        input = state.memberInput,
+                                        error = state.memberError,
+                                        onInputChange = { onIntent(TripFormIntent.MemberInputChanged(it)) },
+                                        onAdd = { onIntent(TripFormIntent.AddMember) },
+                                        onRemove = { onIntent(TripFormIntent.RemoveMember(it)) },
+                                    )
+                                }
+                                DetailsToggle(state.detailsExpanded, onClick = { onIntent(TripFormIntent.ToggleDetails) })
+                                AnimatedVisibility(state.detailsExpanded) {
+                                    TripDetailsSection(
+                                        title = state.title,
+                                        icon = state.icon,
+                                        color = state.color,
+                                        startDate = state.startDate,
+                                        endDate = state.endDate,
+                                        destination = state.destination,
+                                        timeZone = state.timeZone,
+                                        today = state.today,
+                                        enabled = !state.readOnly,
+                                        onPickTimeZone = if (state.isEdit) null else ({ onIntent(TripFormIntent.OpenSheet(TripFormSheet.TIME_ZONE)) }),
+                                        onColorSelect = { onIntent(TripFormIntent.ColorSelected(it)) },
+                                        onDestinationChange = { onIntent(TripFormIntent.DestinationChanged(it)) },
+                                    )
+                                }
                             }
-                            DetailsToggle(state.detailsExpanded, onClick = { onIntent(TripFormIntent.ToggleDetails) })
-                            AnimatedVisibility(state.detailsExpanded) {
-                                TripDetailsSection(
-                                    title = state.title,
-                                    icon = state.icon,
-                                    color = state.color,
-                                    startDate = state.startDate,
-                                    endDate = state.endDate,
-                                    destination = state.destination,
-                                    timeZone = state.timeZone,
-                                    today = state.today,
-                                    enabled = !state.readOnly,
-                                    datesEnabled = !state.readOnly && !state.datesLocked,
-                                    onPickDates = { onIntent(TripFormIntent.OpenSheet(TripFormSheet.DATES)) },
-                                    onPickTimeZone = if (state.isEdit) null else ({ onIntent(TripFormIntent.OpenSheet(TripFormSheet.TIME_ZONE)) }),
-                                    onColorSelect = { onIntent(TripFormIntent.ColorSelected(it)) },
-                                    onDestinationChange = { onIntent(TripFormIntent.DestinationChanged(it)) },
-                                )
-                            }
+                            TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                         }
                         if (!state.readOnly) SaveFooter(state, onIntent)
                     }
                 }
-                TripSnackbarHost(snackbar)
             }
         }
     }
@@ -156,33 +162,6 @@ internal fun TripFormScreen(state: TripFormUiState, onIntent: (TripFormIntent) -
         )
     }
     state.dateChange?.let { DateChangeDialog(it, onIntent) }
-}
-
-/** SCR-004: new dates drop trailing days that hold places; those places go to the Wishlist on "Lưu". */
-@Composable
-private fun DateChangeDialog(impact: DateChangeImpact, onIntent: (TripFormIntent) -> Unit) {
-    val count = impact.placesToWishlist
-    val cleared = impact.newDayCount == 0
-    TripDialog(
-        title = if (cleared) {
-            stringResource(R.string.trf_clear_dates_title)
-        } else {
-            pluralStringResource(R.plurals.trf_shrink_title, impact.newDayCount, impact.newDayCount)
-        },
-        text = if (cleared) {
-            pluralStringResource(R.plurals.trf_clear_dates_body, count, count)
-        } else {
-            pluralStringResource(
-                R.plurals.trf_shrink_body, count, count,
-                pluralStringResource(R.plurals.trf_shrink_body_dropped, impact.droppedDays, impact.droppedDays),
-            )
-        },
-        icon = TripIcons.Calendar,
-        iconTone = IconTileTone.Neutral,
-        onDismiss = { onIntent(TripFormIntent.CancelDateChange) },
-        confirm = StateAction(stringResource(R.string.action_save), { onIntent(TripFormIntent.ConfirmDateChange) }),
-        dismiss = StateAction(stringResource(R.string.action_cancel), { onIntent(TripFormIntent.CancelDateChange) }),
-    )
 }
 
 @Composable
@@ -211,6 +190,12 @@ private fun RequiredFields(state: TripFormUiState, onIntent: (TripFormIntent) ->
         singleLine = false,
         minLines = 3,
         enabled = editable,
+    )
+    TripDatesFields(
+        startDate = state.startDate,
+        endDate = state.endDate,
+        enabled = editable && !state.datesLocked,
+        onPickDates = { onIntent(TripFormIntent.OpenSheet(TripFormSheet.DATES)) },
     )
     val locale = appLocale()
     SelectField(
@@ -253,40 +238,6 @@ private fun SaveFooter(state: TripFormUiState, onIntent: (TripFormIntent) -> Uni
             size = TripButtonSize.Medium,
             modifier = Modifier.fillMaxWidth().padding(top = TripTheme.spacing.xs),
         )
-    }
-}
-
-@Composable
-private fun FormSheets(state: TripFormUiState, onIntent: (TripFormIntent) -> Unit) {
-    val close = { onIntent(TripFormIntent.CloseSheet) }
-    when (state.sheet) {
-        TripFormSheet.ICON -> IconPickerSheet(state.icon, state.color, { onIntent(TripFormIntent.IconSelected(it)) }, close)
-        TripFormSheet.CURRENCY -> CurrencyPickerSheet(
-            selected = state.baseCurrency,
-            onSelect = { onIntent(TripFormIntent.CurrencySelected(it)) },
-            onDismiss = close,
-            title = stringResource(R.string.trf_field_currency),
-            frequent = state.frequentCurrencies,
-        )
-        TripFormSheet.DATES -> {
-            val today = state.today ?: return
-            DateRangeSheet(
-                initialStart = state.startDate,
-                initialEnd = state.endDate,
-                minDate = state.minPickDate ?: today,
-                today = today,
-                weekStart = state.weekStart,
-                onDone = { start, end -> onIntent(TripFormIntent.DatesSelected(start, end)) },
-                onDismiss = close,
-            )
-        }
-        TripFormSheet.TIME_ZONE -> TimeZonePickerSheet(
-            selected = state.timeZone,
-            device = TimeZone.currentSystemDefault(),
-            onSelect = { onIntent(TripFormIntent.TimeZoneSelected(it)) },
-            onDismiss = close,
-        )
-        null -> Unit
     }
 }
 

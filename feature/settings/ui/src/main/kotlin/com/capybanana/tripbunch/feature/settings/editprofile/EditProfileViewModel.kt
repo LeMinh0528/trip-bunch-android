@@ -27,8 +27,8 @@ internal class EditProfileViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(EditProfileUiState())
     val state: StateFlow<EditProfileUiState> = _state.asStateFlow()
-    private val _effects = Channel<EditProfileEffect>(Channel.BUFFERED)
-    val effects: Flow<EditProfileEffect> = _effects.receiveAsFlow()
+    private val _effects = Channel<EditProfileUiEffect>(Channel.BUFFERED)
+    val effects: Flow<EditProfileUiEffect> = _effects.receiveAsFlow()
 
     init {
         connectivity.onEach { online -> _state.update { it.copy(isOnline = online) } }.launchIn(viewModelScope)
@@ -51,13 +51,13 @@ internal class EditProfileViewModel(
             // One over the limit so the "Tên tối đa 50 ký tự" error can show.
             is EditProfileIntent.NameChanged -> _state.update { it.copy(name = intent.text.take(DisplayNameRules.MAX_LENGTH + 1)) }
             EditProfileIntent.Save -> save()
-            EditProfileIntent.Close -> if (_state.value.isDirty) _state.update { it.copy(showDiscard = true) } else send(EditProfileEffect.Closed)
+            EditProfileIntent.Close -> if (_state.value.isDirty) _state.update { it.copy(showDiscard = true) } else send(EditProfileUiEffect.Closed)
             EditProfileIntent.KeepEditing -> _state.update { it.copy(showDiscard = false) }
             EditProfileIntent.Discard -> {
                 _state.update { it.copy(showDiscard = false) }
-                send(EditProfileEffect.Closed)
+                send(EditProfileUiEffect.Closed)
             }
-            EditProfileIntent.SignIn -> send(EditProfileEffect.OpenUpgrade)
+            EditProfileIntent.SignIn -> send(EditProfileUiEffect.OpenUpgrade)
         }
     }
 
@@ -68,20 +68,20 @@ internal class EditProfileViewModel(
         viewModelScope.launch {
             try {
                 updateDisplayName(s.name)
-                _effects.send(EditProfileEffect.Saved)
+                _effects.send(EditProfileUiEffect.Saved)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AppException) {
-                _effects.send(EditProfileEffect.SaveFailed(e.code))
+                _effects.send(EditProfileUiEffect.SaveFailed(e.code))
             } catch (e: Exception) {
-                _effects.send(EditProfileEffect.SaveFailed(null))
+                _effects.send(EditProfileUiEffect.SaveFailed(null))
             } finally {
                 _state.update { it.copy(isSaving = false) }
             }
         }
     }
 
-    private fun send(effect: EditProfileEffect) {
+    private fun send(effect: EditProfileUiEffect) {
         viewModelScope.launch { _effects.send(effect) }
     }
 }

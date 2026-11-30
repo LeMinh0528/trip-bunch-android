@@ -1,8 +1,9 @@
 package com.capybanana.tripbunch.feature.expense.stats
 
 import com.capybanana.tripbunch.core.model.ErrorCode
+import com.capybanana.tripbunch.expense.domain.DailySpending
 import com.capybanana.tripbunch.expense.domain.model.ExpenseStats
-import com.capybanana.tripbunch.feature.expense.common.UiText
+import com.capybanana.tripbunch.designsystem.text.UiText
 import com.capybanana.tripbunch.itinerary.domain.PlannedBudget
 import com.capybanana.tripbunch.settlement.domain.CsvLabels
 import com.capybanana.tripbunch.settlement.domain.TripMoney
@@ -26,6 +27,8 @@ internal data class ExpenseStatsUiState(
     val money: TripMoney? = null,
     val budget: PlannedBudget? = null,
     val chart: ChartState = ChartState.Loading,
+    /** "Theo ngày" bars + average, from [chart] and the trip dates. */
+    val daily: DailySpending? = null,
     val pdf: PdfState = PdfState.Idle,
     val isOnline: Boolean = true,
 )

@@ -8,5 +8,8 @@ android {
 
 dependencies {
     api(project(":feature:history:domain"))
-
+    implementation(project(":core:network"))
+    implementation(project(":core:database"))
+    implementation(libs.kotlinx.serialization.json)
+    testImplementation(libs.kotlin.test)
 }

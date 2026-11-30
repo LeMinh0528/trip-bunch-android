@@ -1,14 +1,14 @@
 package com.capybanana.tripbunch.feature.itinerary.placeform
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -67,6 +67,7 @@ internal fun PlaceFormSheets(state: PlaceFormUiState, onIntent: (PlaceFormIntent
         is PlaceFormSheet.Currency -> CurrencyPickerSheet(
             selected = if (sheet.key == BUDGET_KEY) state.budgetCost.currency else state.costs.firstOrNull { it.key == sheet.key }?.currency,
             onSelect = { onIntent(PlaceFormIntent.CostCurrencySelected(sheet.key, it)) },
+            frequent = state.frequentCurrencies,
             onDismiss = dismiss,
         )
     }

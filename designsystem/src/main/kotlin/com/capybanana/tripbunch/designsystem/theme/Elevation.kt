@@ -38,6 +38,13 @@ data class TripElevation(
     val button: List<ShadowToken> = Tokens.Elevation.balanceGo,
     /** Wishlist selection bar (upward). */
     val selectionBar: List<ShadowToken> = Tokens.Elevation.selectionBar,
+    /** TripBunch snackbar (tokens.json `color.snackbar.derived.shadow`, same in dark). */
+    val snackbar: List<ShadowToken> = Tokens.Snackbar.shadow,
+    /** Main FAB: primary-tinted lift (wireframe.css "Nút nổi nổi hơn"; tokens.json `fab` only describes it in words). */
+    val fab: List<ShadowToken> = listOf(
+        ShadowToken(0.dp, 6.dp, 16.dp, 0.dp, Tokens.Light.primary.copy(alpha = FAB_TINT_ALPHA)),
+        ShadowToken(0.dp, 2.dp, 4.dp, 0.dp, Color.Black.copy(alpha = FAB_KEY_ALPHA)),
+    ),
 )
 
 /** Dark (hifi-dark.css): hairline-ringed cards, black shadows, M3 levels .30/.15 → .50/.30, 5% white rim on overlays. */
@@ -60,6 +67,8 @@ internal val DarkTripElevation: TripElevation by lazy {
         appIcon = Tokens.Elevation.appIcon,
         button = emptyList(),
         selectionBar = black(Tokens.Elevation.selectionBar, DARK_TILE_ALPHA),
+        // A light-teal tint would glow on the dark tray: dark keeps the deeper M3 level 3.
+        fab = deeper(Tokens.Elevation.level3),
     )
 }
 
@@ -70,6 +79,8 @@ private const val DARK_AMBIENT_ALPHA = 0.3f
 private const val DARK_MENU_ALPHA = 0.55f
 private const val DARK_DIALOG_ALPHA = 0.6f
 private const val DARK_TILE_ALPHA = 0.4f
+private const val FAB_TINT_ALPHA = 0.34f
+private const val FAB_KEY_ALPHA = 0.14f
 
 /** Draws [layers] behind the content, clipped to [shape] like CSS box-shadow. Put it before `clip`/`background`. */
 fun Modifier.tripShadow(layers: List<ShadowToken>, shape: Shape): Modifier =

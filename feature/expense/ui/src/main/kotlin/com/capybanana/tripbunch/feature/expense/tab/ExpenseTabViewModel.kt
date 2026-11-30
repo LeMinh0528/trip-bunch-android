@@ -8,10 +8,19 @@ import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.sync.SyncEntity
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.expense.domain.ExpenseFilter
-import com.capybanana.tripbunch.feature.expense.common.UiText
-import com.capybanana.tripbunch.feature.expense.common.errorCode
-import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDeps
+import com.capybanana.tripbunch.designsystem.text.UiText
+import com.capybanana.tripbunch.core.model.asAppException
+import com.capybanana.tripbunch.core.sync.SyncRepository
+import com.capybanana.tripbunch.expense.domain.ObserveExpenseFeedUseCase
+import com.capybanana.tripbunch.itinerary.domain.ObservePlannedBudgetUseCase
+import com.capybanana.tripbunch.settlement.domain.BuildExpenseCsvUseCase
+import com.capybanana.tripbunch.settlement.domain.MarkSettlementPaidUseCase
+import com.capybanana.tripbunch.settlement.domain.ObserveTripMoneyUseCase
+import com.capybanana.tripbunch.settlement.domain.UnmarkSettlementPaidUseCase
+import com.capybanana.tripbunch.trip.domain.EndTripUseCase
+import kotlinx.datetime.Clock
 import com.capybanana.tripbunch.settlement.domain.model.PlanRow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -21,7 +30,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -29,10 +37,22 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toLocalDateTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class ExpenseTabViewModel(tripIdValue: String, private val deps: ExpenseDeps) : ViewModel() {
-    private val tripId = TripId(tripIdValue)
+internal class ExpenseTabViewModel(
+    private val tripId: TripId,
+    private val observeTripMoney: ObserveTripMoneyUseCase,
+    private val observePlannedBudget: ObservePlannedBudgetUseCase,
+    private val observeExpenseFeed: ObserveExpenseFeedUseCase,
+    private val syncRepository: SyncRepository,
+    private val endTrip: EndTripUseCase,
+    private val markSettlementPaid: MarkSettlementPaidUseCase,
+    private val unmarkSettlementPaid: UnmarkSettlementPaidUseCase,
+    private val buildExpenseCsv: BuildExpenseCsvUseCase,
+    private val connectivity: Flow<Boolean>,
+    private val clock: Clock,
+) : ViewModel() {
 
     /** Screen-local choices; ponytail: "Để sau" snooze lives in memory, persist per trip if users complain. */
     private data class Local(
@@ -51,27 +71,25 @@ internal class ExpenseTabViewModel(tripIdValue: String, private val deps: Expens
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ExpenseTabUiState())
 
     private fun observe(): Flow<ExpenseTabUiState> {
-        val me = deps.tripRepository.observeTrip(tripId).filterNotNull().map { it.myMemberId }.distinctUntilChanged()
-        val feed = combine(me, local.map { it.filter }.distinctUntilChanged()) { m, f -> m to f }
-            .flatMapLatest { (m, f) -> deps.observeExpenseFeed(tripId, f, m) }
+        val feed = local.map { it.filter }.distinctUntilChanged().flatMapLatest { f -> observeExpenseFeed(tripId, f) }
         val data = combine(
-            deps.observeTripMoney(tripId),
-            deps.observePlannedBudget(tripId),
+            observeTripMoney(tripId),
+            observePlannedBudget(tripId),
             feed,
-            deps.syncRepository.observeTrip(tripId),
+            syncRepository.observeTrip(tripId),
         ) { money, budget, items, sync ->
             ExpenseTabUiState(
                 loading = false,
                 money = money,
                 budget = budget.takeIf { it.lineCount > 0 },
-                feed = items,
+                feedDays = items.groupBy { it.spentAt.toLocalDateTime(money.trip.timeZone).date }.map { (date, e) -> FeedDay(date, e) },
                 syncPaused = sync.isPaused,
                 rejectedCount = sync.rejected.count { it.entity == SyncEntity.EXPENSE },
                 unsyncedExpenses = sync.changes.count { it.entity == SyncEntity.EXPENSE },
-                today = money.trip.today(deps.clock),
+                today = money.trip.today(clock),
             )
         }
-        return combine(data, deps.connectivity, local) { s, online, l ->
+        return combine(data, connectivity, local) { s, online, l ->
             s.copy(
                 filter = l.filter,
                 isOnline = online,
@@ -80,7 +98,6 @@ internal class ExpenseTabViewModel(tripIdValue: String, private val deps: Expens
                 busySettlements = l.busy,
             )
         }.catch { e ->
-            e.errorCode()
             emit(ExpenseTabUiState(loading = false, error = true))
         }
     }
@@ -88,7 +105,7 @@ internal class ExpenseTabViewModel(tripIdValue: String, private val deps: Expens
     fun onIntent(intent: ExpenseTabIntent) {
         when (intent) {
             ExpenseTabIntent.Retry -> retry.update { it + 1 }
-            ExpenseTabIntent.EndTrip -> endTrip()
+            ExpenseTabIntent.EndTrip -> end()
             ExpenseTabIntent.SnoozePastEnd -> local.update { it.copy(snoozedOn = state.value.today) }
             is ExpenseTabIntent.ExplainOffline -> send(ExpenseTabUiEffect.ShowMessage(intent.reason))
             is ExpenseTabIntent.FilterCategory -> local.update { it.copy(filter = it.filter.copy(category = intent.category)) }
@@ -105,14 +122,16 @@ internal class ExpenseTabViewModel(tripIdValue: String, private val deps: Expens
         }
     }
 
-    private fun endTrip() {
+    private fun end() {
         if (local.value.ending) return
         viewModelScope.launch {
             local.update { it.copy(ending = true) }
             try {
-                deps.endTrip(tripId)
+                endTrip(tripId)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                when (val code = e.errorCode()) {
+                when (val code = e.asAppException().code) {
                     ErrorCode.INVALID_TRANSITION -> send(ExpenseTabUiEffect.TripChanged)
                     else -> send(ExpenseTabUiEffect.ShowError(UiText(R.string.ext_err_end), code, ExpenseTabIntent.EndTrip))
                 }
@@ -128,9 +147,11 @@ internal class ExpenseTabViewModel(tripIdValue: String, private val deps: Expens
         viewModelScope.launch {
             local.update { it.copy(busy = it.busy + id) }
             try {
-                if (paid) deps.markSettlementPaid(id) else deps.unmarkSettlementPaid(id)
+                if (paid) markSettlementPaid(id) else unmarkSettlementPaid(id)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                val code = e.errorCode()
+                val code = e.asAppException().code
                 if (code == ErrorCode.INVALID_TRANSITION) {
                     send(ExpenseTabUiEffect.TripChanged)
                 } else {
@@ -146,10 +167,11 @@ internal class ExpenseTabViewModel(tripIdValue: String, private val deps: Expens
     private fun exportCsv(intent: ExpenseTabIntent.ExportCsv) {
         viewModelScope.launch {
             try {
-                val csv = deps.buildExpenseCsv(tripId, intent.labels)
+                val csv = buildExpenseCsv(tripId, intent.labels)
                 send(ExpenseTabUiEffect.ShareCsv(intent.fileName, csv.content, csv.unsyncedCount))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.errorCode()
                 send(ExpenseTabUiEffect.ShowMessage(UiText(R.string.csv_err_write)))
             }
         }

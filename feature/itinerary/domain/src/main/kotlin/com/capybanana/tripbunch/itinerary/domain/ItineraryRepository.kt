@@ -38,14 +38,8 @@ interface ItineraryRepository {
     /** SCR-004, before saving new dates: how many days / places the change would drop. */
     suspend fun previewDateChange(tripId: TripId, start: LocalDate?, end: LocalDate?): DateChangeImpact
 
-    /**
-     * After the trip dates changed: places on days that no longer exist go back to the Wishlist (keeping start,
-     * duration, costs), budget items to the last remaining day. Returns the names moved to the Wishlist.
-     */
-    suspend fun applyDateChange(tripId: TripId): List<String>
-
     /** Only for trips without an end date (Owner). */
     suspend fun addDay(tripId: TripId)
 
-    suspend fun updateDay(dayId: DayId, title: String?, note: String?)
+    suspend fun updateDay(dayId: DayId, note: String?)
 }

@@ -1,5 +1,6 @@
 package com.capybanana.tripbunch.app.navigation
 
+import androidx.compose.runtime.getValue
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -8,24 +9,19 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -45,17 +41,20 @@ import com.capybanana.tripbunch.designsystem.component.clearFocusOnTap
 import com.capybanana.tripbunch.designsystem.component.LocalNavBarScrollState
 import com.capybanana.tripbunch.designsystem.component.TripNavItem
 import com.capybanana.tripbunch.designsystem.component.TripNavigationBar
+import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
+import com.capybanana.tripbunch.designsystem.component.showTripMessage
 import com.capybanana.tripbunch.designsystem.component.rememberNavBarScrollState
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.theme.TripBunchTheme
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.designsystem.theme.isReducedMotion
-import com.capybanana.tripbunch.feature.auth.navigation.OnboardingRoute
-import com.capybanana.tripbunch.feature.members.navigation.JoinTripRoute
-import com.capybanana.tripbunch.feature.settings.navigation.SettingsRoute
-import com.capybanana.tripbunch.feature.stats.navigation.SpendingOverviewRoute
-import com.capybanana.tripbunch.feature.trips.navigation.TripListRoute
-import com.capybanana.tripbunch.feature.update.navigation.ForceUpdateRoute
+import com.capybanana.tripbunch.designsystem.theme.isTouchExplorationOn
+import com.capybanana.tripbunch.feature.auth.navigation.OnboardingDestination
+import com.capybanana.tripbunch.feature.members.navigation.JoinTripDestination
+import com.capybanana.tripbunch.feature.settings.navigation.SettingsDestination
+import com.capybanana.tripbunch.feature.stats.navigation.SpendingOverviewDestination
+import com.capybanana.tripbunch.feature.trips.navigation.TripListDestination
+import com.capybanana.tripbunch.feature.update.navigation.ForceUpdateDestination
 import com.capybanana.tripbunch.feature.update.navigation.updateGraph
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -63,7 +62,7 @@ import kotlinx.coroutines.flow.map
 private enum class SessionState { Loading, SignedOut, SignedIn }
 
 /** The three root tabs, each keeping its own back stack (MOBILE §3). */
-private val RootTabs = listOf(TripListRoute, SpendingOverviewRoute, SettingsRoute)
+private val RootTabs = listOf(TripListDestination, SpendingOverviewDestination, SettingsDestination)
 
 /** Push / back slide distance (DESIGN "Chuyển động": "trượt 30dp"; not a token). */
 private val PUSH_SHIFT = 30.dp
@@ -93,24 +92,11 @@ fun TripBunchApp(container: AppContainer, pendingInvite: StateFlow<String?>, onI
     TripBunchTheme(darkTheme = dark) {
         if (updateRequired) {
             // 426 UPGRADE_REQUIRED: SCR-030 replaces the whole navigation, no way back (FR-USER-17).
-            NavHost(rememberNavController(), startDestination = ForceUpdateRoute) { updateGraph(container.updateDeps) }
+            NavHost(rememberNavController(), startDestination = ForceUpdateDestination) { updateGraph(container.updateDeps) }
         } else {
             SessionHost(container, pendingInvite, onInviteConsumed)
         }
     }
-}
-
-/** TalkBack (touch exploration) on, live. */
-@Composable
-private fun isTouchExplorationOn(): Boolean {
-    val manager = LocalContext.current.getSystemService(AccessibilityManager::class.java)
-    var on by remember { mutableStateOf(manager.isTouchExplorationEnabled) }
-    DisposableEffect(manager) {
-        val listener = AccessibilityManager.TouchExplorationStateChangeListener { on = it }
-        manager.addTouchExplorationStateChangeListener(listener)
-        onDispose { manager.removeTouchExplorationStateChangeListener(listener) }
-    }
-    return on
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -126,15 +112,15 @@ private fun SessionHost(container: AppContainer, pendingInvite: StateFlow<String
     }
     val navController = rememberNavController()
     // Start destination is fixed at first composition; later session changes navigate explicitly.
-    val start: Any = remember { if (session == SessionState.SignedIn) MainGraph else OnboardingRoute() }
+    val start: Any = remember { if (session == SessionState.SignedIn) MainGraph else OnboardingDestination() }
 
     val invite by pendingInvite.collectAsStateWithLifecycle()
     LaunchedEffect(invite, session) {
         val token = invite ?: return@LaunchedEffect
         if (session == SessionState.SignedIn) {
-            navController.navigate(JoinTripRoute(token))
+            navController.navigate(JoinTripDestination(token))
         } else {
-            navController.navigate(OnboardingRoute(token)) { popUpTo(navController.graph.id) { inclusive = true } }
+            navController.navigate(OnboardingDestination(token)) { popUpTo(navController.graph.id) { inclusive = true } }
         }
         onInviteConsumed()
     }
@@ -193,6 +179,11 @@ private fun SessionHost(container: AppContainer, pendingInvite: StateFlow<String
                 onScrimTap = navBar.scrimDismiss,
             )
         }
+        // An offline change lost to a newer server copy (409, FR-SYNC-04): info snackbar, not an error.
+        val conflicts = remember { SnackbarHostState() }
+        val takenLatest = stringResource(R.string.sync_taken_latest)
+        LaunchedEffect(Unit) { container.syncEngine.conflicts.collect { conflicts.showTripMessage(takenLatest, icon = TripIcons.Sync) } }
+        TripSnackbarHost(conflicts, Modifier.align(Alignment.BottomCenter))
     }
     }
 }

@@ -1,25 +1,29 @@
 package com.capybanana.tripbunch.feature.trips.settings.components
 
+import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.ConfirmDialog
 import com.capybanana.tripbunch.designsystem.component.IconTileTone
-import com.capybanana.tripbunch.designsystem.component.StateAction
-import com.capybanana.tripbunch.designsystem.component.TripDialog
+import com.capybanana.tripbunch.designsystem.component.TripSnackbarKind
 import com.capybanana.tripbunch.designsystem.component.TypeToConfirmDialog
-import com.capybanana.tripbunch.designsystem.format.format
+import com.capybanana.tripbunch.designsystem.component.showTripMessage
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
+import com.capybanana.tripbunch.designsystem.text.UiText
 import com.capybanana.tripbunch.feature.trips.settings.SettingsDialog
+import com.capybanana.tripbunch.feature.trips.settings.SettingsRule
 import com.capybanana.tripbunch.feature.trips.settings.TripSettingsIntent
-import com.capybanana.tripbunch.designsystem.component.DialogArt
+import java.util.Locale
 
-/** Confirmations (E-free) and E4 explanations of SCR-022. */
+/** Confirmations of SCR-022 (the E4 explanations are rule snackbars, [showSettingsRule]). */
 @Composable
 internal fun SettingsDialogs(dialog: SettingsDialog, tripTitle: String, onIntent: (TripSettingsIntent) -> Unit) {
     val dismiss = { onIntent(TripSettingsIntent.DismissDialog) }
-    val close = StateAction(stringResource(R.string.action_close), dismiss)
     when (dialog) {
         is SettingsDialog.ConfirmEnd -> ConfirmDialog(
             title = stringResource(R.string.ext_end_confirm_title),
@@ -59,50 +63,38 @@ internal fun SettingsDialogs(dialog: SettingsDialog, tripTitle: String, onIntent
             destructive = true,
             icon = TripIcons.LogOut,
         )
-        SettingsDialog.OwnerMustTransfer -> TripDialog(
-            title = stringResource(R.string.tse_leave),
-            text = stringResource(R.string.tse_leave_owner_first),
-            icon = TripIcons.UserCog,
-            onDismiss = dismiss,
-            confirm = StateAction(stringResource(R.string.tse_transfer_owner), { onIntent(TripSettingsIntent.OpenTransfer) }),
-            dismiss = close,
+    }
+}
+
+/**
+ * E4 explanations of SCR-022 as rule snackbars (09-errors "Quy tắc · E4"): title = what did not happen, body = why,
+ * the old dialog's way out as the action (the bar then stays, with ✕). Returns that way-out intent when tapped.
+ */
+internal suspend fun SnackbarHostState.showSettingsRule(rule: SettingsRule, tripTitle: String, context: Context, locale: Locale): TripSettingsIntent? {
+    suspend fun show(title: UiText, body: UiText, icon: ImageVector, @StringRes action: Int? = null, onAction: TripSettingsIntent? = null) =
+        onAction.takeIf {
+            showTripMessage(
+                body.resolve(context, locale),
+                TripSnackbarKind.Rule,
+                title = title.resolve(context, locale),
+                actionLabel = action?.let(context::getString),
+                icon = icon,
+            )
+        }
+    val leave = UiText(R.string.tse_err_leave, listOf(tripTitle))
+    return when (rule) {
+        SettingsRule.OwnerMustTransfer ->
+            show(leave, UiText(R.string.tse_leave_owner_first), TripIcons.UserCog, R.string.tse_transfer_owner, TripSettingsIntent.OpenTransfer)
+        is SettingsRule.LeaveBlocked -> show(
+            leave,
+            if (rule.balance.isNegative) UiText(R.string.tse_err_leave_owes, listOf(-rule.balance)) else UiText(R.string.tse_err_leave_owed, listOf(rule.balance)),
+            TripIcons.Scale,
+            R.string.tse_view_my_balance,
+            TripSettingsIntent.ViewMyBalance,
         )
-        is SettingsDialog.LeaveBlocked -> TripDialog(
-            title = stringResource(R.string.tse_err_leave, tripTitle),
-            // Amber scale: a rule, not a failure (wireframe 09).
-            text = if (dialog.balance.isNegative) {
-                stringResource(R.string.tse_err_leave_owes, (-dialog.balance).format())
-            } else {
-                stringResource(R.string.tse_err_leave_owed, dialog.balance.format())
-            },
-            art = DialogArt.Balance,
-            stacked = true,
-            onDismiss = dismiss,
-            confirm = StateAction(stringResource(R.string.tse_view_my_balance), { onIntent(TripSettingsIntent.ViewMyBalance) }),
-            dismiss = close,
-        )
-        SettingsDialog.TripChanged -> TripDialog(
-            title = stringResource(R.string.err_trip_changed_title),
-            text = stringResource(R.string.err_trip_changed_unknown),
-            art = DialogArt.TripChanged,
-            onDismiss = dismiss,
-            confirm = StateAction(stringResource(R.string.action_ok), dismiss),
-        )
-        SettingsDialog.NotOwner -> TripDialog(
-            title = stringResource(R.string.err_not_owner_title),
-            text = stringResource(R.string.err_not_owner_body),
-            icon = TripIcons.UserX,
-            onDismiss = dismiss,
-            confirm = StateAction(stringResource(R.string.action_ok), dismiss),
-        )
-        SettingsDialog.ReopenArchived -> TripDialog(
-            title = stringResource(R.string.tse_err_reopen),
-            text = stringResource(R.string.tse_err_reopen_archived),
-            icon = TripIcons.Archive,
-            iconTone = IconTileTone.Warning,
-            onDismiss = dismiss,
-            confirm = StateAction(stringResource(R.string.tse_unarchive), { onIntent(TripSettingsIntent.Unarchive) }),
-            dismiss = close,
-        )
+        SettingsRule.TripChanged -> show(UiText(R.string.err_trip_changed_title), UiText(R.string.err_trip_changed_unknown), TripIcons.Sync)
+        SettingsRule.NotOwner -> show(UiText(R.string.err_not_owner_title), UiText(R.string.err_not_owner_body), TripIcons.UserX)
+        SettingsRule.ReopenArchived ->
+            show(UiText(R.string.tse_err_reopen), UiText(R.string.tse_err_reopen_archived), TripIcons.Lock, R.string.tse_unarchive, TripSettingsIntent.Unarchive)
     }
 }

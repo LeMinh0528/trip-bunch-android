@@ -1,12 +1,14 @@
 package com.capybanana.tripbunch.feature.expense.form
 
+import java.util.Locale
+import com.capybanana.tripbunch.core.model.frequentCurrencies
 import com.capybanana.tripbunch.core.model.Category
 import com.capybanana.tripbunch.core.model.CurrencyCode
 import com.capybanana.tripbunch.core.model.MemberId
 import com.capybanana.tripbunch.core.model.Money
 import com.capybanana.tripbunch.expense.domain.ExpensePreview
 import com.capybanana.tripbunch.expense.domain.model.ExpenseKind
-import com.capybanana.tripbunch.feature.expense.common.UiText
+import com.capybanana.tripbunch.designsystem.text.UiText
 import com.capybanana.tripbunch.trip.domain.model.Member
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -42,6 +44,8 @@ internal sealed interface RemainStatus {
 
 internal data class ExpenseFormUiState(
     val loading: Boolean = true,
+    /** "Thường dùng" of the currency picker (FR-16): trip base first. */
+    val frequentCurrencies: List<CurrencyCode> = emptyList(),
     /** E7: expense deleted, no permission, or trip locked. */
     val unavailable: Boolean = false,
     val isEdit: Boolean = false,
@@ -87,6 +91,8 @@ internal data class ExpenseFormUiState(
 }
 
 internal sealed interface ExpenseFormIntent {
+    /** App language (sent by the Route; never captured at construction): parses and formats typed amounts. */
+    data class LocaleChanged(val locale: Locale) : ExpenseFormIntent
     data class SetKind(val kind: ExpenseKind) : ExpenseFormIntent
     data class SetTitle(val text: String) : ExpenseFormIntent
     data class SetAmount(val text: String) : ExpenseFormIntent

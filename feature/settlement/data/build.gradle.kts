@@ -8,4 +8,8 @@ android {
 
 dependencies {
     api(project(":feature:settlement:domain"))
+    implementation(project(":core:network"))
+    implementation(project(":core:database"))
+    implementation(project(":core:sync"))
+    implementation(libs.kotlinx.serialization.json)
 }

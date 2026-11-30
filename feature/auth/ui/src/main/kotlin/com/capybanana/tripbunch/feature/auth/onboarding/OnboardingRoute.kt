@@ -1,5 +1,9 @@
 package com.capybanana.tripbunch.feature.auth.onboarding
 
+import com.capybanana.tripbunch.feature.auth.navigation.OnboardingDestination
+import com.capybanana.tripbunch.feature.auth.navigation.AuthDeps
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.getValue
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -22,17 +26,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,6 +51,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.TripButton
 import com.capybanana.tripbunch.designsystem.component.TripButtonSize
+import com.capybanana.tripbunch.designsystem.component.TripSnackbarKind
+import com.capybanana.tripbunch.designsystem.component.showTripMessage
+import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
@@ -62,34 +71,55 @@ import com.capybanana.tripbunch.feature.auth.common.trim
 import com.capybanana.tripbunch.feature.auth.onboarding.components.GuestNameStep
 import com.capybanana.tripbunch.feature.auth.onboarding.components.InviteCard
 import com.capybanana.tripbunch.feature.auth.onboarding.components.OnboardingPreviewData
+import kotlinx.coroutines.launch
 import com.capybanana.tripbunch.feature.auth.R as AuthR
 
 /** SCR-001 entry: welcome carousel (or the invite page) and the guest name step. */
 @Composable
 internal fun OnboardingRoute(
-    viewModel: OnboardingViewModel,
+    destination: OnboardingDestination,
+    deps: AuthDeps,
     onOpenSignIn: (inviteToken: String?) -> Unit,
     onAuthenticated: (inviteToken: String?) -> Unit,
 ) {
+    val viewModel = viewModel { OnboardingViewModel(destination.inviteToken, deps.signInAsGuest, deps.connectivity) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 is OnboardingUiEffect.OpenSignIn -> onOpenSignIn(effect.inviteToken)
                 is OnboardingUiEffect.Authenticated -> onAuthenticated(effect.inviteToken)
+                is OnboardingUiEffect.GuestFailed -> launch {
+                    val retry = snackbar.showTripMessage(
+                        context.getString(effect.failure.guestReason),
+                        TripSnackbarKind.Error,
+                        title = context.getString(R.string.onb_err_guest_title),
+                        actionLabel = context.getString(R.string.action_retry),
+                        icon = TripIcons.WifiOff,
+                    )
+                    if (retry) viewModel.onIntent(OnboardingIntent.ContinueClicked)
+                }
             }
         }
     }
+    // The bar belongs to the guest step: leaving it drops the message.
+    LaunchedEffect(state.step) { if (state.step != OnboardingStep.GuestName) snackbar.currentSnackbarData?.dismiss() }
     BackHandler(enabled = state.step == OnboardingStep.GuestName) { viewModel.onIntent(OnboardingIntent.BackClicked) }
-    OnboardingScreen(state, viewModel::onIntent)
+    OnboardingScreen(state, viewModel::onIntent, snackbar)
 }
 
 @Composable
-internal fun OnboardingScreen(state: OnboardingUiState, onIntent: (OnboardingIntent) -> Unit) {
+internal fun OnboardingScreen(
+    state: OnboardingUiState,
+    onIntent: (OnboardingIntent) -> Unit,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
+) {
     when {
         state.step == OnboardingStep.GuestName ->
             Box(Modifier.fillMaxSize().background(TripTheme.colors.surface).windowInsetsPadding(WindowInsets.safeDrawing)) {
-                GuestNameStep(state, onIntent)
+                GuestNameStep(state, onIntent, snackbar)
             }
         state.hasInvite -> InvitePage(onIntent)
         else -> WelcomeCarousel(state.page, onIntent)
@@ -263,7 +293,3 @@ private fun GuestNamePreview() = TripPreview { OnboardingScreen(OnboardingPrevie
 @TripPreviews
 @Composable
 private fun GuestOfflinePreview() = TripPreview { OnboardingScreen(OnboardingPreviewData.guestName.copy(isOnline = false), {}) }
-
-@TripPreviews
-@Composable
-private fun GuestErrorPreview() = TripPreview { OnboardingScreen(OnboardingPreviewData.guestError, {}) }

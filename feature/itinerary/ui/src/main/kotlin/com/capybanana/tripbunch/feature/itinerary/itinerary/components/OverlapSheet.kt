@@ -23,7 +23,6 @@ import com.capybanana.tripbunch.designsystem.component.TripButtonStyle
 import com.capybanana.tripbunch.designsystem.format.format
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.core.model.PlaceId
-import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
 import com.capybanana.tripbunch.designsystem.format.formatTime
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.designsystem.theme.labelRes
@@ -38,17 +37,13 @@ import com.capybanana.tripbunch.itinerary.domain.model.Place
 
 /** Axis numbers: every timed item of the day by start time, 1-based (same order as the hour axis). */
 private fun timedNumbers(day: ItineraryDay): Map<PlaceId, Int> =
-    (day.timeline.blocks.map { it.place } + day.timeline.overflows.flatMap { it.places })
-        .distinctBy { it.id }
-        .sortedWith(compareBy({ it.plannedStart }, { it.position }))
-        .mapIndexed { i, p -> p.id to i + 1 }
-        .toMap()
+    day.timeline.timed.mapIndexed { i, p -> p.id to i + 1 }.toMap()
 
 /** "+n" sheet: every item intersecting the overflow range, by start time, numbered like on the axis. */
 @Composable
 internal fun OverlapSheet(overflow: TimelineOverflow, day: ItineraryDay, onOpen: (Place) -> Unit, onDismiss: () -> Unit) {
     val numbers = timedNumbers(day)
-    val places = overflow.places.sortedWith(compareBy({ it.plannedStart }, { it.position }))
+    val places = overflow.places
     FullScreenSheet(
         title = stringResource(R.string.iti_overlap_title, minuteToTime(overflow.startMinute).formatTime(), minuteToTime(overflow.endMinute).formatTime()),
         subtitle = pluralStringResource(R.plurals.iti_overlap_subtitle, places.size, places.size, day.day.index),
@@ -65,11 +60,8 @@ internal fun OverlapSheet(overflow: TimelineOverflow, day: ItineraryDay, onOpen:
 @Composable
 internal fun DaySheet(day: ItineraryDay, onOpen: (Place) -> Unit, onOpenTimeline: () -> Unit, onDismiss: () -> Unit) {
     val numbers = timedNumbers(day)
-    val timed = (day.timeline.blocks.map { it.place } + day.timeline.overflows.flatMap { it.places })
-        .distinctBy { it.id }
-        .filter { it.kind == PlaceKind.PLACE }
-        .sortedWith(compareBy({ it.plannedStart }, { it.position }))
-    val untimed = day.timeline.untimed.filter { it.kind == PlaceKind.PLACE }.sortedBy { it.position }
+    val timed = day.timeline.timed
+    val untimed = day.timeline.untimed
     FullScreenSheet(
         title = dayRowTitle(day),
         subtitle = pluralStringResource(R.plurals.iti_trip_row_summary, day.timeline.placeCount, day.timeline.placeCount, day.budget.format()),

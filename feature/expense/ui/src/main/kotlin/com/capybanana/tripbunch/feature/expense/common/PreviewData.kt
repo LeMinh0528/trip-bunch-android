@@ -116,7 +116,7 @@ internal object PreviewData {
     }
 
     val budget: PlannedBudget = run {
-        val day = TripDay(DayId("d2"), TripId("trip-dalat"), LocalDate(2026, 12, 13), 2, null, null)
+        val day = TripDay(DayId("d2"), TripId("trip-dalat"), LocalDate(2026, 12, 13), 2, null)
         val gate = EstimatedCost("Vé vào cổng", vnd(30_000), CostType.PER_PERSON)
         val bike = EstimatedCost(null, vnd(400_000), CostType.TOTAL)
         val place = Place(
@@ -130,7 +130,7 @@ internal object PreviewData {
             PlaceBudget(place, listOf(BudgetLine(gate, vnd(90_000), vnd(90_000)))),
             PlaceBudget(item, listOf(BudgetLine(bike, vnd(400_000), vnd(400_000)))),
         )
-        PlannedBudget(vnd(490_000), 2, emptySet(), listOf(DayBudget(day, vnd(490_000), lines)))
+        PlannedBudget(vnd(490_000), 2, emptySet(), listOf(DayBudget(day, vnd(490_000), lines)), activeMembers = 4)
     }
 
     private fun balance(m: Member, paid: Long, share: Long, settled: Long) =

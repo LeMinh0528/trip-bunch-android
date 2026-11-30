@@ -1,5 +1,14 @@
 package com.capybanana.tripbunch.feature.settings.settings
 
+import com.capybanana.tripbunch.user.domain.RequestDataExportUseCase
+import com.capybanana.tripbunch.user.domain.DeleteAccountUseCase
+import com.capybanana.tripbunch.user.domain.LogoutUseCase
+import com.capybanana.tripbunch.user.domain.SetThemeUseCase
+import com.capybanana.tripbunch.user.domain.UpdateDefaultCurrencyUseCase
+import com.capybanana.tripbunch.user.domain.UpdateLanguageUseCase
+import com.capybanana.tripbunch.core.sync.SyncRepository
+import com.capybanana.tripbunch.user.domain.AppPreferencesRepository
+import com.capybanana.tripbunch.user.domain.UserRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.core.model.AppException
@@ -7,7 +16,6 @@ import com.capybanana.tripbunch.core.model.CurrencyCode
 import com.capybanana.tripbunch.core.model.ErrorCode
 import com.capybanana.tripbunch.core.model.ThemePreference
 import com.capybanana.tripbunch.designsystem.R
-import com.capybanana.tripbunch.feature.settings.navigation.SettingsDeps
 import com.capybanana.tripbunch.user.domain.model.DataExport
 import com.capybanana.tripbunch.user.domain.model.UserProfile
 import kotlinx.coroutines.CancellationException
@@ -29,10 +37,24 @@ private data class Observed(
     val online: Boolean,
 )
 
-internal class SettingsViewModel(private val deps: SettingsDeps) : ViewModel() {
+internal class SettingsViewModel(
+    userRepository: UserRepository,
+    preferences: AppPreferencesRepository,
+    syncRepository: SyncRepository,
+    private val updateLanguage: UpdateLanguageUseCase,
+    private val updateDefaultCurrency: UpdateDefaultCurrencyUseCase,
+    private val setTheme: SetThemeUseCase,
+    private val logout: LogoutUseCase,
+    private val deleteAccount: DeleteAccountUseCase,
+    private val requestDataExport: RequestDataExportUseCase,
+    connectivity: Flow<Boolean>,
+    appVersion: String,
+    buildNumber: String,
+    private val supportEmail: String,
+) : ViewModel() {
 
     private val _state = MutableStateFlow(
-        SettingsUiState(appVersion = deps.appVersion, buildNumber = deps.buildNumber, supportEmail = deps.supportEmail),
+        SettingsUiState(appVersion = appVersion, buildNumber = buildNumber, supportEmail = supportEmail),
     )
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
@@ -42,11 +64,11 @@ internal class SettingsViewModel(private val deps: SettingsDeps) : ViewModel() {
     init {
         viewModelScope.launch {
             combine(
-                deps.userRepository.observeCurrentUser(),
-                deps.preferences.theme,
-                deps.userRepository.observeDataExport(),
-                deps.syncRepository.totalUnsynced,
-                deps.connectivity,
+                userRepository.observeCurrentUser(),
+                preferences.theme,
+                userRepository.observeDataExport(),
+                syncRepository.totalUnsynced,
+                connectivity,
             ) { profile, theme, export, pending, online -> Observed(profile, theme, export, pending, online) }
                 .collect { o ->
                     _state.update {
@@ -64,10 +86,10 @@ internal class SettingsViewModel(private val deps: SettingsDeps) : ViewModel() {
             SettingsIntent.CurrencyClicked -> open(SettingsOverlay.Currency)
             is SettingsIntent.CurrencySelected -> {
                 open(null)
-                launchWrite(R.string.prf_err_save, intent) { deps.updateDefaultCurrency(CurrencyCode(intent.code)) }
+                launchWrite(R.string.prf_err_save, intent) { updateDefaultCurrency(CurrencyCode(intent.code)) }
             }
-            is SettingsIntent.ThemeSelected -> viewModelScope.launch { deps.setTheme(intent.theme) }
-            SettingsIntent.ExportClicked -> launchWrite(R.string.prf_err_export, intent) { deps.requestDataExport() }
+            is SettingsIntent.ThemeSelected -> viewModelScope.launch { setTheme(intent.theme) }
+            SettingsIntent.ExportClicked -> launchWrite(R.string.prf_err_export, intent) { requestDataExport() }
             SettingsIntent.DownloadExportClicked -> (_state.value.export as? DataExport.Ready)?.let {
                 // ponytail: opens the signed URL in the browser; download into app storage when export files need it.
                 _effects.trySend(SettingsUiEffect.OpenUrl(it.url))
@@ -75,22 +97,22 @@ internal class SettingsViewModel(private val deps: SettingsDeps) : ViewModel() {
             SettingsIntent.LogoutClicked -> open(SettingsOverlay.Logout)
             is SettingsIntent.LogoutConfirmed -> {
                 open(null)
-                launchWrite(R.string.prf_err_logout, intent, signsOut = true) { deps.logout(intent.allDevices) }
+                launchWrite(R.string.prf_err_logout, intent, signsOut = true) { logout(intent.allDevices) }
             }
             SettingsIntent.DeleteClicked -> open(if (_state.value.isGuest) SettingsOverlay.DeleteGuestData else SettingsOverlay.DeleteAccount)
             SettingsIntent.DeleteConfirmed -> {
                 val guest = _state.value.isGuest
                 open(null)
                 if (guest) {
-                    launchWrite(R.string.prf_err_delete_guest, intent, signsOut = true) { deps.deleteAccount(null) }
+                    launchWrite(R.string.prf_err_delete_guest, intent, signsOut = true) { deleteAccount(null) }
                 } else {
                     _effects.trySend(SettingsUiEffect.RequestReauth)
                 }
             }
-            is SettingsIntent.ReauthTokenReceived -> intent.idToken?.let { deleteAccount(it) } // null = sheet dismissed (AC-16)
+            is SettingsIntent.ReauthTokenReceived -> intent.idToken?.let { deleteGoogleAccount(it) } // null = sheet dismissed (AC-16)
             SettingsIntent.UpgradeClicked -> _effects.trySend(SettingsUiEffect.OpenUpgrade)
             SettingsIntent.ContactSupportClicked -> _effects.trySend(
-                SettingsUiEffect.ContactSupport(deps.supportEmail, _state.value.profile?.id?.value.orEmpty()),
+                SettingsUiEffect.ContactSupport(supportEmail, _state.value.profile?.id?.value.orEmpty()),
             )
             SettingsIntent.DismissOverlay -> open(null)
         }
@@ -102,14 +124,14 @@ internal class SettingsViewModel(private val deps: SettingsDeps) : ViewModel() {
     private fun changeLanguage(tag: String) {
         open(null)
         _effects.trySend(SettingsUiEffect.LanguageChanged(tag))
-        launchWrite(R.string.prf_err_save, retry = SettingsIntent.LanguageSelected(tag)) { deps.updateLanguage(tag) }
+        launchWrite(R.string.prf_err_save, retry = SettingsIntent.LanguageSelected(tag)) { updateLanguage(tag) }
     }
 
-    private fun deleteAccount(idToken: String) {
+    private fun deleteGoogleAccount(idToken: String) {
         viewModelScope.launch {
             _state.update { it.copy(isBusy = true) }
             try {
-                deps.deleteAccount(idToken)
+                deleteAccount(idToken)
                 _effects.send(SettingsUiEffect.SignedOut)
             } catch (e: CancellationException) {
                 throw e

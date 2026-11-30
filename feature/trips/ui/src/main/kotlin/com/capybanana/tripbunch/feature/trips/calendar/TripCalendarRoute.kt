@@ -1,5 +1,9 @@
 package com.capybanana.tripbunch.feature.trips.calendar
 
+import com.capybanana.tripbunch.feature.trips.common.deviceWeekStart
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.capybanana.tripbunch.feature.trips.navigation.TripsDeps
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,7 +18,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import com.capybanana.tripbunch.designsystem.component.GroupedList
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -44,14 +47,15 @@ import com.capybanana.tripbunch.feature.trips.calendar.components.PreviewData
 import com.capybanana.tripbunch.feature.trips.common.dateDestinationLine
 
 @Composable
-internal fun TripCalendarRoute(viewModel: TripCalendarViewModel, onOpenTrip: (TripId) -> Unit, onCreateTrip: () -> Unit, onBack: () -> Unit) {
+internal fun TripCalendarRoute(deps: TripsDeps, onOpenTrip: (TripId) -> Unit, onCreateTrip: () -> Unit, onBack: () -> Unit) {
+    val viewModel = viewModel { TripCalendarViewModel(deps.tripRepository, deps.clock, deviceWeekStart()) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is TripCalendarEffect.OpenTrip -> onOpenTrip(effect.tripId)
-                TripCalendarEffect.OpenCreate -> onCreateTrip()
-                TripCalendarEffect.Back -> onBack()
+                is TripCalendarUiEffect.OpenTrip -> onOpenTrip(effect.tripId)
+                TripCalendarUiEffect.OpenCreate -> onCreateTrip()
+                TripCalendarUiEffect.Back -> onBack()
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.capybanana.tripbunch.feature.expense.form
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,11 +13,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -42,7 +42,6 @@ import com.capybanana.tripbunch.designsystem.component.TripScaffold
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
 import com.capybanana.tripbunch.designsystem.component.TripTextField
 import com.capybanana.tripbunch.designsystem.component.TripTopBar
-import com.capybanana.tripbunch.designsystem.component.frequentCurrencies
 import com.capybanana.tripbunch.designsystem.component.showActionMessage
 import com.capybanana.tripbunch.designsystem.format.appLocale
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
@@ -56,13 +55,19 @@ import com.capybanana.tripbunch.feature.expense.form.components.SpentAtPicker
 import com.capybanana.tripbunch.feature.expense.form.components.SplitSection
 import com.capybanana.tripbunch.feature.expense.form.components.WhenWhoSection
 import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDeps
-import com.capybanana.tripbunch.feature.expense.navigation.ExpenseFormRoute
+import com.capybanana.tripbunch.feature.expense.navigation.ExpenseFormDestination
 import kotlinx.datetime.LocalTime
 
 @Composable
-internal fun ExpenseFormEntry(route: ExpenseFormRoute, deps: ExpenseDeps, onClose: () -> Unit) {
+internal fun ExpenseFormRoute(destination: ExpenseFormDestination, deps: ExpenseDeps, onClose: () -> Unit) {
     val locale = appLocale()
-    val viewModel = viewModel { ExpenseFormViewModel(route, deps, locale) }
+    val viewModel = viewModel {
+        ExpenseFormViewModel(
+            destination, deps.observeTripMembers, deps.expenseRepository, deps.previewSplit, deps.saveExpense,
+            deps.resolveDefaultFxRate, deps.clock,
+        )
+    }
+    LaunchedEffect(locale) { viewModel.onIntent(ExpenseFormIntent.LocaleChanged(locale)) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -138,7 +143,7 @@ internal fun ExpenseFormScreen(state: ExpenseFormUiState, snackbar: SnackbarHost
         CurrencyPickerSheet(selected = state.currency, onSelect = {
             currencySheet = false
             onIntent(ExpenseFormIntent.SelectCurrency(it))
-        }, onDismiss = { currencySheet = false }, frequent = frequentCurrencies(state.base, emptyList()))
+        }, frequent = state.frequentCurrencies, onDismiss = { currencySheet = false })
     }
     if (categorySheet) {
         CategoryPickerSheet(selected = state.category, onSelect = { picked ->

@@ -1,5 +1,11 @@
 package com.capybanana.tripbunch.expense.domain
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.combine
+import kotlinx.datetime.LocalDate
+import kotlinx.coroutines.flow.first
+import com.capybanana.tripbunch.trip.domain.TripRepository
 import com.capybanana.tripbunch.core.model.AppException
 import com.capybanana.tripbunch.core.model.Category
 import com.capybanana.tripbunch.core.model.CurrencyCode
@@ -122,9 +128,13 @@ data class ExpenseFilter(val category: Category? = null, val payer: MemberId? = 
     val isActive: Boolean get() = category != null || payer != null || involvesMe
 }
 
-class ObserveExpenseFeedUseCase(private val repository: ExpenseRepository) {
-    operator fun invoke(tripId: TripId, filter: ExpenseFilter, me: MemberId): Flow<List<Expense>> =
-        repository.observeExpenses(tripId).map { list ->
+/** SCR-010 "Mọi khoản chi" after the filters; "Có tôi" is me in this trip. */
+class ObserveExpenseFeedUseCase(private val expenses: ExpenseRepository, private val trips: TripRepository) {
+    operator fun invoke(tripId: TripId, filter: ExpenseFilter): Flow<List<Expense>> =
+        combine(
+            expenses.observeExpenses(tripId),
+            trips.observeTrip(tripId).filterNotNull().map { it.myMemberId }.distinctUntilChanged(),
+        ) { list, me ->
             list.filter { e ->
                 (filter.category == null || e.category == filter.category) &&
                     (filter.payer == null || e.payers.any { it.memberId == filter.payer }) &&
@@ -141,3 +151,23 @@ fun Expense.myDelta(me: MemberId): MyDelta? =
 
 /** True when the method is "Một người" in the form (EQUAL with a single participant). */
 val Expense.isSinglePerson: Boolean get() = splitMethod == SplitMethod.EQUAL && splits.size == 1
+
+/** FR-EXP-06 default rate of a foreign expense, by where it came from. */
+sealed interface DefaultFxRate {
+    val rate: String
+
+    data class TripRate(override val rate: String) : DefaultFxRate
+    data class Reference(override val rate: String, val asOf: LocalDate) : DefaultFxRate
+}
+
+/**
+ * FR-EXP-06: the trip's own rate first, then the daily reference; null when there is neither (the user types one).
+ * Throws when the reference cannot be fetched (offline): callers treat that as "no default".
+ */
+class ResolveDefaultFxRateUseCase(private val trips: TripRepository) {
+    suspend operator fun invoke(tripId: TripId, currency: CurrencyCode, base: CurrencyCode): DefaultFxRate? {
+        if (currency == base) return null
+        trips.observeFxRates(tripId).first().firstOrNull { it.currency == currency }?.let { return DefaultFxRate.TripRate(it.rate) }
+        return trips.getFxReference(currency, base)?.let { DefaultFxRate.Reference(it.rate, it.asOf) }
+    }
+}

@@ -14,7 +14,6 @@ internal data class OnboardingUiState(
     val displayName: String = "",
     val isOnline: Boolean = true,
     val isSubmitting: Boolean = false,
-    val failure: AuthFailure? = null,
 ) {
     val isNameValid: Boolean get() = DisplayNameRules.normalize(displayName) != null
     val canContinue: Boolean get() = isNameValid && isOnline && !isSubmitting
@@ -36,4 +35,7 @@ internal sealed interface OnboardingIntent {
 internal sealed interface OnboardingUiEffect {
     data class OpenSignIn(val inviteToken: String?) : OnboardingUiEffect
     data class Authenticated(val inviteToken: String?) : OnboardingUiEffect
+
+    /** E3 above "Tiếp tục" (09-errors SCR-001); the typed name stays. "Thử lại" = tap Tiếp tục again. */
+    data class GuestFailed(val failure: AuthFailure) : OnboardingUiEffect
 }

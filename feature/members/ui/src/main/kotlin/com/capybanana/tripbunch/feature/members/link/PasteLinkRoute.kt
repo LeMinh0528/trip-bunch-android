@@ -1,5 +1,6 @@
 package com.capybanana.tripbunch.feature.members.link
 
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -51,13 +51,13 @@ import com.capybanana.tripbunch.feature.members.navigation.MembersDeps
 
 @Composable
 internal fun PasteLinkRoute(deps: MembersDeps, onBack: () -> Unit, onOpenScan: () -> Unit, onOpenJoin: (String) -> Unit) {
-    val viewModel = viewModel { PasteLinkViewModel(deps) }
+    val viewModel = viewModel { PasteLinkViewModel(deps.inviteLinks, deps.connectivity) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is PasteLinkEffect.OpenJoin -> onOpenJoin(effect.token)
+                is PasteLinkUiEffect.OpenJoin -> onOpenJoin(effect.token)
             }
         }
     }

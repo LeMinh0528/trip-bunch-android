@@ -1,32 +1,38 @@
 package com.capybanana.tripbunch.feature.trips.settings
 
+import com.capybanana.tripbunch.core.model.frequentCurrencies
+import com.capybanana.tripbunch.designsystem.text.UiText
 import androidx.annotation.StringRes
 import com.capybanana.tripbunch.core.model.CurrencyCode
 import com.capybanana.tripbunch.core.model.MemberId
 import com.capybanana.tripbunch.core.model.Money
-import com.capybanana.tripbunch.core.model.TripStatus
-import com.capybanana.tripbunch.feature.trips.common.ErrorMessage
 import com.capybanana.tripbunch.trip.domain.model.FxRate
 import com.capybanana.tripbunch.trip.domain.model.Member
 import com.capybanana.tripbunch.trip.domain.model.Trip
 import kotlinx.datetime.LocalDate
 
+/** Confirmations before an action (they ask for a choice, so they stay dialogs). */
 internal sealed interface SettingsDialog {
     data class ConfirmEnd(val pendingExpenses: Int) : SettingsDialog
     data object ConfirmArchive : SettingsDialog
     data object ConfirmDelete : SettingsDialog
     data object ConfirmLeave : SettingsDialog
-    data object OwnerMustTransfer : SettingsDialog
-    data class LeaveBlocked(val balance: Money) : SettingsDialog
+}
 
-    /** 409 INVALID_TRANSITION: state already reloaded, explain (E4). */
-    data object TripChanged : SettingsDialog
+/** E4 refusals of SCR-022, shown as rule snackbars (wireframe `.snack.rule`); copy / glyph / way out in the Route. */
+internal sealed interface SettingsRule {
+    /** Owner taps Leave: hand the role over first ("Chuyển quyền Trưởng nhóm"). */
+    data object OwnerMustTransfer : SettingsRule
+    data class LeaveBlocked(val balance: Money) : SettingsRule
+
+    /** 409 INVALID_TRANSITION: state already reloaded, explain. */
+    data object TripChanged : SettingsRule
 
     /** 403 FORBIDDEN_ROLE: I am no longer Owner; the screen turns read-only by itself. */
-    data object NotOwner : SettingsDialog
+    data object NotOwner : SettingsRule
 
-    /** Reopen on an archived trip (409 TRIP_LOCKED). */
-    data object ReopenArchived : SettingsDialog
+    /** Reopen on an archived trip (409 TRIP_LOCKED): "Bỏ lưu trữ". */
+    data object ReopenArchived : SettingsRule
 }
 
 internal sealed interface SettingsSheet {
@@ -37,6 +43,8 @@ internal sealed interface SettingsSheet {
 
 internal data class TripSettingsUiState(
     val isLoading: Boolean = true,
+    /** "Thường dùng" of the currency picker (FR-16). */
+    val frequentCurrencies: List<CurrencyCode> = frequentCurrencies(),
     val notFound: Boolean = false,
     val trip: Trip? = null,
     val today: LocalDate? = null,
@@ -54,15 +62,9 @@ internal data class TripSettingsUiState(
     val isOwner: Boolean get() = trip?.isOwner == true
     val canAct: Boolean get() = isOnline && !isBusy
 
-    /** Valid transitions per Domain Requirements §2.2; none when archived or not Owner (FR-01). */
-    val canStart: Boolean get() = canTransition(TripStatus.PLANNING)
-    val canEnd: Boolean get() = canTransition(TripStatus.PLANNING, TripStatus.ONGOING)
-    val canReopen: Boolean get() = canTransition(TripStatus.SETTLING, TripStatus.SETTLED)
-
-    private fun canTransition(vararg from: TripStatus): Boolean {
-        val t = trip ?: return false
-        return t.isOwner && !t.isArchived && t.status in from
-    }
+    val canStart: Boolean get() = trip?.canStart == true
+    val canEnd: Boolean get() = trip?.canEnd == true
+    val canReopen: Boolean get() = trip?.canReopen == true
 }
 
 internal sealed interface TripSettingsIntent {
@@ -91,13 +93,14 @@ internal sealed interface TripSettingsIntent {
     data object DismissSheet : TripSettingsIntent
 }
 
-internal sealed interface TripSettingsEffect {
-    data object Back : TripSettingsEffect
-    data object OpenEdit : TripSettingsEffect
+internal sealed interface TripSettingsUiEffect {
+    data object Back : TripSettingsUiEffect
+    data object OpenEdit : TripSettingsUiEffect
 
     /** After delete / leave: back to the trip list. */
-    data object TripGone : TripSettingsEffect
-    data object OpenMyBalance : TripSettingsEffect
-    data class Error(val message: ErrorMessage, val retry: TripSettingsIntent?) : TripSettingsEffect
-    data class Message(@StringRes val text: Int) : TripSettingsEffect
+    data object TripGone : TripSettingsUiEffect
+    data object OpenMyBalance : TripSettingsUiEffect
+    data class Error(val message: UiText, val retry: TripSettingsIntent?) : TripSettingsUiEffect
+    data class Message(@StringRes val text: Int) : TripSettingsUiEffect
+    data class Rule(val rule: SettingsRule) : TripSettingsUiEffect
 }

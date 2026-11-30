@@ -49,6 +49,13 @@ data class Trip(
     val isOwner: Boolean get() = myRole == MemberRole.OWNER
     val lockState: LockState get() = LockState.of(status, isArchived)
 
+    /** Status transitions the Owner may trigger (Domain Requirements §2.2); none when archived (FR-TRIP-06). */
+    val canStart: Boolean get() = canTransitionFrom(TripStatus.PLANNING)
+    val canEnd: Boolean get() = canTransitionFrom(TripStatus.PLANNING, TripStatus.ONGOING)
+    val canReopen: Boolean get() = canTransitionFrom(TripStatus.SETTLING, TripStatus.SETTLED)
+
+    private fun canTransitionFrom(vararg from: TripStatus): Boolean = isOwner && !isArchived && status in from
+
     fun today(clock: Clock): LocalDate = clock.todayIn(timeZone)
 
     /** FR-TRIP-04 grouping, computed with "today" in the trip time zone. */

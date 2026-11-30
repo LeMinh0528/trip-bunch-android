@@ -17,7 +17,6 @@ data class TripDay(
     val date: LocalDate,
     /** 1-based "Ngày n". */
     val index: Int,
-    val title: String?,
     val note: String?,
 )
 

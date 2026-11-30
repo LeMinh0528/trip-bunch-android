@@ -27,15 +27,11 @@ import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.itinerary.domain.ItineraryDay
-import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
 
 /** "Toàn chuyến" card of one day: first 3 items (time or "—"), "+n mục nữa", count and budget. Tap → day sheet. */
 @Composable
 internal fun DayOverviewCard(day: ItineraryDay, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val places = (day.timeline.blocks.map { it.place } + day.timeline.overflows.flatMap { it.places } + day.timeline.untimed)
-        .distinctBy { it.id }
-        .filter { it.kind == PlaceKind.PLACE }
-        .sortedWith(compareBy({ it.plannedStart == null }, { it.plannedStart }, { it.position }))
+    val places = day.timeline.timed + day.timeline.untimed
     Panel(modifier, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(dayRowTitle(day), style = TripTheme.typography.titleSmall, modifier = Modifier.weight(1f))

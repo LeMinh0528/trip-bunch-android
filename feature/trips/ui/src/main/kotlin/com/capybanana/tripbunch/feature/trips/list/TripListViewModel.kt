@@ -29,7 +29,7 @@ internal class TripListViewModel(
     private val _state = MutableStateFlow(TripListUiState())
     val state: StateFlow<TripListUiState> = _state.asStateFlow()
 
-    private val _effects = Channel<TripListEffect>(Channel.BUFFERED)
+    private val _effects = Channel<TripListUiEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
     init {
@@ -51,16 +51,14 @@ internal class TripListViewModel(
     fun onIntent(intent: TripListIntent) {
         when (intent) {
             is TripListIntent.SelectSegment -> _state.update { it.copy(segment = intent.segment) }
-            is TripListIntent.OpenTrip -> send(TripListEffect.OpenTrip(intent.tripId))
+            is TripListIntent.OpenTrip -> send(TripListUiEffect.OpenTrip(intent.tripId))
             is TripListIntent.ToggleFavorite -> toggle(intent.trip.id, !intent.trip.isFavorite)
             is TripListIntent.UndoUnfavorite -> toggle(intent.tripId, true)
-            TripListIntent.OpenMenu -> _state.update { it.copy(isMenuOpen = true) }
-            TripListIntent.CloseMenu -> _state.update { it.copy(isMenuOpen = false) }
-            TripListIntent.CreateTrip -> closeMenuAnd(TripListEffect.OpenCreate)
-            TripListIntent.JoinByScan -> closeMenuAnd(TripListEffect.OpenJoinScan)
-            TripListIntent.JoinByLink -> closeMenuAnd(TripListEffect.OpenJoinLink)
-            TripListIntent.OpenCalendar -> send(TripListEffect.OpenCalendar)
-            TripListIntent.UpgradeAccount -> send(TripListEffect.OpenUpgrade)
+            TripListIntent.CreateTrip -> send(TripListUiEffect.OpenCreate)
+            TripListIntent.JoinByScan -> send(TripListUiEffect.OpenJoinScan)
+            TripListIntent.JoinByLink -> send(TripListUiEffect.OpenJoinLink)
+            TripListIntent.OpenCalendar -> send(TripListUiEffect.OpenCalendar)
+            TripListIntent.UpgradeAccount -> send(TripListUiEffect.OpenUpgrade)
         }
     }
 
@@ -74,7 +72,7 @@ internal class TripListViewModel(
         viewModelScope.launch {
             try {
                 setFavorite(tripId, favorite)
-                if (!favorite) _effects.send(TripListEffect.Unfavorited(tripId))
+                if (!favorite) _effects.send(TripListUiEffect.Unfavorited(tripId))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -83,12 +81,8 @@ internal class TripListViewModel(
         }
     }
 
-    private fun closeMenuAnd(effect: TripListEffect) {
-        _state.update { it.copy(isMenuOpen = false) }
-        send(effect)
-    }
 
-    private fun send(effect: TripListEffect) {
+    private fun send(effect: TripListUiEffect) {
         viewModelScope.launch { _effects.send(effect) }
     }
 }

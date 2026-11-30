@@ -43,8 +43,8 @@ internal sealed interface SyncStatusIntent {
     data object DismissDiscard : SyncStatusIntent
 }
 
-internal sealed interface SyncStatusEffect {
-    data object NavigateBack : SyncStatusEffect
-    data class OpenEditor(val tripId: String, val entity: SyncEntity, val entityId: String) : SyncStatusEffect
-    data class DiscardFailed(val code: ErrorCode?) : SyncStatusEffect
+internal sealed interface SyncStatusUiEffect {
+    data object NavigateBack : SyncStatusUiEffect
+    data class OpenEditor(val tripId: String, val entity: SyncEntity, val entityId: String) : SyncStatusUiEffect
+    data class DiscardFailed(val code: ErrorCode?) : SyncStatusUiEffect
 }

@@ -1,10 +1,10 @@
 package com.capybanana.tripbunch.feature.members.scan
 
+import com.capybanana.tripbunch.trip.domain.InviteLinkParser
+import com.capybanana.tripbunch.designsystem.text.UiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.designsystem.R
-import com.capybanana.tripbunch.feature.members.common.text
-import com.capybanana.tripbunch.feature.members.navigation.MembersDeps
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,17 +15,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** SCR-031 scan: parsing and toasts only; frames and images never leave the device (FR-11). */
-internal class ScanViewModel(private val deps: MembersDeps) : ViewModel() {
+internal class ScanViewModel(private val inviteLinks: InviteLinkParser, private val connectivity: Flow<Boolean>) : ViewModel() {
 
     private val mutableState = MutableStateFlow(ScanUiState())
     val state: StateFlow<ScanUiState> = mutableState.asStateFlow()
-    private val effectChannel = Channel<ScanEffect>(Channel.BUFFERED)
-    val effects: Flow<ScanEffect> = effectChannel.receiveAsFlow()
+    private val effectChannel = Channel<ScanUiEffect>(Channel.BUFFERED)
+    val effects: Flow<ScanUiEffect> = effectChannel.receiveAsFlow()
 
     private var lastRejected: Pair<String, Long>? = null
 
     init {
-        viewModelScope.launch { deps.connectivity.collect { online -> mutableState.update { it.copy(isOnline = online) } } }
+        viewModelScope.launch { connectivity.collect { online -> mutableState.update { it.copy(isOnline = online) } } }
     }
 
     fun onIntent(intent: ScanIntent) {
@@ -42,7 +42,7 @@ internal class ScanViewModel(private val deps: MembersDeps) : ViewModel() {
             toast(R.string.jsc_image_no_qr)
             return
         }
-        val token = deps.inviteLinks.parse(content)
+        val token = inviteLinks.parse(content)
         when {
             token == null -> {
                 // Same non-invite QR is reported at most once per 3 s while the camera keeps scanning (FR-04).
@@ -54,12 +54,12 @@ internal class ScanViewModel(private val deps: MembersDeps) : ViewModel() {
                 }
             }
             !mutableState.value.isOnline -> toast(R.string.jsc_offline)
-            else -> effectChannel.trySend(ScanEffect.OpenJoin(token))
+            else -> effectChannel.trySend(ScanUiEffect.OpenJoin(token))
         }
     }
 
     private fun toast(id: Int) {
-        effectChannel.trySend(ScanEffect.Toast(text(id)))
+        effectChannel.trySend(ScanUiEffect.Toast(UiText(id)))
     }
 
     private companion object {

@@ -16,32 +16,30 @@ import com.capybanana.tripbunch.trip.domain.CancelJoinRequestUseCase
 import com.capybanana.tripbunch.trip.domain.InviteLinkParser
 import com.capybanana.tripbunch.trip.domain.JoinRepository
 import com.capybanana.tripbunch.trip.domain.MemberRepository
+import com.capybanana.tripbunch.trip.domain.ObserveTripMembersUseCase
 import com.capybanana.tripbunch.trip.domain.MergePlaceholderUseCase
 import com.capybanana.tripbunch.trip.domain.RejectJoinRequestUseCase
 import com.capybanana.tripbunch.trip.domain.RemoveMemberUseCase
 import com.capybanana.tripbunch.trip.domain.RenameMemberUseCase
 import com.capybanana.tripbunch.trip.domain.SendJoinRequestUseCase
-import com.capybanana.tripbunch.trip.domain.TripRepository
 import com.capybanana.tripbunch.trip.domain.UnassignMemberUseCase
-import com.capybanana.tripbunch.user.domain.UserRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
 /** SCR-031 scan mode. */
-@Serializable data object JoinScanRoute
+@Serializable data object JoinScanDestination
 
 /** SCR-031 link mode. */
-@Serializable data object JoinLinkRoute
+@Serializable data object JoinLinkDestination
 
 /** SCR-016; also the App Link `{web base url}/i/{token}` of the current environment. */
-@Serializable data class JoinTripRoute(val token: String)
+@Serializable data class JoinTripDestination(val token: String)
 
 /** Everything the members feature needs, wired by hand in :app. */
 class MembersDeps(
-    val tripRepository: TripRepository,
+    val observeTripMembers: ObserveTripMembersUseCase,
     val memberRepository: MemberRepository,
     val joinRepository: JoinRepository,
-    val userRepository: UserRepository,
     val addPlaceholder: AddPlaceholderUseCase,
     val renameMember: RenameMemberUseCase,
     val removeMember: RemoveMemberUseCase,
@@ -62,31 +60,31 @@ fun NavGraphBuilder.membersGraph(
     onJoined: (tripId: String) -> Unit,
     onGoHome: () -> Unit,
 ) {
-    composable<JoinScanRoute> {
+    composable<JoinScanDestination> {
         ScanRoute(
             deps = deps,
             onClose = { navController.popBackStack() },
-            onOpenLink = { navController.navigate(JoinLinkRoute) { popUpTo<JoinScanRoute> { inclusive = true } } },
-            onOpenJoin = { token -> navController.navigate(JoinTripRoute(token)) { popUpTo<JoinScanRoute> { inclusive = true } } },
+            onOpenLink = { navController.navigate(JoinLinkDestination) { popUpTo<JoinScanDestination> { inclusive = true } } },
+            onOpenJoin = { token -> navController.navigate(JoinTripDestination(token)) { popUpTo<JoinScanDestination> { inclusive = true } } },
         )
     }
-    composable<JoinLinkRoute> {
+    composable<JoinLinkDestination> {
         PasteLinkRoute(
             deps = deps,
             onBack = { navController.popBackStack() },
-            onOpenScan = { navController.navigate(JoinScanRoute) { popUpTo<JoinLinkRoute> { inclusive = true } } },
-            onOpenJoin = { token -> navController.navigate(JoinTripRoute(token)) { popUpTo<JoinLinkRoute> { inclusive = true } } },
+            onOpenScan = { navController.navigate(JoinScanDestination) { popUpTo<JoinLinkDestination> { inclusive = true } } },
+            onOpenJoin = { token -> navController.navigate(JoinTripDestination(token)) { popUpTo<JoinLinkDestination> { inclusive = true } } },
         )
     }
-    composable<JoinTripRoute>(
-        deepLinks = listOf(navDeepLink<JoinTripRoute>(basePath = "${deps.inviteLinks.webBaseUrl}/i")),
+    composable<JoinTripDestination>(
+        deepLinks = listOf(navDeepLink<JoinTripDestination>(basePath = "${deps.inviteLinks.webBaseUrl}/i")),
     ) { entry ->
         JoinRoute(
-            token = entry.toRoute<JoinTripRoute>().token,
+            token = entry.toRoute<JoinTripDestination>().token,
             deps = deps,
             onJoined = onJoined,
             onClose = onGoHome,
-            onScanAnother = { navController.navigate(JoinScanRoute) { popUpTo<JoinTripRoute> { inclusive = true } } },
+            onScanAnother = { navController.navigate(JoinScanDestination) { popUpTo<JoinTripDestination> { inclusive = true } } },
         )
     }
 }

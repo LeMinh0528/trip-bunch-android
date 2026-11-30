@@ -1,5 +1,7 @@
 package com.capybanana.tripbunch.feature.expense.form
 
+import com.capybanana.tripbunch.expense.domain.ExpensePermissions
+import com.capybanana.tripbunch.core.model.frequentCurrencies
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.core.model.Category
@@ -13,12 +15,18 @@ import com.capybanana.tripbunch.expense.domain.isSinglePerson
 import com.capybanana.tripbunch.expense.domain.model.Expense
 import com.capybanana.tripbunch.expense.domain.model.ExpenseKind
 import com.capybanana.tripbunch.expense.domain.model.SplitMethod
-import com.capybanana.tripbunch.feature.expense.common.UiText
-import com.capybanana.tripbunch.feature.expense.common.errorCode
-import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDeps
-import com.capybanana.tripbunch.feature.expense.navigation.ExpenseFormRoute
-import com.capybanana.tripbunch.trip.domain.model.Member
+import com.capybanana.tripbunch.designsystem.text.UiText
+import com.capybanana.tripbunch.expense.domain.DefaultFxRate
+import com.capybanana.tripbunch.expense.domain.ExpenseRepository
+import com.capybanana.tripbunch.expense.domain.PreviewSplitUseCase
+import com.capybanana.tripbunch.expense.domain.ResolveDefaultFxRateUseCase
+import com.capybanana.tripbunch.expense.domain.SaveExpenseUseCase
+import com.capybanana.tripbunch.feature.expense.navigation.ExpenseFormDestination
+import com.capybanana.tripbunch.trip.domain.ObserveTripMembersUseCase
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.datetime.Clock
 import com.capybanana.tripbunch.trip.domain.model.Trip
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,13 +39,17 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.toLocalDateTime
 import java.util.Locale
 
-/** SCR-011. [locale] is the app language, needed to parse typed amounts ("1.500.000" vs "1,500,000"). */
+/** SCR-011. [destination] = add / edit / "Ghi chi" prefill. */
 internal class ExpenseFormViewModel(
-    private val route: ExpenseFormRoute,
-    private val deps: ExpenseDeps,
-    private val locale: Locale,
+    private val destination: ExpenseFormDestination,
+    private val observeTripMembers: ObserveTripMembersUseCase,
+    private val expenseRepository: ExpenseRepository,
+    private val previewSplit: PreviewSplitUseCase,
+    private val saveExpense: SaveExpenseUseCase,
+    private val resolveDefaultFxRate: ResolveDefaultFxRateUseCase,
+    private val clock: Clock,
 ) : ViewModel() {
-    private val tripId = TripId(route.tripId)
+    private val tripId = TripId(destination.tripId)
     private val mutableState = MutableStateFlow(ExpenseFormUiState())
     val state: StateFlow<ExpenseFormUiState> = mutableState.asStateFlow()
     private val effects = Channel<ExpenseFormUiEffect>(Channel.BUFFERED)
@@ -47,7 +59,11 @@ internal class ExpenseFormViewModel(
     private var existing: Expense? = null
     /** The fx fields when the user started typing a rate; restored by [ExpenseFormIntent.FxEditEnded]. */
     private var fxBeforeEdit: ExpenseFormUiState? = null
-    private val drafts = ExpenseDraftBuilder(locale)
+
+    /** App language from the Route ([ExpenseFormIntent.LocaleChanged]): parses typed amounts ("1.500.000" vs "1,500,000"). */
+    private val appLocale = MutableStateFlow<Locale?>(null)
+    private val locale: Locale get() = appLocale.value ?: Locale.getDefault()
+    private val drafts: ExpenseDraftBuilder get() = ExpenseDraftBuilder(locale)
 
     init {
         viewModelScope.launch { load() }
@@ -55,19 +71,28 @@ internal class ExpenseFormViewModel(
 
     private suspend fun load() {
         try {
-            val trip = deps.tripRepository.observeTrip(tripId).first()
-            val members = deps.memberRepository.observeMembers(tripId).first().filter { it.isActive }
-            val existing = route.expenseId?.let { deps.expenseRepository.observeExpense(ExpenseId(it)).first() }
-            if (trip == null || trip.lockState.expensesLocked || (route.expenseId != null && !canEdit(trip, existing, members))) {
+            appLocale.filterNotNull().first()
+            val tripMembers = observeTripMembers(tripId).first()
+            val trip = tripMembers?.trip
+            val existing = destination.expenseId?.let { expenseRepository.observeExpense(ExpenseId(it)).first() }
+            val permissions = trip?.let(ExpensePermissions::of)
+            val allowed = when {
+                trip == null || permissions == null -> false
+                destination.expenseId == null -> permissions.canAddExpense
+                else -> existing != null && permissions.canEdit(existing, trip, tripMembers.members)
+            }
+            if (trip == null || !allowed) {
                 mutableState.value = ExpenseFormUiState(loading = false, unavailable = true)
                 return
             }
             this.trip = trip
             this.existing = existing
-            val now = deps.clock.now().toLocalDateTime(trip.timeZone)
+            val members = tripMembers.activeMembers
+            val now = clock.now().toLocalDateTime(trip.timeZone)
             val base = ExpenseFormUiState(
                 loading = false,
                 base = trip.baseCurrency,
+                frequentCurrencies = frequentCurrencies(trip.baseCurrency),
                 currency = trip.baseCurrency,
                 members = members,
                 payerId = trip.myMemberId,
@@ -78,24 +103,21 @@ internal class ExpenseFormViewModel(
             )
             mutableState.value = recompute(if (existing != null) fromExisting(base, existing, trip) else fromRoute(base))
             if (existing == null && mutableState.value.isForeign) applyDefaultRate(mutableState.value.currency)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            e.errorCode()
             mutableState.value = ExpenseFormUiState(loading = false, unavailable = true)
         }
     }
 
-    /** FR-EXP-08: only the creator, or the Owner once the creator is no longer an active member. */
-    private fun canEdit(trip: Trip, expense: Expense?, active: List<Member>): Boolean =
-        expense != null && (expense.createdBy == trip.myMemberId || (trip.isOwner && active.none { it.id == expense.createdBy }))
-
     private fun fromRoute(s: ExpenseFormUiState): ExpenseFormUiState {
-        val currency = route.currency?.let(::CurrencyCode) ?: s.currency
+        val currency = destination.currency?.let(::CurrencyCode) ?: s.currency
         return s.copy(
-            kind = if (route.transfer) ExpenseKind.TRANSFER else ExpenseKind.EXPENSE,
-            title = route.title.orEmpty(),
+            kind = if (destination.transfer) ExpenseKind.TRANSFER else ExpenseKind.EXPENSE,
+            title = destination.title.orEmpty(),
             currency = currency,
-            amountText = route.amount?.let { MoneyFormat.formatNumber(it, currency, locale) }.orEmpty(),
-            category = route.category?.let(Category::fromKey) ?: Category.DEFAULT,
+            amountText = destination.amount?.let { MoneyFormat.formatNumber(it, currency, locale) }.orEmpty(),
+            category = destination.category?.let(Category::fromKey) ?: Category.DEFAULT,
             receiverId = s.members.firstOrNull { it.id != s.payerId }?.id,
         )
     }
@@ -137,9 +159,13 @@ internal class ExpenseFormViewModel(
     fun onIntent(intent: ExpenseFormIntent) {
         val isEdit = intent !is ExpenseFormIntent.Save && intent !is ExpenseFormIntent.Close &&
             intent !is ExpenseFormIntent.KeepEditing && intent !is ExpenseFormIntent.Discard &&
-            intent !is ExpenseFormIntent.FxEditEnded
+            intent !is ExpenseFormIntent.FxEditEnded && intent !is ExpenseFormIntent.LocaleChanged
         if (isEdit) mutableState.update { it.copy(dirty = true) }
         when (intent) {
+            is ExpenseFormIntent.LocaleChanged -> {
+                appLocale.value = intent.locale
+                if (!mutableState.value.loading) edit { it }
+            }
             is ExpenseFormIntent.SetKind -> edit { it.copy(kind = intent.kind) }
             is ExpenseFormIntent.SetTitle -> edit { it.copy(title = intent.text, titleTouched = true) }
             is ExpenseFormIntent.SetAmount -> edit { it.copy(amountText = intent.text) }
@@ -196,7 +222,7 @@ internal class ExpenseFormViewModel(
         val withAmount = s.copy(amountMinor = amount)
         val draft = drafts.build(withAmount, existing)
         return withAmount.copy(
-            preview = draft?.let { deps.previewSplit(it, s.base) },
+            preview = draft?.let { previewSplit(it, s.base) },
             remain = drafts.remain(withAmount),
         )
     }
@@ -207,16 +233,15 @@ internal class ExpenseFormViewModel(
         if (currency == trip.baseCurrency) return
         viewModelScope.launch {
             try {
-                val tripRate = deps.tripRepository.observeFxRates(tripId).first().firstOrNull { it.currency == currency }
-                if (tripRate != null) {
-                    edit { it.copy(fxText = tripRate.rate, fxSource = FxSource.TRIP) }
-                    return@launch
+                when (val rate = resolveDefaultFxRate(tripId, currency, trip.baseCurrency)) {
+                    is DefaultFxRate.TripRate -> edit { it.copy(fxText = rate.rate, fxSource = FxSource.TRIP) }
+                    is DefaultFxRate.Reference -> edit { it.copy(fxText = rate.rate, fxSource = FxSource.REFERENCE, fxReferenceDate = rate.asOf) }
+                    null -> Unit
                 }
-                deps.tripRepository.getFxReference(currency, trip.baseCurrency)?.let { ref ->
-                    edit { it.copy(fxText = ref.rate, fxSource = FxSource.REFERENCE, fxReferenceDate = ref.asOf) }
-                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.errorCode() // No reference offline: the rate stays empty and required.
+                // No reference offline: the rate stays empty and required.
             }
         }
     }
@@ -229,10 +254,11 @@ internal class ExpenseFormViewModel(
         viewModelScope.launch {
             mutableState.update { it.copy(saving = true) }
             try {
-                deps.saveExpense(trip.id, trip.baseCurrency, draft, trip.myMemberId, existing)
+                saveExpense(trip.id, trip.baseCurrency, draft, trip.myMemberId, existing)
                 effects.send(ExpenseFormUiEffect.Saved)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.errorCode()
                 effects.send(ExpenseFormUiEffect.ShowError(UiText(R.string.err_local_write_failed)))
             } finally {
                 mutableState.update { it.copy(saving = false) }

@@ -17,6 +17,9 @@ enum class ErrorCode {
     UPGRADE_REQUIRED,
     RATE_LIMITED,
 
+    /** 410 on delta pull: cursor too old or ahead of the server (FR-SYNC-24) → reload the whole trip. */
+    CURSOR_EXPIRED,
+
     /** No connectivity or connection dropped mid-request (E3 network). */
     NETWORK,
 
@@ -29,3 +32,9 @@ class AppException(
     override val message: String = code.name,
     val details: Map<String, String> = emptyMap(),
 ) : Exception(message)
+
+/**
+ * Unknown failures are treated as server errors. Callers rethrow cancellation first:
+ * `catch (e: CancellationException) { throw e } catch (e: Exception) { e.asAppException() }`.
+ */
+fun Throwable.asAppException(): AppException = this as? AppException ?: AppException(ErrorCode.SERVER)

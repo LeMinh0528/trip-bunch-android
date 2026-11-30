@@ -1,5 +1,11 @@
 package com.capybanana.tripbunch.feature.trips.settings
 
+import com.capybanana.tripbunch.core.model.TripId
+import com.capybanana.tripbunch.feature.trips.navigation.TripSettingsDestination
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.capybanana.tripbunch.feature.trips.navigation.TripsDeps
+import com.capybanana.tripbunch.designsystem.format.MoneyFormat
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +18,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,37 +54,62 @@ import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.feature.trips.common.dateDestinationLine
 import com.capybanana.tripbunch.feature.trips.common.labelRes
-import com.capybanana.tripbunch.feature.trips.common.resolve
 import com.capybanana.tripbunch.feature.trips.settings.components.PreviewData
 import com.capybanana.tripbunch.feature.trips.settings.components.SettingsDialogs
 import com.capybanana.tripbunch.feature.trips.settings.components.SettingsSheets
+import com.capybanana.tripbunch.feature.trips.settings.components.showSettingsRule
+import kotlinx.coroutines.launch
 import com.capybanana.tripbunch.trip.domain.model.FxRate
 import com.capybanana.tripbunch.trip.domain.model.Trip
-import java.text.NumberFormat
 import java.util.Locale
 
 @Composable
 internal fun TripSettingsRoute(
-    viewModel: TripSettingsViewModel,
+    destination: TripSettingsDestination,
+    deps: TripsDeps,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onTripGone: () -> Unit,
     onOpenMyBalance: () -> Unit,
 ) {
+    val viewModel = viewModel {
+        TripSettingsViewModel(
+            tripId = TripId(destination.tripId),
+            tripRepository = deps.tripRepository,
+            syncRepository = deps.syncRepository,
+            observeTripMoney = deps.observeTripMoney,
+            startTrip = deps.startTrip,
+            endTrip = deps.endTrip,
+            reopenTrip = deps.reopenTrip,
+            archiveTrip = deps.archiveTrip,
+            unarchiveTrip = deps.unarchiveTrip,
+            deleteTrip = deps.deleteTrip,
+            leaveTrip = deps.leaveTrip,
+            transferOwner = deps.transferOwner,
+            updateFxRate = deps.updateFxRate,
+            connectivity = deps.connectivity,
+            clock = deps.clock,
+        )
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val locale = appLocale()
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                TripSettingsEffect.Back -> onBack()
-                TripSettingsEffect.OpenEdit -> onEdit()
-                TripSettingsEffect.TripGone -> onTripGone()
-                TripSettingsEffect.OpenMyBalance -> onOpenMyBalance()
-                is TripSettingsEffect.Message -> snackbar.showActionMessage(context.getString(effect.text))
-                is TripSettingsEffect.Error -> {
-                    val retry = snackbar.showActionMessage(effect.message.resolve(context), effect.retry?.let { context.getString(R.string.action_retry) })
+                TripSettingsUiEffect.Back -> onBack()
+                TripSettingsUiEffect.OpenEdit -> onEdit()
+                TripSettingsUiEffect.TripGone -> onTripGone()
+                TripSettingsUiEffect.OpenMyBalance -> onOpenMyBalance()
+                is TripSettingsUiEffect.Message -> snackbar.showActionMessage(context.getString(effect.text))
+                is TripSettingsUiEffect.Error -> {
+                    val retry = snackbar.showActionMessage(effect.message.resolve(context, locale), effect.retry?.let { context.getString(R.string.action_retry) })
                     if (retry) effect.retry?.let(viewModel::onIntent)
+                }
+                // launch: a rule bar with a button stays up; TripGone / navigation must not queue behind it.
+                is TripSettingsUiEffect.Rule -> launch {
+                    snackbar.showSettingsRule(effect.rule, state.trip?.title.orEmpty(), context, locale)?.let(viewModel::onIntent)
                 }
             }
         }
@@ -135,7 +165,7 @@ internal fun TripSettingsScreen(state: TripSettingsUiState, onIntent: (TripSetti
     }
     if (trip != null) {
         state.dialog?.let { SettingsDialogs(it, trip.title, onIntent) }
-        state.sheet?.let { SettingsSheets(it, trip.baseCurrency, state.transferCandidates, state.isBusy, onIntent) }
+        state.sheet?.let { SettingsSheets(it, trip.baseCurrency, state.frequentCurrencies, state.transferCandidates, state.isBusy, onIntent) }
     }
 }
 
@@ -198,10 +228,10 @@ private fun FxRow(rate: FxRate, base: CurrencyCode, locale: Locale, onClick: (()
         onClick = onClick,
         trailing = {
             Column(horizontalAlignment = Alignment.End) {
-                Text(formatRate(rate.rate, base, locale), style = TripTheme.typography.money, color = TripTheme.colors.onSurface)
+                Text(MoneyFormat.formatRate(rate.rate, base, locale), style = TripTheme.typography.money, color = TripTheme.colors.onSurface)
                 rate.referenceRate?.let {
                     Text(
-                        stringResource(R.string.gap_tse_fx_reference, formatRate(it, base, locale)),
+                        stringResource(R.string.gap_tse_fx_reference, MoneyFormat.formatRate(it, base, locale)),
                         style = TripTheme.typography.bodySmall,
                         color = TripTheme.colors.onSurfaceVariant,
                         textAlign = TextAlign.End,
@@ -234,15 +264,6 @@ private fun ManageSection(trip: Trip, state: TripSettingsUiState, onIntent: (Tri
     }
 }
 
-/** Display only: "25.400đ" / "0,000039 USD". Rates are decimal strings; no money maths here. */
-private fun formatRate(rate: String, base: CurrencyCode, locale: Locale): String {
-    val value = rate.toBigDecimalOrNull() ?: return rate
-    val number = NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = MAX_RATE_DECIMALS }.format(value)
-    return if (base == CurrencyCode.VND) "${number}đ" else "$number ${base.code}"
-}
-
-private const val MAX_RATE_DECIMALS = 6
-
 @TripPreviews
 @Composable
 private fun TripSettingsOwnerPreview() = TripPreview { TripSettingsScreen(PreviewData.owner, {}) }
@@ -254,10 +275,6 @@ private fun TripSettingsParticipantOfflinePreview() = TripPreview { TripSettings
 @TripPreviews
 @Composable
 private fun TripSettingsArchivedPreview() = TripPreview { TripSettingsScreen(PreviewData.archived, {}) }
-
-@TripPreviews
-@Composable
-private fun TripSettingsLeaveBlockedPreview() = TripPreview { TripSettingsScreen(PreviewData.leaveBlocked, {}) }
 
 @TripPreviews
 @Composable

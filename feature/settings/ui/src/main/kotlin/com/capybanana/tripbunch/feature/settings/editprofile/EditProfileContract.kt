@@ -27,9 +27,9 @@ internal sealed interface EditProfileIntent {
     data object SignIn : EditProfileIntent
 }
 
-internal sealed interface EditProfileEffect {
-    data object Saved : EditProfileEffect
-    data object Closed : EditProfileEffect
-    data object OpenUpgrade : EditProfileEffect
-    data class SaveFailed(val code: ErrorCode?) : EditProfileEffect
+internal sealed interface EditProfileUiEffect {
+    data object Saved : EditProfileUiEffect
+    data object Closed : EditProfileUiEffect
+    data object OpenUpgrade : EditProfileUiEffect
+    data class SaveFailed(val code: ErrorCode?) : EditProfileUiEffect
 }

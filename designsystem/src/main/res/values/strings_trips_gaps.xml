@@ -17,4 +17,6 @@
     <string name="gap_inv_qr_description">Mã QR tham gia %1$s</string>
     <string name="gap_trf_date_unavailable">không chọn được</string>
     <string name="gap_trf_date_in_range">trong khoảng đã chọn</string>
+    <string name="gap_trf_tz_gmt">GMT</string>
+    <string name="gap_trf_tz_gmt_offset">GMT%1$s</string>
 </resources>

@@ -1,5 +1,7 @@
 package com.capybanana.tripbunch.feature.trips.detail
 
+import com.capybanana.tripbunch.designsystem.text.e3
+import com.capybanana.tripbunch.designsystem.text.UiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.core.model.AppException
@@ -8,7 +10,6 @@ import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.model.TripStatus
 import com.capybanana.tripbunch.core.sync.SyncRepository
 import com.capybanana.tripbunch.designsystem.R
-import com.capybanana.tripbunch.feature.trips.common.ErrorMessage
 import com.capybanana.tripbunch.trip.domain.EndTripUseCase
 import com.capybanana.tripbunch.trip.domain.MemberRepository
 import com.capybanana.tripbunch.trip.domain.SetTripFavoriteUseCase
@@ -44,7 +45,7 @@ internal class TripDetailViewModel(
     private val _state = MutableStateFlow(TripDetailUiState(selectedTab = initialTab, showCreatedDialog = justCreated))
     val state: StateFlow<TripDetailUiState> = _state.asStateFlow()
 
-    private val _effects = Channel<TripDetailEffect>(Channel.BUFFERED)
+    private val _effects = Channel<TripDetailUiEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
     init {
@@ -53,7 +54,7 @@ internal class TripDetailViewModel(
                 val wasLoaded = _state.value.trip != null
                 when {
                     // Removed from the trip / trip deleted while open: leave (TRD-04).
-                    trip == null && wasLoaded -> _effects.send(TripDetailEffect.Back)
+                    trip == null && wasLoaded -> _effects.send(TripDetailUiEffect.Back)
                     trip == null -> _state.update {
                         it.copy(isLoading = false, isOnline = online, loadError = if (online) TripLoadError.NOT_FOUND else TripLoadError.OFFLINE)
                     }
@@ -81,30 +82,25 @@ internal class TripDetailViewModel(
         val trip = _state.value.trip
         when (intent) {
             is TripDetailIntent.SelectTab -> _state.update { it.copy(selectedTab = intent.tab) }
-            TripDetailIntent.Back -> send(TripDetailEffect.Back)
+            TripDetailIntent.Back -> send(TripDetailUiEffect.Back)
             TripDetailIntent.ToggleFavorite -> trip?.let { t -> launchSafely { setFavorite(t.id, !t.isFavorite) } }
-            TripDetailIntent.Share -> {
-                _state.update { it.copy(isMenuOpen = false) }
-                share()
-            }
+            TripDetailIntent.Share -> share()
             TripDetailIntent.Edit -> when {
                 trip == null -> Unit
-                trip.isArchived -> send(TripDetailEffect.Message(R.string.trd_edit_archived))
-                trip.status == TripStatus.SETTLED -> send(TripDetailEffect.Message(R.string.trd_edit_settled))
-                else -> send(TripDetailEffect.OpenEdit)
+                trip.isArchived -> send(TripDetailUiEffect.Message(R.string.trd_edit_archived))
+                trip.status == TripStatus.SETTLED -> send(TripDetailUiEffect.Message(R.string.trd_edit_settled))
+                else -> send(TripDetailUiEffect.OpenEdit)
             }
-            TripDetailIntent.OpenMenu -> _state.update { it.copy(isMenuOpen = true) }
-            TripDetailIntent.CloseMenu -> _state.update { it.copy(isMenuOpen = false) }
-            TripDetailIntent.OpenHistory -> closeMenuAnd(TripDetailEffect.OpenHistory)
-            TripDetailIntent.OpenSettings -> closeMenuAnd(TripDetailEffect.OpenSettings)
-            TripDetailIntent.OpenSyncStatus -> send(TripDetailEffect.OpenSyncStatus)
+            TripDetailIntent.OpenHistory -> send(TripDetailUiEffect.OpenHistory)
+            TripDetailIntent.OpenSettings -> send(TripDetailUiEffect.OpenSettings)
+            TripDetailIntent.OpenSyncStatus -> send(TripDetailUiEffect.OpenSyncStatus)
             TripDetailIntent.DismissInvite -> _state.update { it.copy(showInvite = false) }
-            TripDetailIntent.SendLink -> withLink { url -> trip?.let { send(TripDetailEffect.ShareLink(it.title, url)) } }
+            TripDetailIntent.SendLink -> withLink { url -> trip?.let { send(TripDetailUiEffect.ShareLink(it.title, url)) } }
             TripDetailIntent.ShowQr -> {
                 _state.update { it.copy(showInvite = false) }
-                send(TripDetailEffect.OpenQr)
+                send(TripDetailUiEffect.OpenQr)
             }
-            TripDetailIntent.CopyLink -> withLink { send(TripDetailEffect.CopyLink(it)) }
+            TripDetailIntent.CopyLink -> withLink { send(TripDetailUiEffect.CopyLink(it)) }
             TripDetailIntent.DismissCreated -> _state.update { it.copy(showCreatedDialog = false) }
             TripDetailIntent.InviteFromCreated -> {
                 _state.update { it.copy(showCreatedDialog = false) }
@@ -120,12 +116,12 @@ internal class TripDetailViewModel(
     private fun share() {
         val trip = _state.value.trip ?: return
         if (trip.isArchived) {
-            send(TripDetailEffect.Message(R.string.inv_archived))
+            send(TripDetailUiEffect.Message(R.string.inv_archived))
             return
         }
         _state.update { it.copy(showInvite = true) }
         if (_state.value.joinUrl == null && _state.value.isOnline) {
-            launchSafely(ErrorMessage(R.string.inv_err_link, code = ErrorCode.SERVER)) {
+            launchSafely(UiText(R.string.inv_err_link)) {
                 val url = memberRepository.getJoinLink(tripId)
                 _state.update { it.copy(joinUrl = url) }
             }
@@ -138,7 +134,7 @@ internal class TripDetailViewModel(
 
     private fun confirmEnd() {
         _state.update { it.copy(showEndConfirm = false, isEnding = true) }
-        launchSafely(ErrorMessage(R.string.ext_err_end, code = ErrorCode.SERVER)) {
+        launchSafely(UiText(R.string.ext_err_end)) {
             try {
                 endTrip(tripId)
             } finally {
@@ -147,7 +143,7 @@ internal class TripDetailViewModel(
         }
     }
 
-    private fun launchSafely(onError: ErrorMessage? = null, block: suspend () -> Unit) {
+    private fun launchSafely(onError: UiText? = null, block: suspend () -> Unit) {
         viewModelScope.launch {
             try {
                 block()
@@ -156,21 +152,17 @@ internal class TripDetailViewModel(
             } catch (e: AppException) {
                 when {
                     // The trip changed elsewhere first: the flow already reloaded it (E4 lite).
-                    e.code == ErrorCode.INVALID_TRANSITION -> _effects.send(TripDetailEffect.Message(R.string.err_trip_changed_unknown))
-                    onError != null -> _effects.send(TripDetailEffect.Error(onError.copy(code = e.code)))
+                    e.code == ErrorCode.INVALID_TRANSITION -> _effects.send(TripDetailUiEffect.Message(R.string.err_trip_changed_unknown))
+                    onError != null -> _effects.send(TripDetailUiEffect.Error(e3(onError, e.code)))
                 }
             } catch (_: Exception) {
-                onError?.let { _effects.send(TripDetailEffect.Error(it)) }
+                onError?.let { _effects.send(TripDetailUiEffect.Error(e3(it, ErrorCode.SERVER))) }
             }
         }
     }
 
-    private fun closeMenuAnd(effect: TripDetailEffect) {
-        _state.update { it.copy(isMenuOpen = false) }
-        send(effect)
-    }
 
-    private fun send(effect: TripDetailEffect) {
+    private fun send(effect: TripDetailUiEffect) {
         viewModelScope.launch { _effects.send(effect) }
     }
 }

@@ -29,6 +29,8 @@
     <string name="trf_field_title">Tiêu đề</string>
     <string name="trf_field_start_date">Ngày bắt đầu</string>
     <string name="trf_field_end_date">Ngày kết thúc</string>
+    <string name="trf_date_unset">Chưa chọn</string>
+    <string name="trf_dates_hint">Tuỳ chọn. Chưa chốt ngày thì để trống, đặt sau cũng được.</string>
     <plurals name="trf_moved_to_wishlist">
         <item quantity="one">%1$s địa điểm đã chuyển về Muốn đi</item>
         <item quantity="other">%1$s địa điểm đã chuyển về Muốn đi</item>
@@ -582,6 +584,8 @@
     <string name="iti_no_date_title">Chưa có ngày đi</string>
     <string name="iti_set_date">Đặt ngày</string>
     <string name="iti_no_date_participant">Trưởng nhóm chưa đặt ngày</string>
+    <string name="iti_no_date_body">Chia lịch trình theo ngày</string>
+    <string name="iti_no_date_participant_body">Lịch trình sẽ tự chia theo ngày</string>
     <string name="exf_fx_from_trip">Tỉ giá chuyến đi</string>
     <string name="exf_fx_reference">Tham khảo %1$s</string>
     <string name="exf_fx_manual">Tự nhập</string>
@@ -620,6 +624,7 @@
     <string name="iti_empty_body">Thêm điểm đến đầu tiên để cả nhóm cùng xem lịch trình</string>
     <string name="iti_empty_add">Thêm hoạt động</string>
     <string name="iti_empty_participant">Trưởng nhóm chưa thêm hoạt động nào</string>
+    <string name="iti_empty_participant_body">Bạn vẫn có thể gợi ý điểm đến trong Muốn đi</string>
     <string name="auth_transfer_guest_body">%1$s đã có tài khoản. Các chuyến đi của bạn sẽ chuyển sang tài khoản này và bạn sẽ đăng nhập vào đó.</string>
     <string name="auth_transfer_guest_confirm">Chuyển dữ liệu</string>
     <string name="plc_cost_type_total">Tổng</string>
@@ -922,7 +927,7 @@
     <string name="trf_currency_no_result">Không tìm thấy tiền tệ</string>
     <string name="trf_destination_clear">Xoá</string>
     <string name="trf_card_preview">Xem trước thẻ chuyến đi</string>
-    <string name="trf_more_details_summary">Ngày đi · Màu · Điểm đến · Múi giờ</string>
+    <string name="trf_more_details_summary">Màu · Điểm đến · Múi giờ</string>
     <string name="trf_timezone_search_hint">Tìm theo thành phố hoặc quốc gia</string>
     <string name="trf_timezone_device">Theo máy</string>
     <string name="trf_timezone_all">Tất cả múi giờ</string>

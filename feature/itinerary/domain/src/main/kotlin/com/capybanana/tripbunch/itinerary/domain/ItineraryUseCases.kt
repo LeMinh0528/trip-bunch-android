@@ -168,8 +168,7 @@ class AddTripDayUseCase(private val repository: ItineraryRepository) {
 }
 
 class UpdateTripDayUseCase(private val repository: ItineraryRepository) {
-    suspend operator fun invoke(dayId: DayId, title: String?, note: String?) =
-        repository.updateDay(dayId, title?.trim()?.ifEmpty { null }, note?.trim()?.ifEmpty { null })
+    suspend operator fun invoke(dayId: DayId, note: String?) = repository.updateDay(dayId, note?.trim()?.ifEmpty { null })
 }
 
 /** Current minute of the day in the trip zone, for the "Bây giờ" line (ticked by the UI each minute). */

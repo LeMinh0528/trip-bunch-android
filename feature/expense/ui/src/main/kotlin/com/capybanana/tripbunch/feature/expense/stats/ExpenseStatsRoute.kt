@@ -1,5 +1,7 @@
 package com.capybanana.tripbunch.feature.expense.stats
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -28,26 +29,31 @@ import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.feature.expense.common.PreviewData
-import com.capybanana.tripbunch.feature.expense.common.UiText
+import com.capybanana.tripbunch.designsystem.text.UiText
 import com.capybanana.tripbunch.feature.expense.common.csvLabels
-import com.capybanana.tripbunch.feature.expense.common.e3Message
+import com.capybanana.tripbunch.designsystem.text.e3
 import com.capybanana.tripbunch.feature.expense.common.openUrl
 import com.capybanana.tripbunch.feature.expense.common.shareCsv
 import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDeps
-import com.capybanana.tripbunch.feature.expense.navigation.ExpenseStatsRoute
+import com.capybanana.tripbunch.feature.expense.navigation.ExpenseStatsDestination
+import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.feature.expense.stats.components.ChartBlock
 import com.capybanana.tripbunch.feature.expense.stats.components.ExportBlock
 import com.capybanana.tripbunch.designsystem.component.FooterBar
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import com.capybanana.tripbunch.feature.expense.stats.components.TotalCard
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun ExpenseStatsEntry(route: ExpenseStatsRoute, deps: ExpenseDeps, onBack: () -> Unit) {
-    val viewModel = viewModel { ExpenseStatsViewModel(route.tripId, deps) }
+internal fun ExpenseStatsRoute(destination: ExpenseStatsDestination, deps: ExpenseDeps, onBack: () -> Unit) {
+    val viewModel = viewModel {
+        ExpenseStatsViewModel(
+            TripId(destination.tripId), deps.observeTripMoney, deps.observePlannedBudget, deps.expenseRepository,
+            deps.generateTripReport, deps.buildExpenseCsv, deps.connectivity,
+        )
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -58,7 +64,7 @@ internal fun ExpenseStatsEntry(route: ExpenseStatsRoute, deps: ExpenseDeps, onBa
             when (effect) {
                 is ExpenseStatsUiEffect.ShowMessage -> launch { snackbar.showActionMessage(effect.text.resolve(context, locale)) }
                 is ExpenseStatsUiEffect.ShowError -> launch {
-                    if (snackbar.showActionMessage(e3Message(context, locale, effect.what, effect.code), retry)) viewModel.onIntent(effect.retry)
+                    if (snackbar.showActionMessage(e3(effect.what, effect.code).resolve(context, locale), retry)) viewModel.onIntent(effect.retry)
                 }
                 is ExpenseStatsUiEffect.ShareCsv -> {
                     if (effect.unsyncedCount > 0) launch { snackbar.showActionMessage(context.resources.getQuantityString(R.plurals.csv_info_unsynced, effect.unsyncedCount, effect.unsyncedCount)) }
@@ -120,8 +126,7 @@ internal fun ExpenseStatsScreen(state: ExpenseStatsUiState, snackbar: SnackbarHo
             TotalCard(money.summary.totalSpent, state.budget?.total)
             ChartBlock(
                 chart = state.chart,
-                tripStart = money.trip.startDate,
-                tripEnd = money.trip.endDate,
+                daily = state.daily,
                 selectedDay = selectedDay,
                 onSelectDay = { selectedDay = if (selectedDay == it) null else it },
             ) { onIntent(ExpenseStatsIntent.RetryChart) }

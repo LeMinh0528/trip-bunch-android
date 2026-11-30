@@ -48,14 +48,14 @@ internal class SyncStatusViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), SyncStatusUiState(focusTripId = focusTripId))
 
-    private val effects = Channel<SyncStatusEffect>(Channel.BUFFERED)
+    private val effects = Channel<SyncStatusUiEffect>(Channel.BUFFERED)
     val effect = effects.receiveAsFlow()
 
     fun onIntent(intent: SyncStatusIntent) {
         when (intent) {
-            SyncStatusIntent.Back -> effects.trySend(SyncStatusEffect.NavigateBack)
+            SyncStatusIntent.Back -> effects.trySend(SyncStatusUiEffect.NavigateBack)
             is SyncStatusIntent.Edit ->
-                effects.trySend(SyncStatusEffect.OpenEditor(intent.change.tripId.value, intent.change.entity, intent.change.entityId))
+                effects.trySend(SyncStatusUiEffect.OpenEditor(intent.change.tripId.value, intent.change.entity, intent.change.entityId))
             is SyncStatusIntent.RequestDiscard -> pendingDiscard.value = intent.change
             SyncStatusIntent.DismissDiscard -> pendingDiscard.value = null
             SyncStatusIntent.ConfirmDiscard -> discard()
@@ -71,7 +71,7 @@ internal class SyncStatusViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                effects.send(SyncStatusEffect.DiscardFailed((e as? AppException)?.code))
+                effects.send(SyncStatusUiEffect.DiscardFailed((e as? AppException)?.code))
             }
         }
     }

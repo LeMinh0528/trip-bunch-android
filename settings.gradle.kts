@@ -19,7 +19,7 @@ rootProject.name = "TripBunch"
 
 include(":app")
 include(":designsystem")
-include(":core:model", ":core:money", ":core:sync")
+include(":core:model", ":core:money", ":core:database", ":core:network", ":core:sync")
 
 // Business domains for 1.0.0 (ADR-014 §2.3).
 listOf("user", "trip", "itinerary", "expense", "settlement", "history").forEach { domain ->

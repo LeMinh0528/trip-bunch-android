@@ -23,6 +23,6 @@ internal sealed interface PasteLinkIntent {
     data object Continue : PasteLinkIntent
 }
 
-internal sealed interface PasteLinkEffect {
-    data class OpenJoin(val token: String) : PasteLinkEffect
+internal sealed interface PasteLinkUiEffect {
+    data class OpenJoin(val token: String) : PasteLinkUiEffect
 }

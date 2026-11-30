@@ -1,5 +1,7 @@
 package com.capybanana.tripbunch.feature.trips.settings
 
+import com.capybanana.tripbunch.designsystem.text.e3
+import com.capybanana.tripbunch.designsystem.text.UiText
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,8 +12,19 @@ import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.sync.SyncEntity
 import com.capybanana.tripbunch.core.sync.SyncRepository
 import com.capybanana.tripbunch.designsystem.R
-import com.capybanana.tripbunch.feature.trips.common.ErrorMessage
-import com.capybanana.tripbunch.feature.trips.navigation.TripsDeps
+import com.capybanana.tripbunch.settlement.domain.ObserveTripMoneyUseCase
+import com.capybanana.tripbunch.trip.domain.ArchiveTripUseCase
+import com.capybanana.tripbunch.trip.domain.DeleteTripUseCase
+import com.capybanana.tripbunch.trip.domain.EndTripUseCase
+import com.capybanana.tripbunch.trip.domain.LeaveTripUseCase
+import com.capybanana.tripbunch.trip.domain.ReopenTripUseCase
+import com.capybanana.tripbunch.trip.domain.StartTripUseCase
+import com.capybanana.tripbunch.trip.domain.TransferOwnerUseCase
+import com.capybanana.tripbunch.trip.domain.TripRepository
+import com.capybanana.tripbunch.trip.domain.UnarchiveTripUseCase
+import com.capybanana.tripbunch.trip.domain.UpdateFxRateUseCase
+import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,33 +43,46 @@ import kotlinx.coroutines.launch
  */
 internal class TripSettingsViewModel(
     private val tripId: TripId,
-    private val deps: TripsDeps,
+    private val tripRepository: TripRepository,
+    syncRepository: SyncRepository,
+    observeTripMoney: ObserveTripMoneyUseCase,
+    private val startTrip: StartTripUseCase,
+    private val endTrip: EndTripUseCase,
+    private val reopenTrip: ReopenTripUseCase,
+    private val archiveTrip: ArchiveTripUseCase,
+    private val unarchiveTrip: UnarchiveTripUseCase,
+    private val deleteTrip: DeleteTripUseCase,
+    private val leaveTrip: LeaveTripUseCase,
+    private val transferOwner: TransferOwnerUseCase,
+    private val updateFxRate: UpdateFxRateUseCase,
+    connectivity: Flow<Boolean>,
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TripSettingsUiState())
     val state: StateFlow<TripSettingsUiState> = _state.asStateFlow()
 
-    private val _effects = Channel<TripSettingsEffect>(Channel.BUFFERED)
+    private val _effects = Channel<TripSettingsUiEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
     private var loaded = false
 
     init {
-        combine(deps.tripRepository.observeTrip(tripId), deps.tripRepository.observeFxRates(tripId), deps.connectivity) { trip, fx, online ->
+        combine(tripRepository.observeTrip(tripId), tripRepository.observeFxRates(tripId), connectivity) { trip, fx, online ->
             if (trip == null) {
                 // Deleted or left (here or elsewhere) after it was shown: back to the list, once.
                 if (loaded) {
                     loaded = false
-                    _effects.send(TripSettingsEffect.TripGone)
+                    _effects.send(TripSettingsUiEffect.TripGone)
                 } else {
                     _state.update { it.copy(isLoading = false, notFound = true) }
                 }
                 return@combine
             }
             loaded = true
-            _state.update { it.copy(isLoading = false, trip = trip, today = trip.today(deps.clock), fxRates = fx, isOnline = online) }
+            _state.update { it.copy(isLoading = false, trip = trip, today = trip.today(clock), fxRates = fx, isOnline = online) }
         }.launchIn(viewModelScope)
-        deps.observeTripMoney(tripId).onEach { money ->
+        observeTripMoney(tripId).onEach { money ->
             _state.update {
                 it.copy(
                     myBalance = money.mine?.balance,
@@ -65,7 +91,7 @@ internal class TripSettingsViewModel(
                 )
             }
         }.launchIn(viewModelScope)
-        pendingExpenses(deps.syncRepository).launchIn(viewModelScope)
+        pendingExpenses(syncRepository).launchIn(viewModelScope)
     }
 
     private fun pendingExpenses(sync: SyncRepository) = sync.observeTrip(tripId).onEach { s ->
@@ -76,40 +102,37 @@ internal class TripSettingsViewModel(
         val s = _state.value
         val trip = s.trip
         when (intent) {
-            TripSettingsIntent.Back -> send(TripSettingsEffect.Back)
-            TripSettingsIntent.Edit -> send(TripSettingsEffect.OpenEdit)
-            TripSettingsIntent.Start -> act(R.string.tse_err_start, intent = intent) { deps.startTrip(tripId) }
+            TripSettingsIntent.Back -> send(TripSettingsUiEffect.Back)
+            TripSettingsIntent.Edit -> send(TripSettingsUiEffect.OpenEdit)
+            TripSettingsIntent.Start -> act(R.string.tse_err_start, intent = intent) { startTrip(tripId) }
             // FR-03: warn first when my own expenses are still waiting to sync.
             TripSettingsIntent.End -> dialog(SettingsDialog.ConfirmEnd(s.pendingExpenseCount))
-            TripSettingsIntent.ConfirmEnd -> act(R.string.ext_err_end, intent = intent) { deps.endTrip(tripId) }
-            TripSettingsIntent.Reopen -> act(R.string.tse_err_reopen, intent = intent) { deps.reopenTrip(tripId) }
+            TripSettingsIntent.ConfirmEnd -> act(R.string.ext_err_end, intent = intent) { endTrip(tripId) }
+            TripSettingsIntent.Reopen -> act(R.string.tse_err_reopen, intent = intent) { reopenTrip(tripId) }
             TripSettingsIntent.Archive ->
                 if (s.hasUnsettledBalance) dialog(SettingsDialog.ConfirmArchive) else onIntent(TripSettingsIntent.ConfirmArchive)
-            TripSettingsIntent.ConfirmArchive -> act(R.string.tse_err_archive, intent = intent) { deps.archiveTrip(tripId) }
-            TripSettingsIntent.Unarchive -> act(R.string.tse_err_unarchive, intent = intent) { deps.unarchiveTrip(tripId) }
+            TripSettingsIntent.ConfirmArchive -> act(R.string.tse_err_archive, intent = intent) { archiveTrip(tripId) }
+            TripSettingsIntent.Unarchive -> act(R.string.tse_err_unarchive, intent = intent) { unarchiveTrip(tripId) }
             TripSettingsIntent.Delete -> dialog(SettingsDialog.ConfirmDelete)
             TripSettingsIntent.ConfirmDelete -> act(R.string.tse_err_delete, listOfNotNull(trip?.title), intent) {
-                deps.deleteTrip(tripId)
-                _effects.send(TripSettingsEffect.TripGone)
+                deleteTrip(tripId)
+                _effects.send(TripSettingsUiEffect.TripGone)
             }
             TripSettingsIntent.Leave -> when {
-                s.isOwner -> dialog(SettingsDialog.OwnerMustTransfer)
-                s.myBalance?.isZero == false -> dialog(SettingsDialog.LeaveBlocked(requireNotNull(s.myBalance)))
+                s.isOwner -> send(TripSettingsUiEffect.Rule(SettingsRule.OwnerMustTransfer))
+                s.myBalance?.isZero == false -> send(TripSettingsUiEffect.Rule(SettingsRule.LeaveBlocked(requireNotNull(s.myBalance))))
                 else -> dialog(SettingsDialog.ConfirmLeave)
             }
             TripSettingsIntent.ConfirmLeave -> act(R.string.tse_err_leave, listOfNotNull(trip?.title), intent) {
-                deps.leaveTrip(tripId)
-                _effects.send(TripSettingsEffect.TripGone)
+                leaveTrip(tripId)
+                _effects.send(TripSettingsUiEffect.TripGone)
             }
-            TripSettingsIntent.ViewMyBalance -> {
-                dialog(null)
-                send(TripSettingsEffect.OpenMyBalance)
-            }
-            TripSettingsIntent.OpenTransfer -> _state.update { it.copy(dialog = null, sheet = SettingsSheet.TransferOwner) }
+            TripSettingsIntent.ViewMyBalance -> send(TripSettingsUiEffect.OpenMyBalance)
+            TripSettingsIntent.OpenTransfer -> _state.update { it.copy(sheet = SettingsSheet.TransferOwner) }
             is TripSettingsIntent.Transfer -> {
                 val name = s.transferCandidates.firstOrNull { it.id == intent.to }?.displayName.orEmpty()
                 _state.update { it.copy(sheet = null) }
-                act(R.string.tse_err_transfer, listOf(name), intent) { deps.transferOwner(tripId, intent.to) }
+                act(R.string.tse_err_transfer, listOf(name), intent) { transferOwner(tripId, intent.to) }
             }
             TripSettingsIntent.AddCurrency -> _state.update { it.copy(sheet = SettingsSheet.PickCurrency) }
             is TripSettingsIntent.CurrencyPicked -> openFxEditor(intent.currency)
@@ -132,7 +155,7 @@ internal class TripSettingsViewModel(
         viewModelScope.launch {
             val reference = (
                 try {
-                    deps.tripRepository.getFxReference(currency, trip.baseCurrency)
+                    tripRepository.getFxReference(currency, trip.baseCurrency)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -151,7 +174,7 @@ internal class TripSettingsViewModel(
         viewModelScope.launch {
             _state.update { it.copy(isBusy = true) }
             try {
-                deps.updateFxRate(tripId, editor.currency, editor.rateText)
+                updateFxRate(tripId, editor.currency, editor.rateText)
                 _state.update { it.copy(sheet = null) }
             } catch (e: CancellationException) {
                 throw e
@@ -159,7 +182,7 @@ internal class TripSettingsViewModel(
                 if (e.code == ErrorCode.VALIDATION_FAILED) {
                     _state.update { it.copy(sheet = editor.copy(invalid = true)) }
                 } else {
-                    _effects.send(TripSettingsEffect.Error(ErrorMessage(R.string.tse_err_fx_save, listOf(editor.currency.code), e.code), TripSettingsIntent.SaveFx))
+                    _effects.send(TripSettingsUiEffect.Error(e3(UiText(R.string.tse_err_fx_save, listOf(editor.currency.code)), e.code), TripSettingsIntent.SaveFx))
                 }
             } finally {
                 _state.update { it.copy(isBusy = false) }
@@ -176,32 +199,32 @@ internal class TripSettingsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AppException) {
-                handle(e, ErrorMessage(what, args, e.code), intent)
+                handle(e, e3(UiText(what, args), e.code), intent)
             } catch (_: Exception) {
-                _effects.send(TripSettingsEffect.Error(ErrorMessage(what, args, ErrorCode.SERVER), intent))
+                _effects.send(TripSettingsUiEffect.Error(e3(UiText(what, args), ErrorCode.SERVER), intent))
             } finally {
                 _state.update { it.copy(isBusy = false) }
             }
         }
     }
 
-    private suspend fun handle(e: AppException, message: ErrorMessage, intent: TripSettingsIntent) {
+    private suspend fun handle(e: AppException, message: UiText, intent: TripSettingsIntent) {
         when (e.code) {
-            ErrorCode.INVALID_TRANSITION -> dialog(SettingsDialog.TripChanged)
-            ErrorCode.FORBIDDEN_ROLE -> dialog(SettingsDialog.NotOwner)
+            ErrorCode.INVALID_TRANSITION -> _effects.send(TripSettingsUiEffect.Rule(SettingsRule.TripChanged))
+            ErrorCode.FORBIDDEN_ROLE -> _effects.send(TripSettingsUiEffect.Rule(SettingsRule.NotOwner))
             ErrorCode.TRIP_LOCKED -> if (intent == TripSettingsIntent.Reopen) {
-                dialog(SettingsDialog.ReopenArchived)
+                _effects.send(TripSettingsUiEffect.Rule(SettingsRule.ReopenArchived))
             } else {
-                _effects.send(TripSettingsEffect.Message(R.string.err_trip_locked_body))
+                _effects.send(TripSettingsUiEffect.Message(R.string.err_trip_locked_body))
             }
-            ErrorCode.MEMBER_HAS_BALANCE -> _state.value.myBalance?.let { dialog(SettingsDialog.LeaveBlocked(it)) }
-            else -> _effects.send(TripSettingsEffect.Error(message, intent))
+            ErrorCode.MEMBER_HAS_BALANCE -> _state.value.myBalance?.let { _effects.send(TripSettingsUiEffect.Rule(SettingsRule.LeaveBlocked(it))) }
+            else -> _effects.send(TripSettingsUiEffect.Error(message, intent))
         }
     }
 
     private fun dialog(dialog: SettingsDialog?) = _state.update { it.copy(dialog = dialog) }
 
-    private fun send(effect: TripSettingsEffect) {
+    private fun send(effect: TripSettingsUiEffect) {
         viewModelScope.launch { _effects.send(effect) }
     }
 }

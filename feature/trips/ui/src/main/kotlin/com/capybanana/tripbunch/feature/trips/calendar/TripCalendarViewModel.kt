@@ -37,7 +37,7 @@ internal class TripCalendarViewModel(
     )
     val state: StateFlow<TripCalendarUiState> = _state.asStateFlow()
 
-    private val _effects = Channel<TripCalendarEffect>(Channel.BUFFERED)
+    private val _effects = Channel<TripCalendarUiEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
     init {
@@ -60,9 +60,9 @@ internal class TripCalendarViewModel(
                 _state.update { it.copy(selectedDate = intent.date.takeIf { d -> d != it.selectedDate }) }
                 rebuild()
             }
-            is TripCalendarIntent.OpenTrip -> send(TripCalendarEffect.OpenTrip(intent.tripId))
-            TripCalendarIntent.CreateTrip -> send(TripCalendarEffect.OpenCreate)
-            TripCalendarIntent.Back -> send(TripCalendarEffect.Back)
+            is TripCalendarIntent.OpenTrip -> send(TripCalendarUiEffect.OpenTrip(intent.tripId))
+            TripCalendarIntent.CreateTrip -> send(TripCalendarUiEffect.OpenCreate)
+            TripCalendarIntent.Back -> send(TripCalendarUiEffect.Back)
         }
     }
 
@@ -98,7 +98,7 @@ internal class TripCalendarViewModel(
         return CalendarListItem(trip, today, tag)
     }
 
-    private fun send(effect: TripCalendarEffect) {
+    private fun send(effect: TripCalendarUiEffect) {
         viewModelScope.launch { _effects.send(effect) }
     }
 }

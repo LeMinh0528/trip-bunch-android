@@ -1,7 +1,7 @@
 package com.capybanana.tripbunch.feature.trips.detail
 
+import com.capybanana.tripbunch.designsystem.text.UiText
 import androidx.annotation.StringRes
-import com.capybanana.tripbunch.feature.trips.common.ErrorMessage
 import com.capybanana.tripbunch.trip.domain.model.Trip
 import com.capybanana.tripbunch.trip.domain.model.TripStatusLabel
 import kotlinx.datetime.LocalDate
@@ -19,7 +19,6 @@ internal data class TripDetailUiState(
     val pendingJoinCount: Int = 0,
     val isOnline: Boolean = true,
     val joinUrl: String? = null,
-    val isMenuOpen: Boolean = false,
     val showInvite: Boolean = false,
     val showCreatedDialog: Boolean = false,
     val showEndConfirm: Boolean = false,
@@ -44,8 +43,6 @@ internal sealed interface TripDetailIntent {
     data object ToggleFavorite : TripDetailIntent
     data object Share : TripDetailIntent
     data object Edit : TripDetailIntent
-    data object OpenMenu : TripDetailIntent
-    data object CloseMenu : TripDetailIntent
     data object OpenHistory : TripDetailIntent
     data object OpenSettings : TripDetailIntent
     data object OpenSyncStatus : TripDetailIntent
@@ -61,15 +58,15 @@ internal sealed interface TripDetailIntent {
     data object PostponeEnd : TripDetailIntent
 }
 
-internal sealed interface TripDetailEffect {
-    data object Back : TripDetailEffect
-    data object OpenEdit : TripDetailEffect
-    data object OpenHistory : TripDetailEffect
-    data object OpenSettings : TripDetailEffect
-    data object OpenSyncStatus : TripDetailEffect
-    data object OpenQr : TripDetailEffect
-    data class ShareLink(val tripTitle: String, val url: String) : TripDetailEffect
-    data class CopyLink(val url: String) : TripDetailEffect
-    data class Message(@StringRes val text: Int) : TripDetailEffect
-    data class Error(val message: ErrorMessage) : TripDetailEffect
+internal sealed interface TripDetailUiEffect {
+    data object Back : TripDetailUiEffect
+    data object OpenEdit : TripDetailUiEffect
+    data object OpenHistory : TripDetailUiEffect
+    data object OpenSettings : TripDetailUiEffect
+    data object OpenSyncStatus : TripDetailUiEffect
+    data object OpenQr : TripDetailUiEffect
+    data class ShareLink(val tripTitle: String, val url: String) : TripDetailUiEffect
+    data class CopyLink(val url: String) : TripDetailUiEffect
+    data class Message(@StringRes val text: Int) : TripDetailUiEffect
+    data class Error(val message: UiText) : TripDetailUiEffect
 }

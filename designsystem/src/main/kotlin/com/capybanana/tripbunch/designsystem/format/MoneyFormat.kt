@@ -50,6 +50,20 @@ object MoneyFormat {
         return runCatching { value.movePointRight(exponent).longValueExact() }.getOrNull()
     }
 
+    /**
+     * FX rate (decimal string: 1 foreign unit = [rate] [base]) → "25.400đ"; rates finer than the base exponent keep
+     * up to 6 decimals + the code ("0,000039 USD"). Display only, no money maths.
+     */
+    fun formatRate(rate: String, base: CurrencyCode, locale: Locale): String {
+        val value = rate.toBigDecimalOrNull() ?: return rate
+        val exponent = Currencies.exponent(base)
+        val minor = value.takeIf { it.stripTrailingZeros().scale() <= exponent }
+            ?.let { runCatching { it.movePointRight(exponent).longValueExact() }.getOrNull() }
+        if (minor != null) return format(Money(minor, base), locale)
+        val number = NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = MAX_RATE_DECIMALS }.format(value)
+        return "$number ${base.code}"
+    }
+
     fun symbol(currency: CurrencyCode, locale: Locale): String = when {
         currency != CurrencyCode.VND -> runCatching { Currency.getInstance(currency.code).getSymbol(Locale.US) }.getOrDefault(currency.code)
         locale.language == VIETNAMESE -> "đ"
@@ -66,6 +80,7 @@ object MoneyFormat {
     }
 
     private const val VIETNAMESE = "vi"
+    private const val MAX_RATE_DECIMALS = 6
 
     private fun numberFormat(currency: CurrencyCode, locale: Locale): DecimalFormat {
         // VND groups with "." in Vietnamese ("350.000"); other locales keep their own separators.

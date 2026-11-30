@@ -1,5 +1,6 @@
 package com.capybanana.tripbunch.feature.members.scan
 
+import androidx.compose.runtime.getValue
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -26,7 +27,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.capybanana.tripbunch.designsystem.R
+import com.capybanana.tripbunch.designsystem.format.appLocale
 import com.capybanana.tripbunch.designsystem.component.ContentTray
 import com.capybanana.tripbunch.designsystem.component.EmptyState
 import com.capybanana.tripbunch.designsystem.component.StateAction
@@ -60,9 +61,10 @@ import com.capybanana.tripbunch.feature.members.scan.components.ScanWindow
 
 @Composable
 internal fun ScanRoute(deps: MembersDeps, onClose: () -> Unit, onOpenLink: () -> Unit, onOpenJoin: (String) -> Unit) {
-    val viewModel = viewModel { ScanViewModel(deps) }
+    val viewModel = viewModel { ScanViewModel(deps.inviteLinks, deps.connectivity) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val locale = appLocale()
     val snackbar = remember { SnackbarHostState() }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -87,8 +89,8 @@ internal fun ScanRoute(deps: MembersDeps, onClose: () -> Unit, onOpenLink: () ->
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is ScanEffect.OpenJoin -> onOpenJoin(effect.token)
-                is ScanEffect.Toast -> snackbar.showActionMessage(effect.message.resolve(context))
+                is ScanUiEffect.OpenJoin -> onOpenJoin(effect.token)
+                is ScanUiEffect.Toast -> snackbar.showActionMessage(effect.message.resolve(context, locale))
             }
         }
     }

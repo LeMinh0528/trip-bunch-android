@@ -4,8 +4,10 @@ import androidx.annotation.StringRes
 import com.capybanana.tripbunch.core.model.DayId
 import com.capybanana.tripbunch.core.model.Money
 import com.capybanana.tripbunch.core.model.PlaceId
+import com.capybanana.tripbunch.itinerary.domain.DayBudget
 import com.capybanana.tripbunch.itinerary.domain.Itinerary
 import com.capybanana.tripbunch.itinerary.domain.ItineraryDay
+import com.capybanana.tripbunch.itinerary.domain.PlaceBudget
 import com.capybanana.tripbunch.itinerary.domain.TimelineOverflow
 import com.capybanana.tripbunch.itinerary.domain.model.Place
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
@@ -22,7 +24,8 @@ internal sealed interface ItinerarySheet {
     /** "Toàn chuyến" day row tapped: that day's schedule (FR-39); by index so it follows live data. */
     data class Day(val dayIndex: Int) : ItinerarySheet
     data class PlaceActions(val place: Place) : ItinerarySheet
-    data class SetTime(val place: Place) : ItinerarySheet
+    /** [initial]: the place's start, or the suggested one after the day's last timed place (SCR-007). */
+    data class SetTime(val place: Place, val initial: LocalTime) : ItinerarySheet
     data class MoveToDay(val place: Place) : ItinerarySheet
 
     /** Owner tapped an empty slot on the hour axis. */
@@ -37,10 +40,13 @@ internal data class ItineraryUiState(
     val isOnline: Boolean = true,
     val sheet: ItinerarySheet? = null,
     val isAddingDay: Boolean = false,
+    /** Day blocks of the open "Khoản dự kiến" sheet: every day, or the one whose chip was tapped. */
+    val budgetSheetDays: List<DayBudget> = emptyList(),
+    /** Undated budget items; trip-level sheet only. */
+    val budgetSheetUndated: List<PlaceBudget> = emptyList(),
 ) {
     val selectedDay: ItineraryDay? get() = itinerary?.days?.getOrNull(selectedDayIndex)
     val canEdit: Boolean get() = itinerary?.permissions?.canEditItinerary == true
-    val canAdd: Boolean get() = itinerary?.permissions?.let { it.canEditItinerary || it.canAddToWishlist } == true
 
     /** Estimated total per place in base currency (FR-MAP-21), for the timeline blocks. */
     val placeTotals: Map<PlaceId, Money>

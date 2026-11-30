@@ -1,5 +1,7 @@
 package com.capybanana.tripbunch.feature.trips.form.components
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import android.icu.text.TimeZoneNames
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -14,19 +16,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
 import com.capybanana.tripbunch.designsystem.component.ListDivider
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.FullScreenSheet
 import com.capybanana.tripbunch.designsystem.component.RadioRow
@@ -98,7 +97,7 @@ private data class ZoneRow(val id: String, val offsetSeconds: Int, val city: Str
 
 @Composable
 private fun ZoneRadio(row: ZoneRow, selected: Boolean, onClick: (ZoneRow) -> Unit) {
-    val spoken = "GMT${offsetText(row.offsetSeconds)}, ${row.city}, ${row.detail}"
+    val spoken = "${stringResource(R.string.gap_trf_tz_gmt_offset, offsetText(row.offsetSeconds))}, ${row.city}, ${row.detail}"
     RadioRow(
         selected = selected,
         onClick = { onClick(row) },
@@ -113,7 +112,7 @@ private fun ZoneRadio(row: ZoneRow, selected: Boolean, onClick: (ZoneRow) -> Uni
             ) {
                 // Wireframe `.cur.tz`: small "GMT" (8/600, 70%) over the offset (11/700).
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("GMT", fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, color = TripTheme.colors.onPrimaryContainer.copy(alpha = 0.7f))
+                    Text(stringResource(R.string.gap_trf_tz_gmt), fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, color = TripTheme.colors.onPrimaryContainer.copy(alpha = 0.7f))
                     Text(offsetText(row.offsetSeconds), fontSize = 12.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, color = TripTheme.colors.onPrimaryContainer, maxLines = 1)
                 }
             }

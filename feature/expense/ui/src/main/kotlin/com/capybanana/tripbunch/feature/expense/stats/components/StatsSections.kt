@@ -35,11 +35,8 @@ import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
-import com.capybanana.tripbunch.expense.domain.model.DayTotal
+import com.capybanana.tripbunch.expense.domain.DailySpending
 import com.capybanana.tripbunch.expense.domain.model.ExpenseStats
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.plus
 import com.capybanana.tripbunch.feature.expense.common.PreviewData
 import com.capybanana.tripbunch.feature.expense.common.SEP
 import com.capybanana.tripbunch.feature.expense.stats.ChartState
@@ -65,8 +62,7 @@ internal fun TotalCard(totalSpent: Money, budget: Money?) {
 @Composable
 internal fun ChartBlock(
     chart: ChartState,
-    tripStart: LocalDate?,
-    tripEnd: LocalDate?,
+    daily: DailySpending?,
     selectedDay: Int?,
     onSelectDay: (Int) -> Unit,
     onRetry: () -> Unit,
@@ -78,13 +74,13 @@ internal fun ChartBlock(
             TripButton(stringResource(R.string.action_retry), onRetry, style = TripButtonStyle.Ghost, icon = TripIcons.Retry)
         }
         ChartState.Error -> BlockError(stringResource(R.string.sta_err_chart), body = stringResource(R.string.err_block_server_body), onRetry = onRetry)
-        is ChartState.Loaded -> StatsBreakdown(chart.stats, tripStart, tripEnd, selectedDay, onSelectDay)
+        is ChartState.Loaded -> StatsBreakdown(chart.stats, daily, selectedDay, onSelectDay)
     }
 }
 
 /** Wireframe round 27: each block's title outside, its rows inside one card (like SCR-026). */
 @Composable
-private fun StatsBreakdown(stats: ExpenseStats, tripStart: LocalDate?, tripEnd: LocalDate?, selectedDay: Int?, onSelectDay: (Int) -> Unit) {
+private fun StatsBreakdown(stats: ExpenseStats, daily: DailySpending?, selectedDay: Int?, onSelectDay: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
         if (stats.byCategory.isNotEmpty()) {
             SectionHeader(stringResource(R.string.sta_by_category))
@@ -102,9 +98,9 @@ private fun StatsBreakdown(stats: ExpenseStats, tripStart: LocalDate?, tripEnd: 
                 }
             }
         }
-        if (stats.byDay.isNotEmpty()) {
+        if (daily != null) {
             SectionHeader(stringResource(R.string.sta_by_day))
-            DayCard(tripDays(stats.byDay, tripStart, tripEnd), selectedDay, onSelectDay)
+            DayCard(daily, selectedDay, onSelectDay)
         }
         if (stats.byMember.isNotEmpty()) {
             SectionHeader(stringResource(R.string.sta_by_member))
@@ -121,10 +117,11 @@ private fun StatsBreakdown(stats: ExpenseStats, tripStart: LocalDate?, tripEnd: 
 
 /**
  * One bar per trip day. ≤ 7 days: every axis label; 8–31: all bars fit, gap 3, sparse labels (first, last, every 4 / 7 days);
- * > 31: 6dp bars scrolling sideways. Under it "{n} ngày · trung bình {amount}/ngày" (half-up to the currency's minor unit).
+ * > 31: 6dp bars scrolling sideways. Under it "{n} ngày · trung bình {amount}/ngày" (average from [DailySpending]).
  */
 @Composable
-private fun DayCard(days: List<DayTotal>, selectedDay: Int?, onSelectDay: (Int) -> Unit) {
+private fun DayCard(daily: DailySpending, selectedDay: Int?, onSelectDay: (Int) -> Unit) {
+    val days = daily.days
     val locale = appLocale()
     val n = days.size
     val step = if (n <= 14) 4 else 7
@@ -141,8 +138,6 @@ private fun DayCard(days: List<DayTotal>, selectedDay: Int?, onSelectDay: (Int) 
             else stringResource(R.string.sta_day_a11y, (index + 1).toString(), date, amount),
         )
     }
-    val total = days.sumOf { it.amount.amount }
-    val average = Money((total + n / 2) / n, days.first().amount.currency)
     Panel {
         BarChart(
             entries = entries,
@@ -153,22 +148,12 @@ private fun DayCard(days: List<DayTotal>, selectedDay: Int?, onSelectDay: (Int) 
             barWidth = if (n > 31) 6.dp else null,
         )
         Text(
-            pluralStringResource(R.plurals.sta_day_avg, n, n.toString(), average.format()),
+            pluralStringResource(R.plurals.sta_day_avg, n, n.toString(), daily.average.format()),
             style = TripTheme.typography.bodySmall,
             color = TripTheme.colors.onSurfaceVariant,
             modifier = Modifier.padding(top = TripTheme.spacing.sm),
         )
     }
-}
-
-/** Every day from trip start to end (zero days included); falls back to the first / last spending day. */
-private fun tripDays(byDay: List<DayTotal>, start: LocalDate?, end: LocalDate?): List<DayTotal> {
-    val currency = byDay.first().amount.currency
-    val first = minOf(start ?: byDay.first().date, byDay.first().date)
-    val last = maxOf(end ?: byDay.last().date, byDay.last().date)
-    val amounts = byDay.associate { it.date to it.amount }
-    return generateSequence(first) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= last }
-        .map { DayTotal(it, amounts[it] ?: Money.zero(currency)) }.toList()
 }
 
 /** "Xuất PDF" (online, server job) and "Xuất CSV" (on device, works offline) — FR-SET-30, FR-EXP-23. Lives in the sticky footer (FR-11). */
@@ -213,7 +198,7 @@ internal fun ExportBlock(pdf: PdfState, isOnline: Boolean, onPdf: () -> Unit, on
 private fun StatsSectionsPreview() = TripPreview {
     Column(verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
         TotalCard(PreviewData.vnd(6_400_000), PreviewData.vnd(4_200_000))
-        ChartBlock(ChartState.Offline, null, null, null, {}) {}
+        ChartBlock(ChartState.Offline, null, null, {}) {}
         ExportBlock(PdfState.Ready("https://example.com"), isOnline = true, {}, {}, {}, {})
     }
 }

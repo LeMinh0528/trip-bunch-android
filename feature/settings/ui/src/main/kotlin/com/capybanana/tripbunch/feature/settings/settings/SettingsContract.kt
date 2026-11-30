@@ -1,5 +1,7 @@
 package com.capybanana.tripbunch.feature.settings.settings
 
+import com.capybanana.tripbunch.core.model.frequentCurrencies
+import com.capybanana.tripbunch.core.model.CurrencyCode
 import androidx.annotation.StringRes
 import com.capybanana.tripbunch.core.model.ErrorCode
 import com.capybanana.tripbunch.core.model.ThemePreference
@@ -18,6 +20,8 @@ internal sealed interface SettingsOverlay {
 
 internal data class SettingsUiState(
     val isLoading: Boolean = true,
+    /** "Thường dùng" of the currency picker (FR-16). */
+    val frequentCurrencies: List<CurrencyCode> = frequentCurrencies(),
     val profile: UserProfile? = null,
     val theme: ThemePreference = ThemePreference.SYSTEM,
     val export: DataExport = DataExport.None,

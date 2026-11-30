@@ -16,4 +16,6 @@
     <string name="gap_inv_qr_description">Join QR code for %1$s</string>
     <string name="gap_trf_date_unavailable">not available</string>
     <string name="gap_trf_date_in_range">in the selected range</string>
+    <string name="gap_trf_tz_gmt">GMT</string>
+    <string name="gap_trf_tz_gmt_offset">GMT%1$s</string>
 </resources>

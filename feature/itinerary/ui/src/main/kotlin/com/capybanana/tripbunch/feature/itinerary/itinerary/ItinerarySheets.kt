@@ -19,8 +19,13 @@ internal fun ItinerarySheets(state: ItineraryUiState, onIntent: (ItineraryIntent
     val dismiss = { onIntent(ItineraryIntent.DismissSheet) }
     when (val sheet = state.sheet) {
         null -> Unit
-        is ItinerarySheet.Budget ->
-            PlannedBudgetSheet(itinerary.budget, sheet.dayId, onOpenLine = { onIntent(ItineraryIntent.OpenBudgetLine(it)) }, onDismiss = dismiss)
+        is ItinerarySheet.Budget -> PlannedBudgetSheet(
+            budget = itinerary.budget,
+            days = state.budgetSheetDays,
+            undated = state.budgetSheetUndated,
+            onOpenLine = { onIntent(ItineraryIntent.OpenBudgetLine(it)) },
+            onDismiss = dismiss,
+        )
         is ItinerarySheet.Overlap ->
             OverlapSheet(sheet.overflow, sheet.day, onOpen = { onIntent(ItineraryIntent.OpenPlace(it.id)) }, onDismiss = dismiss)
         is ItinerarySheet.Day -> itinerary.days.getOrNull(sheet.dayIndex)?.let { day ->
@@ -41,10 +46,7 @@ internal fun ItinerarySheets(state: ItineraryUiState, onIntent: (ItineraryIntent
         )
         // Same 5-minute wheel as SCR-007; opens after the day's last timed place when the item has no start.
         is ItinerarySheet.SetTime -> StartTimeSheet(
-            initial = sheet.place.plannedStart ?: TimelineCalculator.suggestedStart(
-                itinerary.days.flatMap { d -> d.timeline.blocks.map { it.place } + d.timeline.overflows.flatMap { it.places } },
-                sheet.place.dayId,
-            ),
+            initial = sheet.initial,
             duration = sheet.place.durationMin ?: TimelineCalculator.DEFAULT_DURATION_MIN,
             canClear = sheet.place.plannedStart != null,
             onSelect = { onIntent(ItineraryIntent.SetTime(sheet.place, it)) },

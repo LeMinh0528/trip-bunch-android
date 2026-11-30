@@ -10,4 +10,7 @@ dependencies {
     implementation(project(":feature:user:domain"))
     implementation(project(":core:sync"))
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
 }

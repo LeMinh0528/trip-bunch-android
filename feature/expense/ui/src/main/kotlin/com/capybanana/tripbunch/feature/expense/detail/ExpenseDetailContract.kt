@@ -3,7 +3,7 @@ package com.capybanana.tripbunch.feature.expense.detail
 import com.capybanana.tripbunch.core.model.MemberId
 import com.capybanana.tripbunch.expense.domain.model.Expense
 import com.capybanana.tripbunch.expense.domain.model.ExpenseRevision
-import com.capybanana.tripbunch.feature.expense.common.UiText
+import com.capybanana.tripbunch.designsystem.text.UiText
 import com.capybanana.tripbunch.trip.domain.model.Member
 import com.capybanana.tripbunch.trip.domain.model.Trip
 
@@ -24,16 +24,9 @@ internal data class ExpenseDetailUiState(
     val members: List<Member> = emptyList(),
     val revisions: RevisionsState = RevisionsState.Loading,
     val deleting: Boolean = false,
+    /** FR-EXP-08/09 (ExpensePermissions). */
+    val canEdit: Boolean = false,
 ) {
-    /** FR-EXP-08/09: creator only (Owner once the creator left), and only while expenses are not locked. */
-    val canEdit: Boolean
-        get() {
-            val e = expense ?: return false
-            val t = trip ?: return false
-            if (t.lockState.expensesLocked) return false
-            return e.createdBy == t.myMemberId || (t.isOwner && members.none { it.id == e.createdBy && it.isActive })
-        }
-
     fun nameOf(id: MemberId): String = members.firstOrNull { it.id == id }?.displayName.orEmpty()
 }
 
