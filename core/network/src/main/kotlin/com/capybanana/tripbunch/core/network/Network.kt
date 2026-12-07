@@ -8,6 +8,7 @@ import com.capybanana.tripbunch.core.network.generated.infrastructure.ClientErro
 import com.capybanana.tripbunch.core.network.generated.infrastructure.ClientException
 import com.capybanana.tripbunch.core.network.generated.infrastructure.Serializer
 import com.capybanana.tripbunch.core.network.generated.infrastructure.ServerException
+import com.capybanana.tripbunch.core.network.generated.models.GuestAuthRequest
 import com.capybanana.tripbunch.core.network.generated.models.RefreshRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +47,18 @@ class Network(context: Context, val baseUrl: String, appVersion: String) {
 
     /** Set by any 426 UPGRADE_REQUIRED; root navigation then shows only SCR-030 (FR-USER-17). */
     val upgradeRequired: StateFlow<Boolean> = _upgradeRequired
+
+    private val _guestReset = MutableStateFlow(false)
+
+    /**
+     * Set when the guest of this device was deleted (90 days inactive, FR-USER-15) and the app silently started a new
+     * guest: root shows the "Dữ liệu dùng thử đã bị xoá" dialog until [consumeGuestReset].
+     */
+    val guestReset: StateFlow<Boolean> = _guestReset
+
+    fun consumeGuestReset() {
+        _guestReset.value = false
+    }
 
     /** Headers + 426, no auth: also used for the refresh call itself. */
     private val bare = OkHttpClient.Builder()
@@ -149,7 +162,8 @@ class Network(context: Context, val baseUrl: String, appVersion: String) {
     /**
      * On 401 of an authenticated call: one refresh at a time (the refresh token rotates, so a second caller must not
      * reuse the old one, BACKEND §7). A caller that arrives after another thread already refreshed just retries with
-     * the new access token. Refresh rejected (401) → session cleared → app shows SCR-001.
+     * the new access token. Refresh rejected (401, error-states §4.1): a guest signs in again with its device_id; a
+     * Google account is marked expired (root shows SCR-002, no more refresh until the user signs in).
      */
     private inner class RefreshAuthenticator : Authenticator {
         private val lock = Any()
@@ -158,23 +172,49 @@ class Network(context: Context, val baseUrl: String, appVersion: String) {
             val sent = response.request.header("Authorization")?.removePrefix("Bearer ") ?: return null
             if (response.priorResponse != null) return null // the retried call failed too
             val access = synchronized(lock) {
-                val current = session.currentBlocking() ?: return null
+                val current = session.currentBlocking()?.takeUnless { it.expired } ?: return null
                 if (current.accessToken != sent) {
                     current.accessToken
                 } else {
-                    refresh(current.refreshToken)
+                    refresh(current)
                 }
             } ?: return null
             return response.request.newBuilder().header("Authorization", "Bearer $access").build()
         }
 
-        /** New access token, or null (rejected → signed out; network error → caller sees the original 401). */
-        private fun refresh(refreshToken: String): String? = try {
-            val fresh = AuthApi(baseUrl, bare).authRefresh(RefreshRequest(refreshToken))
+        /** New access token, or null (network error → caller sees the original 401 and a later call tries again). */
+        private fun refresh(current: StoredSession): String? = try {
+            val fresh = AuthApi(baseUrl, bare).authRefresh(RefreshRequest(current.refreshToken))
             runBlocking { session.save(fresh) }
             fresh.accessToken
         } catch (e: ClientException) {
-            if (e.statusCode == 401) runBlocking { session.clear() }
+            when {
+                e.statusCode != 401 -> null
+                current.user.isGuest -> guestAgain(current)
+                else -> {
+                    runBlocking { session.markExpired() }
+                    null
+                }
+            }
+        } catch (e: ServerException) {
+            null
+        } catch (e: IOException) {
+            null
+        }
+
+        /**
+         * POST /auth/guest with this device_id: the same guest comes back while it exists (refresh token unused 30+
+         * days, FR-USER-11), so nothing is shown. A different user = the old guest was deleted (FR-USER-15): keep the
+         * new guest (its local data is wiped by SyncEngine) and raise [guestReset]; the failed call is not retried.
+         */
+        private fun guestAgain(current: StoredSession): String? = try {
+            val deviceId = runBlocking { session.deviceId() }
+            val locale = GuestAuthRequest.Locale.entries.firstOrNull { it.value == current.user.locale.value }
+            val fresh = AuthApi(baseUrl, bare).authGuest(GuestAuthRequest(deviceId, current.user.displayName, locale))
+            runBlocking { session.save(fresh) }
+            if (fresh.user.id == current.user.id) fresh.accessToken else null.also { _guestReset.value = true }
+        } catch (e: ClientException) {
+            runBlocking { session.clear() } // e.g. 422 on a name the server no longer accepts → SCR-001
             null
         } catch (e: ServerException) {
             null
@@ -186,7 +226,7 @@ class Network(context: Context, val baseUrl: String, appVersion: String) {
 
 private val errorJson = Json { ignoreUnknownKeys = true }
 
-/** `{"error":{"code","message","details"}}` → [AppException]; details flattened to strings (e.g. IDENTITY_IN_USE). */
+/** `{"error":{"code","message","details"}}` → [AppException]; details flattened to strings (e.g. VERSION_CONFLICT current). */
 private fun Any?.toAppException(status: Int): AppException {
     val error = runCatching { errorJson.parseToJsonElement(this as String).jsonObject["error"]!!.jsonObject }.getOrNull()
     val code = error?.get("code")?.jsonPrimitive?.content

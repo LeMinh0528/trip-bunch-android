@@ -29,6 +29,11 @@ import com.capybanana.tripbunch.core.model.PlaceId
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.ContentTray
 import com.capybanana.tripbunch.designsystem.component.EmptyState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.capybanana.tripbunch.designsystem.component.LoadingState
 import com.capybanana.tripbunch.designsystem.component.StateAction
 import com.capybanana.tripbunch.designsystem.component.TopBarNavigation
@@ -101,11 +106,19 @@ internal fun WishlistScreen(
                     val wishlist = state.wishlist
                     when {
                         state.isLoading || wishlist == null -> LoadingState()
-                        wishlist.pending.isEmpty() && wishlist.scheduled.isEmpty() && !state.filter.isActive() -> EmptyState(
-                            illustration = R.drawable.illo_empty_favorites,
-                            title = stringResource(R.string.wsh_empty),
-                            primaryAction = if (state.canAdd) StateAction(stringResource(R.string.iti_add), { onIntent(WishlistIntent.Add) }, TripIcons.Plus) else null,
-                        )
+                        // Centred in the tray, scrolls on short screens / large fonts (same as the trip list).
+                        wishlist.pending.isEmpty() && wishlist.scheduled.isEmpty() && !state.filter.isActive() -> BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                            Box(
+                                Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().heightIn(min = maxHeight).navigationBarsPadding(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                EmptyState(
+                                    illustration = R.drawable.illo_empty_favorites,
+                                    title = stringResource(R.string.wsh_empty),
+                                    primaryAction = if (state.canAdd) StateAction(stringResource(R.string.iti_add), { onIntent(WishlistIntent.Add) }, TripIcons.Plus) else null,
+                                )
+                            }
+                        }
                         // The selection bar below pads the system bar itself.
                         else -> WishlistList(state, onIntent, Modifier.weight(1f).then(if (state.selectionMode) Modifier else Modifier.navigationBarsPadding()))
                     }

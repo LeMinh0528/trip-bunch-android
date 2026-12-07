@@ -18,8 +18,7 @@ class SignInWithGoogleUseCase(private val repository: UserRepository) {
 }
 
 class UpgradeGuestUseCase(private val repository: UserRepository) {
-    suspend operator fun invoke(idToken: String, transferGuestData: Boolean = false) =
-        repository.upgradeGuest(idToken, transferGuestData)
+    suspend operator fun invoke(idToken: String) = repository.upgradeGuest(idToken)
 }
 
 class LogoutUseCase(private val repository: UserRepository) {

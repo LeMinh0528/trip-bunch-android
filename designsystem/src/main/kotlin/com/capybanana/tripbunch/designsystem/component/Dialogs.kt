@@ -193,6 +193,7 @@ fun TripDialog(
  */
 enum class DialogArt(@DrawableRes val image: Int, val tone: IconTileTone?) {
     Discard(R.drawable.dialog_discard, IconTileTone.Danger),
+    Session(R.drawable.dialog_session, IconTileTone.Warning),
 }
 
 /** 52dp white tile, 16dp corners, small teal-tinted shadow, 26dp glyph in the dialog kind colour. */

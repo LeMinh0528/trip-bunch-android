@@ -90,11 +90,12 @@ fun CategoryTile(category: Category, selected: Boolean, onClick: () -> Unit, mod
         )
         Text(
             stringResource(category.labelRes()),
-            // Sheet tiles: 11px, 1.2 line height, up to 3 lines ("Tàu & xe khách").
+            // Sheet tiles: 11px, 1.2 line height, up to 3 lines ("Tàu & xe khách"). Form row: one line, "Accommod…"
+            // (detail screens show the full name).
             style = if (dense) TripTheme.typography.labelSmall.copy(lineHeight = 14.sp, letterSpacing = 0.sp) else TripTheme.typography.labelMedium,
             color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            maxLines = if (dense) 3 else 2,
+            maxLines = if (dense) 3 else 1,
             overflow = TextOverflow.Ellipsis,
         )
     }

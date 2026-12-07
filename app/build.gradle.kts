@@ -21,10 +21,14 @@ fun ApplicationProductFlavor.environment(name: String, apiBaseUrl: String, webBa
     manifestPlaceholders["webHost"] = webBaseUrl.substringAfter("://")
 }
 
-// Optional, git-ignored: `tripbunch.apiBaseUrl=http://10.0.2.2:8080/v1` points debug builds at a local backend.
-val localApiBaseUrl: String? = Properties().apply {
+// Git-ignored local.properties:
+// - `tripbunch.apiBaseUrl=http://10.0.2.2:8080/v1` points debug builds at a local backend (optional).
+// - `tripbunch.keystore.file=/abs/path.jks` + `tripbunch.keystore.alias` + `tripbunch.keystore.password` sign release
+//   builds; without them release builds are unsigned. The key's SHA-256 is in trip-bunch-web/.well-known/assetlinks.json.
+val localProps = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
-}.getProperty("tripbunch.apiBaseUrl")
+}
+val localApiBaseUrl: String? = localProps.getProperty("tripbunch.apiBaseUrl")
 
 android {
     namespace = "com.capybanana.tripbunch.app"
@@ -52,10 +56,24 @@ android {
             environment("prod", "https://api.tripbunchapp.com/v1", "https://tripbunchapp.com", "TripBunch", googleWebClientId = "")
         }
     }
+    signingConfigs {
+        localProps.getProperty("tripbunch.keystore.file")?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                keyAlias = localProps.getProperty("tripbunch.keystore.alias")
+                // keytool's default PKCS12 keystore uses one password for the store and the key.
+                storePassword = localProps.getProperty("tripbunch.keystore.password")
+                keyPassword = storePassword
+            }
+        }
+    }
     buildTypes {
         // Build-type fields override flavor fields; release never sees the local override.
         debug {
             localApiBaseUrl?.let { buildConfigField("String", "API_BASE_URL", "\"$it\"") }
+        }
+        release {
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 }

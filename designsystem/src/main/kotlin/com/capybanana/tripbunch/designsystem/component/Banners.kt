@@ -75,8 +75,8 @@ fun TripBanner(
 }
 
 /**
- * Permanent guest banner (FR-USER-12, SCR-003 FR-05): not dismissible; one row = info icon, "Chỉ lưu trên máy này"
- * (wraps on narrow screens), primary pill "Đăng nhập" → SCR-002 upgrade ([onClick]); `component.guestBanner`.
+ * Permanent guest banner (FR-USER-12, SCR-003 FR-05): not dismissible; row = info icon, "Chỉ lưu trên máy này",
+ * primary pill "Đăng nhập" → SCR-002 upgrade ([onClick]); under it the 90-day line, full width; `component.guestBanner`.
  */
 @Composable
 fun GuestBanner(onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -87,28 +87,42 @@ fun GuestBanner(onClick: () -> Unit, modifier: Modifier = Modifier) {
     } else {
         colors.secondaryContainer.copy(alpha = 0.55f).compositeOver(colors.surfaceContainerLowest)
     }
-    Row(
+    Column(
         modifier
             .fillMaxWidth()
             .heightIn(min = c.height)
             .clip(RoundedCornerShape(c.radius))
             .background(ground)
             .padding(start = c.paddingStart, end = c.paddingEnd, top = c.paddingY, bottom = c.paddingY),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(c.gap),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Icon(TripIcons.Info, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(BANNER_ICON))
-        Text(stringResource(R.string.trl_guest_banner), style = TripTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp), color = colors.onSurface, modifier = Modifier.weight(1f))
-        Button(
-            onClick = onClick,
-            modifier = Modifier.heightIn(min = c.buttonHeight),
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
-            contentPadding = PaddingValues(horizontal = c.buttonPaddingX),
-            elevation = null,
-        ) {
-            Text(stringResource(R.string.trl_guest_sign_in), style = TripTheme.typography.labelLarge, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(c.gap)) {
+            Icon(TripIcons.Info, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(BANNER_ICON))
+            Text(
+                stringResource(R.string.trl_guest_banner),
+                style = TripTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                color = colors.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Button(
+                onClick = onClick,
+                modifier = Modifier.heightIn(min = c.buttonHeight),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+                contentPadding = PaddingValues(horizontal = c.buttonPaddingX),
+                elevation = null,
+            ) {
+                Text(stringResource(R.string.trl_guest_sign_in), style = TripTheme.typography.labelLarge, maxLines = 1)
+            }
         }
+        // Why it matters, full width under the row (wireframe 02-home): a guest is deleted after 90 days without
+        // opening the app (FR-USER-15). Indented to the title.
+        Text(
+            stringResource(R.string.trl_guest_banner_body),
+            style = TripTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(start = BANNER_ICON + c.gap, end = c.paddingEnd),
+        )
     }
 }
 

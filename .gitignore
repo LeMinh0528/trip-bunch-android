@@ -9,3 +9,7 @@ captures/
 tools/.symbols-cache/
 
 __pycache__/
+
+# Release bundles built locally (Android Studio "Generate Signed Bundle")
+app/alpha/
+app/prod/

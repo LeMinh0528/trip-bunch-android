@@ -37,6 +37,7 @@ import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarKind
 import com.capybanana.tripbunch.designsystem.component.showActionMessage
 import com.capybanana.tripbunch.designsystem.component.showTripMessage
+import com.capybanana.tripbunch.designsystem.component.spacedByCentringLast
 import com.capybanana.tripbunch.designsystem.format.TripDateFormat
 import com.capybanana.tripbunch.designsystem.format.appLocale
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
@@ -148,9 +149,16 @@ internal fun ExpenseTabScreen(state: ExpenseTabUiState, snackbar: SnackbarHostSt
                 body = stringResource(R.string.err_local_read_failed_body),
                 onRetry = { onIntent(ExpenseTabIntent.Retry) },
             )
+            // No expenses: no FAB (the empty state has the button), and the empty state sits centred under the cards.
             else -> LazyColumn(
-                contentPadding = PaddingValues(start = TripTheme.spacing.lg, end = TripTheme.spacing.lg, top = TripTheme.spacing.lg, bottom = FAB_SPACE),
-                verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = TripTheme.spacing.lg,
+                    end = TripTheme.spacing.lg,
+                    top = TripTheme.spacing.lg,
+                    bottom = if (state.isEmpty) TripTheme.spacing.lg else FAB_SPACE,
+                ),
+                verticalArrangement = if (state.isEmpty) spacedByCentringLast(TripTheme.spacing.sm) else Arrangement.spacedBy(TripTheme.spacing.sm),
             ) {
                 headerCards(state, onIntent, onEnd = { confirmEnd = true })
                 item(key = "summary") { SummaryCard(money.summary, showDetails = !state.isEmpty) }

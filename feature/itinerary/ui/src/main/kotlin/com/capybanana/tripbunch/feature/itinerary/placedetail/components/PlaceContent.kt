@@ -1,6 +1,5 @@
 package com.capybanana.tripbunch.feature.itinerary.placedetail.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,17 +61,15 @@ internal fun PlaceContent(state: PlaceDetailUiState, place: Place, onIntent: (Pl
         }
         WhenWhereSection(state, place, onOpenMap = { onIntent(PlaceDetailIntent.OpenMap) })
         if (place.estimatedCosts.isNotEmpty()) CostCard(place.estimatedCosts, state.costSummary, state.activeMembers, place.isInWishlist)
-        if (place.note != null || place.url != null) {
-            Panel {
-                place.note?.let { Text(it, style = TripTheme.typography.bodyMedium) }
-                place.url?.let {
-                    Text(
-                        it.removePrefix("https://").removePrefix("http://").removeSuffix("/"),
-                        style = TripTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.Underline),
-                        color = TripTheme.colors.onSurface,
-                        modifier = Modifier.clickable { onIntent(PlaceDetailIntent.OpenUrl) },
-                    )
-                }
+        // Note and link are separate cards.
+        place.note?.let { Panel { Text(it, style = TripTheme.typography.bodyMedium) } }
+        place.url?.let {
+            Panel(onClick = { onIntent(PlaceDetailIntent.OpenUrl) }) {
+                Text(
+                    it.removePrefix("https://").removePrefix("http://").removeSuffix("/"),
+                    style = TripTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.Underline),
+                    color = TripTheme.colors.onSurface,
+                )
             }
         }
         if (place.fromWishlist && !place.isInWishlist) {

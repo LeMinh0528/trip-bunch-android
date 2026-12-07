@@ -13,7 +13,7 @@ internal fun authDeps(data: AppData): AuthDeps = with(data) {
         signInAsGuest = SignInAsGuestUseCase(userRepository),
         signInWithGoogle = SignInWithGoogleUseCase(userRepository),
         upgradeGuest = UpgradeGuestUseCase(userRepository),
-        userRepository = userRepository,
         connectivity = connectivity,
+        markOnboardingSeen = preferences::markOnboardingSeen,
     )
 }

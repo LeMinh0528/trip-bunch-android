@@ -39,7 +39,7 @@ internal class AppData(context: Context, scope: CoroutineScope, val environment:
 
     // Data: every domain over the network; trips, itinerary, expenses, settlements mirrored in Room.
     val userRepository = userRepository(network, clock)
-    val preferences = appPreferencesRepository(network.upgradeRequired)
+    val preferences = appPreferencesRepository(context, network.upgradeRequired)
     /** Room mirror + outbox (:core:database) and the engine that syncs them (:core:sync, MOBILE §2.1). */
     private val database = appDatabase(context)
     val syncEngine = SyncEngine(context, database, network, scope, clock)

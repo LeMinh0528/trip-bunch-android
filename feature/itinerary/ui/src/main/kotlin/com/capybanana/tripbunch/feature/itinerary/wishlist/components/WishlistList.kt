@@ -23,9 +23,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.ChipRow
+import com.capybanana.tripbunch.designsystem.component.EmptyState
 import com.capybanana.tripbunch.designsystem.component.SectionHeader
 import com.capybanana.tripbunch.designsystem.component.TripButton
 import com.capybanana.tripbunch.designsystem.component.TripFilterChip
+import com.capybanana.tripbunch.designsystem.component.spacedByCentringLast
 import com.capybanana.tripbunch.designsystem.format.formatTime
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
@@ -45,12 +47,23 @@ import com.capybanana.tripbunch.itinerary.domain.WishlistSort
 internal fun WishlistList(state: WishlistUiState, onIntent: (WishlistIntent) -> Unit, modifier: Modifier) {
     val wishlist = state.wishlist ?: return
     val selecting = state.selectionMode
+    // Only reached with a filter on (the unfiltered empty state is the screen's): keep the chips, centre the empty state.
+    val filteredEmpty = wishlist.pending.isEmpty() && wishlist.scheduled.isEmpty()
     LazyColumn(
         modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = TripTheme.spacing.lg, end = TripTheme.spacing.lg, top = TripTheme.spacing.md, bottom = LIST_BOTTOM),
-        verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
+        contentPadding = PaddingValues(
+            start = TripTheme.spacing.lg,
+            end = TripTheme.spacing.lg,
+            top = TripTheme.spacing.md,
+            bottom = if (filteredEmpty) TripTheme.spacing.lg else LIST_BOTTOM,
+        ),
+        verticalArrangement = if (filteredEmpty) spacedByCentringLast(TripTheme.spacing.sm) else Arrangement.spacedBy(TripTheme.spacing.sm),
     ) {
         if (!selecting) item(key = "filters") { WishlistFilters(state, onIntent) }
+        if (filteredEmpty) {
+            item(key = "filtered-empty") { EmptyState(illustration = R.drawable.illo_empty_favorites, title = stringResource(R.string.wsh_filter_empty)) }
+            return@LazyColumn
+        }
         item(key = "pending-header") { SectionHeader(stringResource(R.string.wsh_section_pending)) }
         items(wishlist.pending, key = { it.id.value }) { place ->
             WishlistCard(

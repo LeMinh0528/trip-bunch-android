@@ -121,13 +121,14 @@ class SyncEngine(
     fun start() {
         scope.launch(Dispatchers.IO) {
             db.outbox().resetStuckSending()
-            network.session.session.map { it?.user?.id?.toString() }.distinctUntilChanged().collect { user ->
+            // Expired session (error-states §4.1): same owner, data kept, sync paused until signed in again.
+            network.session.session.map { it?.user?.id?.toString() to (it?.expired == true) }.distinctUntilChanged().collect { (user, expired) ->
                 val owner = prefs.getString(OWNER, null)
                 if (owner != user) {
                     if (owner != null) db.clearAllTables()
                     prefs.edit().putString(OWNER, user).apply()
                 }
-                if (user != null) requestSync()
+                if (user != null && !expired) requestSync()
             }
         }
         scope.launch(Dispatchers.IO) {
@@ -191,7 +192,11 @@ class SyncEngine(
     }
 
     private suspend fun runOnce() = mutex.withLock {
-        if (network.session.currentBlocking() == null || network.upgradeRequired.value) return@withLock
+        val session = network.session.currentBlocking()
+        if (session == null || session.expired || network.upgradeRequired.value) return@withLock
+        // Account switch in flight: the local data still belongs to the old owner. The session collector in start()
+        // wipes it, records the new owner, then requests a sync; never send the old outbox with the new account.
+        if (prefs.getString(OWNER, null) != session.user.id.toString()) return@withLock
         try {
             tripIndex?.invoke()
         } catch (e: CancellationException) {

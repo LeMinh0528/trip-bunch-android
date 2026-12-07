@@ -24,6 +24,7 @@ class AppContainer(context: Context, scope: CoroutineScope, environment: AppEnvi
     val userRepository get() = data.userRepository
     val preferences get() = data.preferences
     val syncEngine get() = data.syncEngine
+    val syncRepository get() = data.syncRepository
     val realtime get() = data.realtime
 
     val authDeps = authDeps(data)

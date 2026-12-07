@@ -50,6 +50,10 @@ import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.designsystem.theme.isReducedMotion
 import com.capybanana.tripbunch.designsystem.theme.isTouchExplorationOn
 import com.capybanana.tripbunch.feature.auth.navigation.OnboardingDestination
+import com.capybanana.tripbunch.feature.auth.navigation.SignInDestination
+import com.capybanana.tripbunch.feature.auth.session.SessionAlertHost
+import com.capybanana.tripbunch.user.domain.SessionAlert
+import kotlinx.coroutines.flow.combine
 import com.capybanana.tripbunch.feature.members.navigation.JoinTripDestination
 import com.capybanana.tripbunch.feature.settings.navigation.SettingsDestination
 import com.capybanana.tripbunch.feature.stats.navigation.SpendingOverviewDestination
@@ -59,7 +63,7 @@ import com.capybanana.tripbunch.feature.update.navigation.updateGraph
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 
-private enum class SessionState { Loading, SignedOut, SignedIn }
+private enum class SessionState { Loading, SignedOut, SignedIn, Expired }
 
 /** The three root tabs, each keeping its own back stack (MOBILE §3). */
 private val RootTabs = listOf(TripListDestination, SpendingOverviewDestination, SettingsDestination)
@@ -103,7 +107,13 @@ fun TripBunchApp(container: AppContainer, pendingInvite: StateFlow<String?>, onI
 @Composable
 private fun SessionHost(container: AppContainer, pendingInvite: StateFlow<String?>, onInviteConsumed: () -> Unit) {
     val sessionFlow = remember(container) {
-        container.userRepository.observeCurrentUser().map { if (it == null) SessionState.SignedOut else SessionState.SignedIn }
+        combine(container.userRepository.observeCurrentUser(), container.userRepository.observeSessionAlert()) { user, alert ->
+            when {
+                user == null -> SessionState.SignedOut
+                alert == SessionAlert.Expired -> SessionState.Expired
+                else -> SessionState.SignedIn
+            }
+        }
     }
     val session by sessionFlow.collectAsStateWithLifecycle(SessionState.Loading)
     if (session == SessionState.Loading) {
@@ -111,16 +121,36 @@ private fun SessionHost(container: AppContainer, pendingInvite: StateFlow<String
         return
     }
     val navController = rememberNavController()
+    val preferences = container.preferences
     // Start destination is fixed at first composition; later session changes navigate explicitly.
-    val start: Any = remember { if (session == SessionState.SignedIn) MainGraph else OnboardingDestination() }
+    // Signed out: SCR-001 only the first time on this install, SCR-002 afterwards (2026-12-07).
+    // Expired = signed out for the UI: plain SCR-002, no special copy; the stored session only keeps the data owner
+    // (same user signs in → data and outbox kept, anyone else → wiped by SyncEngine, error-states §4.1).
+    val start: Any = remember {
+        when (session) {
+            SessionState.SignedIn -> MainGraph.also { preferences.markOnboardingSeen() }
+            SessionState.Expired -> SignInDestination()
+            else -> if (preferences.isOnboardingSeen) SignInDestination() else OnboardingDestination
+        }
+    }
+    // Session expired while the app runs: replace everything with SCR-002 (data and outbox kept).
+    LaunchedEffect(session) {
+        if (session == SessionState.Expired && navController.currentBackStackEntry?.destination?.hasRoute<SignInDestination>() != true) {
+            navController.navigate(SignInDestination()) { popUpTo(navController.graph.id) { inclusive = true } }
+        }
+    }
 
     val invite by pendingInvite.collectAsStateWithLifecycle()
     LaunchedEffect(invite, session) {
         val token = invite ?: return@LaunchedEffect
-        if (session == SessionState.SignedIn) {
-            navController.navigate(JoinTripDestination(token))
-        } else {
-            navController.navigate(OnboardingDestination(token)) { popUpTo(navController.graph.id) { inclusive = true } }
+        when (session) {
+            SessionState.SignedIn -> navController.navigate(JoinTripDestination(token))
+            // Join link without a session: straight to SCR-002 with the invite card; onboarding is skipped for good.
+            SessionState.SignedOut, SessionState.Expired -> {
+                preferences.markOnboardingSeen()
+                navController.navigate(SignInDestination(inviteToken = token)) { popUpTo(navController.graph.id) { inclusive = true } }
+            }
+            SessionState.Loading -> return@LaunchedEffect
         }
         onInviteConsumed()
     }
@@ -184,6 +214,16 @@ private fun SessionHost(container: AppContainer, pendingInvite: StateFlow<String
         val takenLatest = stringResource(R.string.sync_taken_latest)
         LaunchedEffect(Unit) { container.syncEngine.conflicts.collect { conflicts.showTripMessage(takenLatest, icon = TripIcons.Sync) } }
         TripSnackbarHost(conflicts, Modifier.align(Alignment.BottomCenter))
+
+        // Guest deleted by the 90-day cleanup (error-states §4.1): dialog over whatever screen is open.
+        val goHome = { navController.navigate(MainGraph) { popUpTo(navController.graph.id) { inclusive = true } } }
+        SessionAlertHost(
+            container.userRepository,
+            onGuestReset = { signIn ->
+                goHome()
+                if (signIn) navController.navigate(SignInDestination(upgrade = true))
+            },
+        )
     }
     }
 }

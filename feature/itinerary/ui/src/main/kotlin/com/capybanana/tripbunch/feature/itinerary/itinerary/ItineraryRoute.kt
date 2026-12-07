@@ -6,6 +6,8 @@ import com.capybanana.tripbunch.feature.itinerary.navigation.ItineraryDeps
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +40,7 @@ import com.capybanana.tripbunch.designsystem.component.TripButton
 import com.capybanana.tripbunch.designsystem.component.TripButtonStyle
 import com.capybanana.tripbunch.designsystem.component.TripExtendedFab
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
+import com.capybanana.tripbunch.designsystem.component.spacedByCentringLast
 import com.capybanana.tripbunch.designsystem.component.showActionMessage
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
@@ -95,26 +98,31 @@ internal fun ItineraryScreen(
         if (state.isLoading || itinerary == null) {
             LoadingState()
         } else {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = TripTheme.spacing.lg, vertical = TripTheme.spacing.md)
-                    .padding(bottom = FAB_CLEARANCE),
-                verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm),
-            ) {
-                if (itinerary.days.isEmpty()) {
-                    // Trip without dates: no day / trip switch, day strip or hour axis; the trip view holds the no-date card.
-                    TripModeContent(state, itinerary, onIntent)
-                } else {
-                    SegmentedControl(
-                        options = listOf(stringResource(R.string.iti_view_day), stringResource(R.string.iti_view_trip)),
-                        selectedIndex = state.viewMode.ordinal,
-                        onSelect = { onIntent(ItineraryIntent.SelectMode(ItineraryViewMode.entries[it])) },
-                    )
-                    when (state.viewMode) {
-                        ItineraryViewMode.DAY -> DayModeContent(state, itinerary, onIntent)
-                        ItineraryViewMode.TRIP -> TripModeContent(state, itinerary, onIntent)
+            // An empty day centres "No activities yet" in the height left under the day strip (above the FAB clearance).
+            val emptyDay = itinerary.days.isNotEmpty() && state.viewMode == ItineraryViewMode.DAY && state.selectedDay?.timeline?.placeCount == 0
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .heightIn(min = maxHeight)
+                        .padding(horizontal = TripTheme.spacing.lg, vertical = TripTheme.spacing.md)
+                        .padding(bottom = FAB_CLEARANCE),
+                    verticalArrangement = if (emptyDay) spacedByCentringLast(TripTheme.spacing.sm) else Arrangement.spacedBy(TripTheme.spacing.sm),
+                ) {
+                    if (itinerary.days.isEmpty()) {
+                        // Trip without dates: no day / trip switch, day strip or hour axis; the trip view holds the no-date card.
+                        TripModeContent(state, itinerary, onIntent)
+                    } else {
+                        SegmentedControl(
+                            options = listOf(stringResource(R.string.iti_view_day), stringResource(R.string.iti_view_trip)),
+                            selectedIndex = state.viewMode.ordinal,
+                            onSelect = { onIntent(ItineraryIntent.SelectMode(ItineraryViewMode.entries[it])) },
+                        )
+                        when (state.viewMode) {
+                            ItineraryViewMode.DAY -> DayModeContent(state, itinerary, onIntent)
+                            ItineraryViewMode.TRIP -> TripModeContent(state, itinerary, onIntent)
+                        }
                     }
                 }
             }

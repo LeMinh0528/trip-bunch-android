@@ -41,18 +41,22 @@ internal class WishlistViewModel(
     private val effectChannel = Channel<WishlistUiEffect>(Channel.BUFFERED)
     val effects: Flow<WishlistUiEffect> = effectChannel.receiveAsFlow()
 
+    /** Each result carries the filter it was built with (see [state]). */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val wishlist = local.map { it.filter }.distinctUntilChanged().flatMapLatest { observeWishlist(tripId, it) }
+    private val wishlist = local.map { it.filter }.distinctUntilChanged().flatMapLatest { f -> observeWishlist(tripId, f).map { f to it } }
 
     val state: StateFlow<WishlistUiState> = combine(
         wishlist,
         observeTripMembers(tripId).filterNotNull(),
         itineraryRepository.observePlaces(tripId),
         local,
-    ) { data, (trip, members), places, l ->
+    ) { (filter, data), (trip, members), places, l ->
         val permissions = ItineraryPermissions.of(trip)
         l.copy(
             isLoading = false,
+            // The chips follow the data: pairing a new filter with the previous filter's result for a frame flashed
+            // the wrong state (toggling "Mine" off over 0 items showed the unfiltered empty state before the list).
+            filter = filter,
             wishlist = data,
             myMemberId = trip.myMemberId,
             memberNames = members.associate { it.id to it.displayName },

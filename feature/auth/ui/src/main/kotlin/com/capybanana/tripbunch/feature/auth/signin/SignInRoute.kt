@@ -66,14 +66,25 @@ import com.capybanana.tripbunch.feature.auth.common.onboardingBody
 import com.capybanana.tripbunch.feature.auth.common.onboardingBodyColor
 import com.capybanana.tripbunch.feature.auth.common.onboardingTitle
 import com.capybanana.tripbunch.feature.auth.signin.components.SignInPreviewData
-import com.capybanana.tripbunch.feature.auth.signin.components.TransferGuestDialog
 import kotlinx.coroutines.launch
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.font.FontWeight
+import com.capybanana.tripbunch.feature.auth.onboarding.components.InviteCard
 import com.capybanana.tripbunch.feature.auth.R as AuthR
 
 /** SCR-002 entry: Google sign-in, or guest upgrade (same screen, different title / API). */
 @Composable
-internal fun SignInRoute(destination: SignInDestination, deps: AuthDeps, onBack: () -> Unit, onDone: () -> Unit) {
-    val viewModel = viewModel { SignInViewModel(destination.upgrade, deps.signInWithGoogle, deps.upgradeGuest, deps.connectivity) }
+internal fun SignInRoute(
+    destination: SignInDestination,
+    deps: AuthDeps,
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+    onOpenGuest: () -> Unit,
+) {
+    val viewModel = viewModel {
+        SignInViewModel(destination.upgrade, destination.inviteToken != null, deps.signInWithGoogle, deps.upgradeGuest, deps.connectivity)
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -88,13 +99,10 @@ internal fun SignInRoute(destination: SignInDestination, deps: AuthDeps, onBack:
                     },
                 )
                 SignInUiEffect.Done -> onDone()
+                SignInUiEffect.OpenGuest -> onOpenGuest()
                 // launch: the bar waits for its timeout / tap; Google effects must not queue behind it.
                 is SignInUiEffect.ShowError -> launch {
-                    val title = when (effect.stage) {
-                        SignInStage.SignIn -> R.string.auth_error_generic
-                        SignInStage.Upgrade -> R.string.auth_err_upgrade_title
-                        SignInStage.Transfer -> R.string.auth_err_transfer_title
-                    }
+                    val title = if (effect.upgrade) R.string.auth_err_upgrade_title else R.string.auth_error_generic
                     val retry = snackbar.showTripMessage(
                         context.getString(effect.failure.signInReason),
                         TripSnackbarKind.Error,
@@ -132,7 +140,9 @@ internal fun SignInScreen(
                         modifier = Modifier.fillMaxWidth().aspectRatio(HERO_RATIO).clip(WaveBottomShape),
                     )
                     Box(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = TripTheme.sizes.topAppBar).padding(4.dp)) {
-                        TopBarIconButton(TripIcons.Back, stringResource(R.string.action_back), onBack, Modifier.align(Alignment.CenterStart), tint = Color.White)
+                        if (state.isUpgrade) {
+                            TopBarIconButton(TripIcons.Back, stringResource(R.string.action_back), onBack, Modifier.align(Alignment.CenterStart), tint = Color.White)
+                        }
                         OnboardingLogo(onPhoto = true, modifier = Modifier.align(Alignment.Center))
                     }
                 }
@@ -140,6 +150,7 @@ internal fun SignInScreen(
                     Modifier.padding(start = OnboardingContentX, end = OnboardingContentX, top = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (state.hasInvite) InviteCard(Modifier.padding(bottom = 8.dp))
                     Text(
                         stringResource(if (state.isUpgrade) R.string.auth_title_upgrade else R.string.auth_title_sign_in),
                         style = onboardingTitle,
@@ -169,6 +180,16 @@ internal fun SignInScreen(
                 loading = state.isAuthenticating,
                 height = TripTheme.sizes.buttonMedium,
             )
+            // Guest entry (moved from SCR-001's last page): plain sign-in only, never when upgrading.
+            if (!state.isUpgrade) {
+                TextButton(
+                    onClick = { onIntent(SignInIntent.TryGuestClicked) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.primary),
+                ) {
+                    Text(stringResource(R.string.onb_try_guest), style = TripTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1)
+                }
+            }
             Text(
                 stringResource(R.string.auth_privacy_note),
                 style = TripTheme.typography.bodySmall,
@@ -177,13 +198,6 @@ internal fun SignInScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-    }
-    state.transferTarget?.let { account ->
-        TransferGuestDialog(
-            account = account,
-            onConfirm = { onIntent(SignInIntent.ConfirmTransfer) },
-            onDismiss = { onIntent(SignInIntent.CancelTransfer) },
-        )
     }
 }
 
@@ -217,7 +231,3 @@ private fun SignInPreview() = TripPreview { SignInScreen(SignInPreviewData.signI
 @TripPreviews
 @Composable
 private fun SignInOfflinePreview() = TripPreview { SignInScreen(SignInPreviewData.signIn.copy(isOnline = false), {}, {}) }
-
-@TripPreviews
-@Composable
-private fun UpgradeTransferPreview() = TripPreview { SignInScreen(SignInPreviewData.transfer, {}, {}) }

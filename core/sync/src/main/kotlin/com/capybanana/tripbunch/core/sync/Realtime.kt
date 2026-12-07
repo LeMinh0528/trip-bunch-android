@@ -41,7 +41,7 @@ class Realtime(
 
     fun start() {
         scope.launch(Dispatchers.IO) {
-            val signedIn = network.session.session.map { it != null }.distinctUntilChanged()
+            val signedIn = network.session.session.map { it != null && !it.expired }.distinctUntilChanged()
             combine(foreground, signedIn) { fg, user -> fg && user }.distinctUntilChanged().collectLatest { wanted ->
                 if (wanted) connectLoop()
             }

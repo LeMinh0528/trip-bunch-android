@@ -1,2 +1,2 @@
-Copied from the spec repo (Trip-planner) api/openapi.yaml on 2026-11-29; the spec repo had no commit yet.
+Copied from the spec repo (Trip-planner) api/openapi.yaml on 2026-12-07; the spec repo had no commit yet.
 Record the source commit here when it has one; CI must fail when this copy drifts (ADR-014).

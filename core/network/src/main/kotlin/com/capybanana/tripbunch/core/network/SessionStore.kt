@@ -19,9 +19,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
-/** Tokens of the current session plus the last profile the server returned (shown offline at start, ONB-01). */
+/**
+ * Tokens of the current session plus the last profile the server returned (shown offline at start, ONB-01).
+ * [expired]: the server rejected the refresh token of a Google account; local data and the outbox are kept until the
+ * user signs in again (error-states §4.1).
+ */
 @Serializable
-data class StoredSession(val accessToken: String, val refreshToken: String, val user: User)
+data class StoredSession(val accessToken: String, val refreshToken: String, val user: User, val expired: Boolean = false)
 
 /**
  * The session in DataStore, encrypted with an Android Keystore key (MOBILE §3), plus the device id (`device_id` of
@@ -54,6 +58,11 @@ class SessionStore(context: Context) {
     }
 
     suspend fun clear() = save(null as StoredSession?)
+
+    suspend fun markExpired() {
+        load()
+        state.value?.let { save(it.copy(expired = true)) }
+    }
 
     suspend fun deviceId(): String {
         store.data.first()[DEVICE_ID]?.let { return it }

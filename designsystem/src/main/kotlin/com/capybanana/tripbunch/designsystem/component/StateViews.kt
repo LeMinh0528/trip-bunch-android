@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.capybanana.tripbunch.designsystem.R
@@ -56,6 +57,24 @@ fun StateIllustration(@DrawableRes illustration: Int, modifier: Modifier = Modif
         contentDescription = null,
         modifier = modifier.size(TripComponents.Illustration.frameWidth * scale, TripComponents.Illustration.frameHeight * scale),
     )
+}
+
+/**
+ * Arrangement for a filled Column / LazyColumn whose last child is an [EmptyState]: children stack [space] apart from
+ * the top and the last one is centred in the height left under them (stacks normally when it does not fit). The
+ * container must be at least viewport tall (`fillMaxSize`, or `heightIn(min = maxHeight)` inside `verticalScroll`).
+ */
+fun spacedByCentringLast(space: Dp): Arrangement.Vertical = object : Arrangement.Vertical {
+    override val spacing = space
+
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+        val gap = space.roundToPx()
+        var y = 0
+        sizes.forEachIndexed { i, size ->
+            outPositions[i] = if (i == sizes.lastIndex) y + ((totalSize - y - size) / 2).coerceAtLeast(0) else y
+            y += size + gap
+        }
+    }
 }
 
 /** Empty state: illustration, title, body, up to two actions (filled + tonal). */

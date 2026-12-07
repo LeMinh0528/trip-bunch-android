@@ -17,6 +17,8 @@ openApiGenerate {
     inputSpec.set(file("openapi.yaml").absolutePath)
     outputDir.set(generatedDir.map { it.asFile.absolutePath })
     packageName.set("com.capybanana.tripbunch.core.network.generated")
+    // Wipe the output first: a schema removed from the spec must not leave a stale generated model behind.
+    cleanupOutput.set(true)
     configOptions.set(
         mapOf(
             "serializationLibrary" to "kotlinx_serialization",

@@ -7,9 +7,7 @@ internal enum class OnboardingStep { Welcome, GuestName }
 
 internal data class OnboardingUiState(
     val step: OnboardingStep = OnboardingStep.Welcome,
-    /** Opened from a join link / QR without a session (FR-MEM-03): shows the invite card. */
-    val hasInvite: Boolean = false,
-    /** Welcome carousel page 0..[PAGE_COUNT]−1 (SRS-SCR-001-FR-13); kept when coming back from the guest step / SCR-002. */
+    /** Welcome carousel page 0..[PAGE_COUNT]−1 (SRS-SCR-001-FR-13). */
     val page: Int = 0,
     val displayName: String = "",
     val isOnline: Boolean = true,
@@ -25,16 +23,19 @@ internal sealed interface OnboardingIntent {
     data class PageChanged(val page: Int) : OnboardingIntent
     data object NextClicked : OnboardingIntent
     data object SkipClicked : OnboardingIntent
-    data object SignInClicked : OnboardingIntent
-    data object TryGuestClicked : OnboardingIntent
+    /** Last page "Bắt đầu": onboarding is done for this install → SCR-002 (2026-12-07). */
+    data object GetStartedClicked : OnboardingIntent
     data class NameChanged(val value: String) : OnboardingIntent
     data object ContinueClicked : OnboardingIntent
     data object BackClicked : OnboardingIntent
 }
 
 internal sealed interface OnboardingUiEffect {
-    data class OpenSignIn(val inviteToken: String?) : OnboardingUiEffect
+    data object Finished : OnboardingUiEffect
     data class Authenticated(val inviteToken: String?) : OnboardingUiEffect
+
+    /** Back on the guest step opened from SCR-002: return there. */
+    data object Back : OnboardingUiEffect
 
     /** E3 above "Tiếp tục" (09-errors SCR-001); the typed name stays. "Thử lại" = tap Tiếp tục again. */
     data class GuestFailed(val failure: AuthFailure) : OnboardingUiEffect

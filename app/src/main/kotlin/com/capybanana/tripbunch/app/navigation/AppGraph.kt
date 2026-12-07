@@ -7,7 +7,6 @@ import androidx.navigation.NavHostController
 import androidx.navigation.navigation
 import com.capybanana.tripbunch.app.di.AppContainer
 import com.capybanana.tripbunch.core.sync.SyncEntity
-import com.capybanana.tripbunch.feature.auth.navigation.OnboardingDestination
 import com.capybanana.tripbunch.feature.auth.navigation.SignInDestination
 import com.capybanana.tripbunch.feature.auth.navigation.authGraph
 import com.capybanana.tripbunch.feature.expense.navigation.BalanceBreakdownDestination
@@ -103,7 +102,7 @@ internal fun NavGraphBuilder.appGraph(navController: NavHostController, c: AppCo
             navController = navController,
             deps = c.settingsDeps,
             onUpgradeAccount = { navController.navigate(SignInDestination(upgrade = true)) },
-            onSignedOut = { navController.navigate(OnboardingDestination()) { popUpTo(navController.graph.id) { inclusive = true } } },
+            onSignedOut = { navController.navigate(SignInDestination()) { popUpTo(navController.graph.id) { inclusive = true } } },
             onLanguageChanged = { tag -> AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag)) },
         )
         syncGraph(navController, c.syncDeps, onEditRejected = { tripId, entity, entityId ->

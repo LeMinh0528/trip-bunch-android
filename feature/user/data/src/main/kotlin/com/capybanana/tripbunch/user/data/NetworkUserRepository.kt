@@ -14,6 +14,7 @@ import com.capybanana.tripbunch.core.network.generated.models.OAuthProvider
 import com.capybanana.tripbunch.core.network.generated.models.OAuthRequest
 import com.capybanana.tripbunch.core.network.generated.models.UpgradeRequest
 import com.capybanana.tripbunch.core.network.generated.models.User
+import com.capybanana.tripbunch.user.domain.SessionAlert
 import com.capybanana.tripbunch.user.domain.UserRepository
 import com.capybanana.tripbunch.user.domain.model.DataExport
 import com.capybanana.tripbunch.user.domain.model.SignInMethod
@@ -23,6 +24,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
@@ -33,7 +36,8 @@ import kotlin.time.Duration.Companion.hours
 /**
  * Session + profile. Sign-in, upgrade, logout and GET /me call the backend through :core:network; the session
  * (tokens + last profile) lives in its Keystore-encrypted store, so the app opens signed in and offline (ONB-01).
- * A refresh rejected by the server clears that store → [observeCurrentUser] emits null → SCR-001.
+ * A rejected refresh marks a Google session expired (root shows SCR-002, data kept) or silently re-enters the guest
+ * (Network); [observeSessionAlert] tells the root which of the two happened.
  * Still in memory: profile edit, account deletion and data export (TODO(api) below).
  */
 internal class NetworkUserRepository(private val network: Network, private val clock: Clock) : UserRepository {
@@ -49,6 +53,17 @@ internal class NetworkUserRepository(private val network: Network, private val c
         network.session.session.collect { send(it?.user?.toProfile()) }
     }
 
+    override fun observeSessionAlert(): Flow<SessionAlert?> =
+        combine(network.session.session.map { it?.expired == true }, network.guestReset) { expired, reset ->
+            when {
+                expired -> SessionAlert.Expired
+                reset -> SessionAlert.GuestReset
+                else -> null
+            }
+        }
+
+    override fun dismissGuestReset() = network.consumeGuestReset()
+
     override suspend fun signInAsGuest(displayName: String) {
         val deviceId = network.session.deviceId()
         signedIn(network.call { auth.authGuest(GuestAuthRequest(deviceId, displayName, guestLocale())) })
@@ -59,9 +74,9 @@ internal class NetworkUserRepository(private val network: Network, private val c
         signedIn(network.call { auth.authOAuth(OAuthProvider.GOOGLE, OAuthRequest(idToken, deviceId, locale = oauthLocale())) })
     }
 
-    /** 409 IDENTITY_IN_USE arrives as AppException with details display_name / email (FR-USER-14). */
-    override suspend fun upgradeGuest(idToken: String, transferGuestData: Boolean) {
-        signedIn(network.call { auth.authUpgrade(UpgradeRequest(OAuthProvider.GOOGLE, idToken, transferGuestData)) })
+    /** 409 IDENTITY_IN_USE arrives as AppException; nothing changed server-side, the guest session stays. */
+    override suspend fun upgradeGuest(idToken: String) {
+        signedIn(network.call { auth.authUpgrade(UpgradeRequest(OAuthProvider.GOOGLE, idToken)) })
     }
 
     /** Network error / 5xx: keep the session, so it can still be revoked later (PRF-05). 401: it is already dead. */

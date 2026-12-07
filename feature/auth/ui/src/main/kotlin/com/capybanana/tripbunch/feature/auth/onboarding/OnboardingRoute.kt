@@ -1,10 +1,9 @@
 package com.capybanana.tripbunch.feature.auth.onboarding
 
-import com.capybanana.tripbunch.feature.auth.navigation.OnboardingDestination
 import com.capybanana.tripbunch.feature.auth.navigation.AuthDeps
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.getValue
-import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Spacer
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
@@ -69,27 +68,31 @@ import com.capybanana.tripbunch.feature.auth.common.onboardingBodyColor
 import com.capybanana.tripbunch.feature.auth.common.onboardingTitle
 import com.capybanana.tripbunch.feature.auth.common.trim
 import com.capybanana.tripbunch.feature.auth.onboarding.components.GuestNameStep
-import com.capybanana.tripbunch.feature.auth.onboarding.components.InviteCard
 import com.capybanana.tripbunch.feature.auth.onboarding.components.OnboardingPreviewData
 import kotlinx.coroutines.launch
 import com.capybanana.tripbunch.feature.auth.R as AuthR
 
-/** SCR-001 entry: welcome carousel (or the invite page) and the guest name step. */
+/** SCR-001 entry: the welcome carousel ([guestOnly] = false) or the guest name step pushed from SCR-002 (true). */
 @Composable
 internal fun OnboardingRoute(
-    destination: OnboardingDestination,
+    inviteToken: String?,
+    guestOnly: Boolean,
     deps: AuthDeps,
-    onOpenSignIn: (inviteToken: String?) -> Unit,
+    onFinished: () -> Unit,
+    onBack: () -> Unit,
     onAuthenticated: (inviteToken: String?) -> Unit,
 ) {
-    val viewModel = viewModel { OnboardingViewModel(destination.inviteToken, deps.signInAsGuest, deps.connectivity) }
+    val viewModel = viewModel {
+        OnboardingViewModel(inviteToken, guestOnly, deps.signInAsGuest, deps.markOnboardingSeen, deps.connectivity)
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is OnboardingUiEffect.OpenSignIn -> onOpenSignIn(effect.inviteToken)
+                OnboardingUiEffect.Finished -> onFinished()
+                OnboardingUiEffect.Back -> onBack()
                 is OnboardingUiEffect.Authenticated -> onAuthenticated(effect.inviteToken)
                 is OnboardingUiEffect.GuestFailed -> launch {
                     val retry = snackbar.showTripMessage(
@@ -104,9 +107,6 @@ internal fun OnboardingRoute(
             }
         }
     }
-    // The bar belongs to the guest step: leaving it drops the message.
-    LaunchedEffect(state.step) { if (state.step != OnboardingStep.GuestName) snackbar.currentSnackbarData?.dismiss() }
-    BackHandler(enabled = state.step == OnboardingStep.GuestName) { viewModel.onIntent(OnboardingIntent.BackClicked) }
     OnboardingScreen(state, viewModel::onIntent, snackbar)
 }
 
@@ -121,7 +121,6 @@ internal fun OnboardingScreen(
             Box(Modifier.fillMaxSize().background(TripTheme.colors.surface).windowInsetsPadding(WindowInsets.safeDrawing)) {
                 GuestNameStep(state, onIntent, snackbar)
             }
-        state.hasInvite -> InvitePage(onIntent)
         else -> WelcomeCarousel(state.page, onIntent)
     }
 }
@@ -150,16 +149,17 @@ private fun WelcomeCarousel(page: Int, onIntent: (OnboardingIntent) -> Unit) {
         OnboardingFooter {
             PageDots(page, PAGE_COUNT, Modifier.padding(start = 8.dp, bottom = 16.dp))
             val last = page == PAGE_COUNT - 1
+            // Intro only (2026-12-07): the last page hands over to SCR-002; sign-in and "Dùng thử" live there.
             TripButton(
-                stringResource(if (last) R.string.onb_sign_in else R.string.onb_continue),
-                { onIntent(if (last) OnboardingIntent.SignInClicked else OnboardingIntent.NextClicked) },
+                stringResource(if (last) R.string.onb_get_started else R.string.onb_continue),
+                { onIntent(if (last) OnboardingIntent.GetStartedClicked else OnboardingIntent.NextClicked) },
                 Modifier.fillMaxWidth(),
                 size = TripButtonSize.Medium,
             )
-            FooterTextButton(
-                stringResource(if (last) R.string.onb_try_guest else R.string.onb_skip),
-                color = if (last) TripTheme.colors.primary else TripTheme.colors.onOnboarding,
-            ) { onIntent(if (last) OnboardingIntent.TryGuestClicked else OnboardingIntent.SkipClicked) }
+            // Same height on every page so the button does not jump; "Bỏ qua" is pointless on the last page.
+            if (last) Spacer(Modifier.heightIn(min = 48.dp)) else FooterTextButton(stringResource(R.string.onb_skip), TripTheme.colors.onOnboarding) {
+                onIntent(OnboardingIntent.SkipClicked)
+            }
         }
     }
 }
@@ -230,34 +230,6 @@ private fun ComingSoonChip() {
     )
 }
 
-/** Opened from a join link / QR without a session: one page, no dots, invite card over the photo (FR-09, FR-14). */
-@Composable
-private fun InvitePage(onIntent: (OnboardingIntent) -> Unit) {
-    Column(Modifier.fillMaxSize().background(TripTheme.colors.onboardingBackground)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            OnboardingLogo(onPhoto = false, modifier = Modifier.statusBarsPadding().then(LogoPadding))
-            OnboardingInsetImage(AuthR.drawable.onb_memories)
-            InviteCard(Modifier.padding(horizontal = 20.dp).trim(top = 28.dp))
-            Column(
-                Modifier.padding(start = OnboardingContentX, end = OnboardingContentX, top = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    stringResource(R.string.onb_invite_page_title),
-                    style = onboardingTitle.copy(fontSize = 28.sp, lineHeight = 34.sp),
-                    color = TripTheme.colors.onOnboarding,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(stringResource(R.string.onb_invite_page_body), style = onboardingBody, color = onboardingBodyColor)
-            }
-        }
-        OnboardingFooter {
-            TripButton(stringResource(R.string.onb_sign_in), { onIntent(OnboardingIntent.SignInClicked) }, Modifier.fillMaxWidth(), size = TripButtonSize.Medium)
-            FooterTextButton(stringResource(R.string.onb_try_guest), TripTheme.colors.primary) { onIntent(OnboardingIntent.TryGuestClicked) }
-        }
-    }
-}
-
 /** Text button under the main CTA: 48dp, title-medium 500; ink ("Bỏ qua") or primary ("Dùng thử…"). */
 @Composable
 private fun FooterTextButton(text: String, color: Color, onClick: () -> Unit) {
@@ -281,10 +253,6 @@ private fun WelcomeSplitPreview() = TripPreview { OnboardingScreen(OnboardingPre
 @TripPreviews
 @Composable
 private fun WelcomeLastPreview() = TripPreview { OnboardingScreen(OnboardingPreviewData.welcome.copy(page = 2), {}) }
-
-@TripPreviews
-@Composable
-private fun WelcomeInvitePreview() = TripPreview { OnboardingScreen(OnboardingPreviewData.welcome.copy(hasInvite = true), {}) }
 
 @TripPreviews
 @Composable

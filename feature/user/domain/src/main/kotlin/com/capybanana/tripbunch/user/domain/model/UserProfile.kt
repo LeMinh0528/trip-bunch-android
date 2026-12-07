@@ -18,9 +18,6 @@ data class UserProfile(
     val signInMethods: List<SignInMethod>,
 )
 
-/** Account that already owns a Google identity (409 IDENTITY_IN_USE details, FR-USER-14). */
-data class ExistingAccount(val displayName: String, val email: String)
-
 sealed interface DataExport {
     data object None : DataExport
     data object Processing : DataExport

@@ -15,13 +15,19 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/**
+ * SCR-001: the welcome carousel ([guestOnly] = false, shown once per install) or the guest name step pushed from
+ * SCR-002 ([guestOnly] = true). Sign-in itself lives only on SCR-002 (2026-12-07).
+ */
 internal class OnboardingViewModel(
     private val inviteToken: String?,
+    private val guestOnly: Boolean,
     private val signInAsGuest: SignInAsGuestUseCase,
+    private val markOnboardingSeen: () -> Unit,
     connectivity: Flow<Boolean>,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(OnboardingUiState(hasInvite = inviteToken != null))
+    private val _state = MutableStateFlow(OnboardingUiState(step = if (guestOnly) OnboardingStep.GuestName else OnboardingStep.Welcome))
     val state: StateFlow<OnboardingUiState> = _state.asStateFlow()
 
     private val _effects = Channel<OnboardingUiEffect>(Channel.BUFFERED)
@@ -36,9 +42,11 @@ internal class OnboardingViewModel(
             is OnboardingIntent.PageChanged -> _state.update { it.copy(page = intent.page.coerceIn(0, PAGE_COUNT - 1)) }
             OnboardingIntent.NextClicked -> _state.update { it.copy(page = (it.page + 1).coerceAtMost(PAGE_COUNT - 1)) }
             OnboardingIntent.SkipClicked -> _state.update { it.copy(page = PAGE_COUNT - 1) }
-            OnboardingIntent.SignInClicked -> _effects.trySend(OnboardingUiEffect.OpenSignIn(inviteToken))
-            OnboardingIntent.TryGuestClicked -> _state.update { it.copy(step = OnboardingStep.GuestName) }
-            OnboardingIntent.BackClicked -> _state.update { it.copy(step = OnboardingStep.Welcome) }
+            OnboardingIntent.GetStartedClicked -> {
+                markOnboardingSeen()
+                _effects.trySend(OnboardingUiEffect.Finished)
+            }
+            OnboardingIntent.BackClicked -> _effects.trySend(OnboardingUiEffect.Back)
             is OnboardingIntent.NameChanged -> _state.update { it.copy(displayName = intent.value) }
             OnboardingIntent.ContinueClicked -> startGuest()
         }
