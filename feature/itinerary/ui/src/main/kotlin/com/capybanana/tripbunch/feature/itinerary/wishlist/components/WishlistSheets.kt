@@ -8,6 +8,8 @@ import androidx.compose.ui.res.stringResource
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.CategoryPickerSheet
 import com.capybanana.tripbunch.designsystem.component.GroupedList
+import com.capybanana.tripbunch.designsystem.component.ListRow
+import com.capybanana.tripbunch.designsystem.component.MemberAvatar
 import com.capybanana.tripbunch.designsystem.component.RadioRow
 import com.capybanana.tripbunch.designsystem.component.TripBottomSheet
 import com.capybanana.tripbunch.feature.itinerary.common.DayPickerSheet
@@ -54,6 +56,23 @@ internal fun WishlistSheets(state: WishlistUiState, onIntent: (WishlistIntent) -
             onSetDates = { onIntent(WishlistIntent.SetTripDates) },
         )
         null -> Unit
+    }
+    state.wishlist?.pending?.firstOrNull { it.id == state.votersOf }?.let { place -> VotersSheet(state, place, dismiss) }
+}
+
+/** "Ai muốn đi": every voter, me first when I voted. */
+@Composable
+private fun VotersSheet(state: WishlistUiState, place: Place, onDismiss: () -> Unit) {
+    val people = place.voterIds.sortedByDescending { it == state.myMemberId }
+    TripBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.wsh_voters_title), onClose = onDismiss) {
+        GroupedList(people) { id ->
+            val name = state.memberNames[id].orEmpty()
+            ListRow(
+                title = name,
+                titleExtra = if (id == state.myMemberId) stringResource(R.string.ds_member_you_suffix) else null,
+                leading = { MemberAvatar(name, id.value) },
+            )
+        }
     }
 }
 

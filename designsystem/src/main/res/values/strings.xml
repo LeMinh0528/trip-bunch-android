@@ -5,19 +5,19 @@
     <string name="onb_get_started">Bắt đầu</string>
     <string name="onb_try_guest">Dùng thử không cần tài khoản</string>
     <string name="onb_display_name_label">Tên hiển thị</string>
-    <string name="onb_guest_note">Dữ liệu chỉ lưu trên máy này và bị xoá nếu 90 ngày không mở app. Đăng nhập để lưu lâu dài.</string>
+    <string name="onb_guest_note">Dữ liệu chỉ lưu trên máy này, sẽ bị xoá nếu bạn không mở app trong 90 ngày. Đăng nhập để giữ lâu dài.</string>
     <string name="onb_error_offline">Cần mạng để bắt đầu dùng thử</string>
     <string name="onb_retry">Thử lại</string>
     <string name="auth_title_sign_in">Đăng nhập</string>
     <string name="auth_title_upgrade">Tạo tài khoản</string>
     <string name="auth_google">Tiếp tục với Google</string>
-    <string name="auth_error_offline">Cần mạng để đăng nhập</string>
+    <string name="auth_error_offline">Không có kết nối mạng</string>
     <string name="trl_section_ongoing">Đang diễn ra</string>
     <string name="trl_section_upcoming">Sắp tới</string>
     <string name="trl_section_past">Đã kết thúc</string>
     <string name="trl_tab_archived">Đã lưu trữ</string>
     <string name="trl_guest_banner">Chỉ lưu trên máy này</string>
-    <string name="trl_guest_banner_body">Không mở app 90 ngày, dữ liệu sẽ bị xoá. Đăng nhập để lưu lâu dài.</string>
+    <string name="trl_guest_banner_body">Dữ liệu sẽ bị xoá nếu 90 ngày không mở app.</string>
     <string name="trl_guest_sign_in">Đăng nhập</string>
     <string name="trl_day_progress">Ngày %1$s/%2$s</string>
     <string name="trl_day_only">Ngày %1$s</string>
@@ -44,13 +44,13 @@
         <item quantity="other">%1$s</item>
     </plurals>
     <plurals name="trf_shrink_body">
-        <item quantity="one">Các ngày còn lại giữ nguyên điểm, chỉ đổi ngày. %1$s điểm ở %2$s ngày cuối sẽ về Muốn đi, giữ giờ và chi phí.</item>
-        <item quantity="other">Các ngày còn lại giữ nguyên điểm, chỉ đổi ngày. %1$s điểm ở %2$s ngày cuối sẽ về Muốn đi, giữ giờ và chi phí.</item>
+        <item quantity="one">Các ngày còn lại giữ nguyên điểm, chỉ đổi ngày. %1$s điểm của %2$s ngày cuối sẽ chuyển về Muốn đi, kèm giờ và chi phí.</item>
+        <item quantity="other">Các ngày còn lại giữ nguyên điểm, chỉ đổi ngày. %1$s điểm của %2$s ngày cuối sẽ chuyển về Muốn đi, kèm giờ và chi phí.</item>
     </plurals>
     <string name="trf_clear_dates_title">Bỏ ngày của chuyến đi?</string>
     <plurals name="trf_clear_dates_body">
-        <item quantity="one">%1$s điểm trong lịch trình sẽ về Muốn đi, giữ giờ và chi phí.</item>
-        <item quantity="other">%1$s điểm trong lịch trình sẽ về Muốn đi, giữ giờ và chi phí.</item>
+        <item quantity="one">%1$s điểm trong lịch trình sẽ chuyển về Muốn đi, kèm giờ và chi phí.</item>
+        <item quantity="other">%1$s điểm trong lịch trình sẽ chuyển về Muốn đi, kèm giờ và chi phí.</item>
     </plurals>
     <string name="trf_error_offline">Cần mạng để lưu chuyến đi</string>
     <string name="trf_save">Lưu</string>
@@ -68,12 +68,12 @@
     <string name="plc_wishlist">Muốn đi</string>
     <string name="plc_delete">Xoá</string>
     <string name="plc_delete_confirm_title">Xoá “%1$s”?</string>
-    <string name="plc_delete_confirm_wishlist_zero">Mục sẽ biến mất khỏi Muốn đi của cả nhóm, kèm chi phí dự kiến. Không hoàn tác được.</string>
+    <string name="plc_delete_confirm_wishlist_zero">Mục này sẽ bị xoá khỏi Muốn đi của cả nhóm, cùng chi phí dự kiến. Không hoàn tác được.</string>
     <plurals name="plc_delete_confirm_wishlist">
-        <item quantity="one">Mục sẽ biến mất khỏi Muốn đi của cả nhóm, kèm chi phí dự kiến và %1$s lượt muốn đi. Không hoàn tác được.</item>
-        <item quantity="other">Mục sẽ biến mất khỏi Muốn đi của cả nhóm, kèm chi phí dự kiến và %1$s lượt muốn đi. Không hoàn tác được.</item>
+        <item quantity="one">Mục này sẽ bị xoá khỏi Muốn đi của cả nhóm, cùng chi phí dự kiến và %1$s lượt muốn đi. Không hoàn tác được.</item>
+        <item quantity="other">Mục này sẽ bị xoá khỏi Muốn đi của cả nhóm, cùng chi phí dự kiến và %1$s lượt muốn đi. Không hoàn tác được.</item>
     </plurals>
-    <string name="plc_delete_confirm_day">Mục sẽ biến mất khỏi lịch trình Ngày %1$s của cả nhóm, kèm chi phí dự kiến. Không hoàn tác được.</string>
+    <string name="plc_delete_confirm_day">Mục này sẽ bị xoá khỏi lịch trình Ngày %1$s của cả nhóm, cùng chi phí dự kiến. Không hoàn tác được.</string>
     <string name="plc_sync_pending">chờ đồng bộ</string>
     <string name="plc_save">Lưu</string>
     <string name="plc_retry">Thử lại</string>
@@ -84,11 +84,11 @@
     <string name="psr_mode_budget_item">Mục ngân sách</string>
     <string name="psr_budget_item_hint">VD: Vé máy bay, Thuê xe</string>
     <string name="psr_cost_type_total">Tổng</string>
-    <string name="psr_cost_type_per_person">Theo đầu người</string>
+    <string name="psr_cost_type_per_person">Mỗi người</string>
     <string name="psr_cost_add_line">Thêm khoản</string>
     <string name="psr_cost_line_label">VD: Vé vào cổng</string>
     <string name="psr_cost_remove_line">Xoá khoản</string>
-    <string name="psr_error_cost_line">Nhập nhãn và số tiền lớn hơn 0</string>
+    <string name="psr_error_cost_line">Nhập tên và số tiền lớn hơn 0</string>
     <string name="psr_target_wishlist">Muốn đi</string>
     <string name="psr_save">Lưu</string>
     <string name="psr_discard_title">Bỏ mục đang nhập?</string>
@@ -107,11 +107,11 @@
     <string name="mem_alone_body">Gửi link cho bạn bè. Ai không dùng ứng dụng thì thêm tên giữ chỗ để vẫn chia tiền.</string>
     <string name="mem_error_name_taken">Tên này đã có trong nhóm</string>
     <string name="mem_remove">Xoá khỏi chuyến đi</string>
-    <string name="mem_error_has_balance">%1$s còn nợ %2$s trong chuyến đi. Ghi chuyển tiền hoặc tất toán xong rồi xoá lại.</string>
+    <string name="mem_error_has_balance">%1$s còn nợ %2$s trong chuyến đi. Tất toán hoặc ghi khoản chuyển tiền trước, rồi xoá lại.</string>
     <string name="mem_unassign">Gỡ gán</string>
     <string name="mem_merge">Gộp vào thành viên…</string>
     <string name="mem_nickname">Biệt danh trong chuyến đi</string>
-    <string name="mem_deleted_user">Người dùng đã xoá</string>
+    <string name="mem_deleted_user">Tài khoản đã xoá</string>
     <string name="mem_guest_left">Khách đã rời</string>
     <string name="mem_need_network">Cần mạng để thay đổi thành viên</string>
     <string name="mem_retry">Thử lại</string>
@@ -121,6 +121,15 @@
     <string name="join_error_placeholder_taken">Tên %1$s vừa có người nhận</string>
     <string name="join_error_offline">Cần mạng để mở lời mời. Kết nối mạng rồi thử lại.</string>
     <string name="join_retry">Thử lại</string>
+    <string name="cht_title">Trò chuyện nhóm</string>
+    <string name="cht_sending">đang gửi</string>
+    <string name="cht_deleted_user">Tài khoản đã xoá</string>
+    <string name="cht_guest_left">Khách đã rời</string>
+    <string name="cht_composer_placeholder">Nhắn tin…</string>
+    <string name="cht_send">Gửi</string>
+    <string name="cht_rejected">Chưa gửi được</string>
+    <string name="cht_empty">Chưa có tin nhắn nào. Gửi lời chào cả nhóm nhé.</string>
+    <string name="cht_retry">Thử lại</string>
     <string name="his_title">Lịch sử</string>
     <string name="his_actor_system">Hệ thống</string>
     <string name="his_cat_expense">Chi phí</string>
@@ -143,7 +152,7 @@
         <item quantity="one">%2$s đã thêm %1$s địa điểm</item>
         <item quantity="other">%2$s đã thêm %1$s địa điểm</item>
     </plurals>
-    <string name="his_deleted_user">Người dùng đã xoá</string>
+    <string name="his_deleted_user">Tài khoản đã xoá</string>
     <string name="his_offline_banner">Đang xem trang đã tải gần nhất</string>
     <string name="his_empty">Chưa có hoạt động nào</string>
     <string name="his_retry">Thử lại</string>
@@ -154,7 +163,7 @@
     <string name="prf_error_name_empty">Nhập tên hiển thị</string>
     <string name="prf_account_block">Tài khoản</string>
     <string name="prf_account_method">Đăng nhập bằng %1$s</string>
-    <string name="prf_account_locked_a11y">Không sửa ở đây</string>
+    <string name="prf_account_locked_a11y">Không sửa được ở đây</string>
     <string name="prf_saved">Đã lưu</string>
     <string name="prf_language">Ngôn ngữ</string>
     <string name="prf_default_currency">Tiền tệ mặc định</string>
@@ -166,14 +175,14 @@
     <string name="prf_logout_dialog_title">Đăng xuất?</string>
     <string name="prf_logout_dialog_body">Bạn có thể đăng nhập lại bằng Google bất cứ lúc nào.</string>
     <plurals name="prf_logout_pending_warning">
-        <item quantity="one">%1$s thay đổi chưa gửi sẽ mất nếu đăng xuất</item>
-        <item quantity="other">%1$s thay đổi chưa gửi sẽ mất nếu đăng xuất</item>
+        <item quantity="one">%1$s thay đổi chưa đồng bộ sẽ mất nếu đăng xuất</item>
+        <item quantity="other">%1$s thay đổi chưa đồng bộ sẽ mất nếu đăng xuất</item>
     </plurals>
     <string name="prf_export_data">Xuất dữ liệu</string>
     <string name="prf_delete_account">Xoá tài khoản</string>
     <string name="prf_delete_guest_data">Xoá dữ liệu</string>
     <string name="prf_guest_sign_in_google">Đăng nhập bằng Google</string>
-    <string name="prf_deleted_user_name">Người dùng đã xoá</string>
+    <string name="prf_deleted_user_name">Tài khoản đã xoá</string>
     <string name="prf_error_offline">Cần mạng để lưu hồ sơ</string>
     <plurals name="syn_badge_total">
         <item quantity="one">%1$s mục chờ đồng bộ</item>
@@ -183,11 +192,13 @@
     <string name="syn_trip_paused_rejected">Đồng bộ đang dừng: %1$s bị từ chối — %2$s. Chạm để xử lý.</string>
     <string name="syn_entity_place">địa điểm</string>
     <string name="syn_entity_expense">khoản chi</string>
+    <string name="syn_entity_chat_message">tin nhắn</string>
     <string name="syn_status_synced">đã đồng bộ</string>
     <string name="syn_status_pending">chờ đồng bộ</string>
     <string name="syn_status_rejected">bị từ chối</string>
     <string name="syn_edit">Sửa</string>
     <string name="syn_discard">Huỷ</string>
+    <string name="syn_resend">Gửi lại</string>
     <string name="syn_reason_trip_locked">chuyến đi đã chốt sổ</string>
     <string name="syn_reason_validation">dữ liệu không hợp lệ</string>
     <string name="syn_reason_forbidden">bạn không còn quyền sửa</string>
@@ -206,7 +217,7 @@
     <string name="spo_period_in_week">tuần %1$s–%2$s</string>
     <string name="spo_period_in_month">tháng %1$s/%2$s</string>
     <string name="spo_period_in_year">năm %1$s</string>
-    <string name="spo_need_network">Cần mạng để tải lần đầu. Các kỳ đã xem trước đó vẫn xem được khi không có mạng.</string>
+    <string name="spo_need_network">Cần mạng để tải lần đầu. Các kỳ đã xem vẫn mở được khi không có mạng.</string>
     <string name="mem_invite">Mời bạn bè</string>
     <string name="mem_invite_hint">Gửi link hoặc mã QR</string>
     <string name="mem_approve">Duyệt</string>
@@ -326,7 +337,7 @@
     <string name="trf_color_slate">Xám xanh</string>
     <string name="trf_color_graphite">Than chì</string>
     <string name="trf_field_timezone">Múi giờ</string>
-    <string name="trf_timezone_hint">Giờ lịch trình tính theo múi này, không đổi sau khi tạo.</string>
+    <string name="trf_timezone_hint">Lịch trình tính giờ theo múi này. Không đổi được sau khi tạo.</string>
     <string name="trf_timezone_sheet_hint">Giờ lịch trình tính theo múi này</string>
     <string name="trf_field_destination">Điểm đến (tuỳ chọn)</string>
     <string name="trf_destination_hint">Hiện trên thẻ chuyến đi.</string>
@@ -363,11 +374,11 @@
         <item quantity="one">%1$s điểm</item>
         <item quantity="other">%1$s điểm</item>
     </plurals>
-    <string name="wsh_pick_day_hint_1">Mục này vào nhóm \"Chưa xếp giờ\" của ngày đó.</string>
-    <string name="wsh_pick_day_hint_2">Hai mục vào nhóm \"Chưa xếp giờ\" của ngày đó.</string>
-    <string name="wsh_pick_day_hint_other">%1$s mục vào nhóm \"Chưa xếp giờ\" của ngày đó.</string>
-    <string name="wsh_pick_day_hint_mixed">Mục đã có giờ vào đúng giờ đó; mục chưa có giờ vào nhóm \"Chưa xếp giờ\".</string>
-    <string name="wsh_pick_day_hint_timed">Vào lúc %1$s – %2$s của ngày đó.</string>
+    <string name="wsh_pick_day_hint_1">Mục này sẽ vào nhóm \"Chưa xếp giờ\" của ngày đó.</string>
+    <string name="wsh_pick_day_hint_2">Hai mục sẽ vào nhóm \"Chưa xếp giờ\" của ngày đó.</string>
+    <string name="wsh_pick_day_hint_other">%1$s mục sẽ vào nhóm \"Chưa xếp giờ\" của ngày đó.</string>
+    <string name="wsh_pick_day_hint_mixed">Mục có giờ giữ đúng giờ đó, mục chưa có giờ vào nhóm \"Chưa xếp giờ\".</string>
+    <string name="wsh_pick_day_hint_timed">Xếp vào %1$s – %2$s của ngày đó.</string>
     <string name="wsh_pick_day_single">Đưa vào ngày nào?</string>
     <plurals name="wsh_pick_day_range">
         <item quantity="one">%1$s ngày · %2$s – %3$s</item>
@@ -417,7 +428,7 @@
     <string name="psr_picker_no_start">Chưa có giờ bắt đầu</string>
     <string name="psr_picker_done">Xong</string>
     <string name="psr_field_cost">Chi phí dự kiến</string>
-    <string name="psr_cost_wishlist_hint">Chỉ để tham khảo, chưa tính vào ngân sách cho tới khi được đưa vào lịch trình</string>
+    <string name="psr_cost_wishlist_hint">Chỉ để tham khảo. Đưa vào lịch trình mới tính vào ngân sách.</string>
     <string name="plc_move_to_itinerary">Đưa vào lịch trình</string>
     <string name="plc_choose_day">Chọn ngày</string>
     <string name="plc_vote">Muốn đi</string>
@@ -453,14 +464,14 @@
         <item quantity="one">%1$s mục trùng giờ · Ngày %2$s</item>
         <item quantity="other">%1$s mục trùng giờ · Ngày %2$s</item>
     </plurals>
-    <string name="iti_day_budget_a11y">Khoản dự kiến của ngày, %1$s</string>
+    <string name="iti_day_budget_a11y">Chi phí dự kiến trong ngày, %1$s</string>
     <string name="iti_trip_more_items">+%1$s mục nữa</string>
     <plurals name="iti_trip_row_summary">
         <item quantity="one">%1$s điểm · %2$s</item>
         <item quantity="other">%1$s điểm · %2$s</item>
     </plurals>
     <string name="iti_no_duration">chưa có thời lượng</string>
-    <string name="iti_past_midnight">qua ngày hôm sau</string>
+    <string name="iti_past_midnight">sang ngày hôm sau</string>
     <string name="iti_now">Bây giờ, %1$s</string>
     <string name="iti_set_time">Đặt giờ…</string>
     <string name="iti_clear_time">Bỏ giờ</string>
@@ -526,7 +537,7 @@
     <string name="trl_favorites_empty">Chạm ngôi sao trên một chuyến đi để thêm vào đây</string>
     <string name="trl_favorites_empty_title">Chưa có chuyến đi yêu thích</string>
     <string name="trl_archived_empty_title">Chưa có chuyến đi lưu trữ</string>
-    <string name="trl_archived_empty_body">Chuyến đã xong có thể lưu trữ trong Cài đặt chuyến đi để danh sách gọn hơn</string>
+    <string name="trl_archived_empty_body">Lưu trữ chuyến đã xong trong Cài đặt chuyến đi để danh sách gọn hơn</string>
     <string name="trl_archived_on_a11y">Lưu trữ ngày %1$s</string>
     <plurals name="trl_members_a11y">
         <item quantity="one">%1$s thành viên</item>
@@ -552,7 +563,7 @@
     <string name="prf_delete_reauth">Đăng nhập lại để xác nhận xoá tài khoản</string>
     <string name="prf_delete_type_confirm">Gõ XOÁ để xác nhận</string>
     <string name="auth_privacy_note">Chúng tôi chỉ lấy tên và email từ tài khoản của bạn, không gửi email.</string>
-    <string name="auth_error_generic">Đăng nhập không thành công</string>
+    <string name="auth_error_generic">Chưa đăng nhập được</string>
     <string name="trl_empty_body">Tạo chuyến đi đầu tiên rồi mời bạn bè tham gia bằng link hoặc mã QR</string>
     <string name="nav_home">Chuyến đi</string>
     <string name="nav_stats">Thống kê</string>
@@ -571,7 +582,7 @@
     </plurals>
     <string name="inv_share">Chia sẻ</string>
     <string name="inv_title">Mời bạn bè tham gia %1$s</string>
-    <string name="inv_subtitle">Người tham gia cần Trưởng nhóm duyệt trước khi vào chuyến đi</string>
+    <string name="inv_subtitle">Bạn bè vào được chuyến đi sau khi Trưởng nhóm duyệt</string>
     <string name="inv_send_link">Gửi link</string>
     <string name="inv_show_qr">Mã QR</string>
     <string name="inv_message">Tham gia chuyến đi %1$s cùng mình trên TripBunch: %2$s</string>
@@ -580,7 +591,7 @@
     <string name="inv_copied">Đã sao chép link</string>
     <string name="inv_need_network">Cần mạng để lấy link</string>
     <string name="inv_archived">Chuyến đi đã lưu trữ, không nhận thêm thành viên</string>
-    <string name="trf_created_title">Tạo chuyến đi thành công!</string>
+    <string name="trf_created_title">Đã tạo chuyến đi</string>
     <string name="trf_created_body">Mời bạn bè tham gia để cùng lên kế hoạch và chia tiền</string>
     <string name="trf_created_later">Để sau</string>
     <string name="trd_edit">Sửa chuyến đi</string>
@@ -594,7 +605,7 @@
     <string name="iti_no_date_title">Chưa có ngày đi</string>
     <string name="iti_set_date">Đặt ngày</string>
     <string name="iti_no_date_participant">Trưởng nhóm chưa đặt ngày</string>
-    <string name="iti_no_date_body">Chia lịch trình theo ngày</string>
+    <string name="iti_no_date_body">Đặt ngày để chia lịch trình</string>
     <string name="iti_no_date_participant_body">Lịch trình sẽ tự chia theo ngày</string>
     <string name="exf_fx_from_trip">Tỉ giá chuyến đi</string>
     <string name="exf_fx_reference">Tham khảo %1$s</string>
@@ -603,10 +614,10 @@
     <string name="exf_fx_edit">Sửa</string>
     <string name="exf_fx_edit_a11y">Sửa tỉ giá</string>
     <string name="ext_end_trip">Kết thúc hành trình</string>
-    <string name="ext_end_trip_hint">Chốt sổ và tính xem ai trả ai</string>
+    <string name="ext_end_trip_hint">Chốt sổ và xem ai cần trả ai</string>
     <string name="ext_end_confirm_title">Kết thúc hành trình?</string>
-    <string name="ext_end_confirm_body">Sau khi kết thúc, không ai thêm hay sửa khoản chi được nữa; ứng dụng chốt số dư và tạo danh sách ai trả ai. Bạn có thể mở lại nếu cần.</string>
-    <string name="ext_end_confirm">Kết thúc</string>
+    <string name="ext_end_confirm_body">Sau khi kết thúc, không ai thêm hay sửa khoản chi được nữa. Số dư được chốt và app lập danh sách ai trả ai. Bạn có thể mở lại nếu cần.</string>
+    <string name="ext_end_confirm">Kết thúc hành trình</string>
     <string name="ext_settling_title">Đang tính tiền</string>
     <string name="ext_settling_progress">%1$s/%2$s khoản đã chuyển</string>
     <string name="ext_settling_hint">Thấy sai? Nhờ Trưởng nhóm mở lại chuyến đi</string>
@@ -630,6 +641,41 @@
     <string name="csv_row_remaining">Còn lại</string>
     <string name="csv_file_name">%1$s-chi-tieu-%2$s.csv</string>
     <string name="action_cancel">Huỷ</string>
+    <string name="cht_fab">Trò chuyện nhóm</string>
+    <string name="ntf_section_chat">Trò chuyện</string>
+    <string name="ntf_section_expenses">Chi phí</string>
+    <string name="ntf_subline">%1$s · %2$s · vừa xong</string>
+    <string name="ntf_subline_trip">%1$s · vừa xong</string>
+    <plurals name="ntf_chat_many">
+        <item quantity="one">%1$s tin nhắn mới</item>
+        <item quantity="other">%1$s tin nhắn mới</item>
+    </plurals>
+    <string name="ntf_chat_many_body">%1$s: %2$s</string>
+    <string name="ntf_expense_created">%1$s thêm khoản chi</string>
+    <string name="ntf_expense_created_body">%1$s %2$s · phần của bạn %3$s</string>
+    <string name="ntf_trip_ended">%1$s đã kết thúc hành trình</string>
+    <string name="ntf_trip_ended_owe">Bạn cần trả %1$s %2$s.</string>
+    <string name="ntf_trip_ended_owe_total">Bạn cần trả tổng %1$s.</string>
+    <string name="ntf_trip_ended_receive">Bắt đầu tính tiền, bạn sẽ nhận %1$s.</string>
+    <string name="ntf_trip_ended_clear">Bắt đầu tính tiền, bạn không phải trả ai.</string>
+    <string name="ntf_action_view_payments">Xem cách trả</string>
+    <string name="ntf_paid">%1$s đã trả bạn %2$s</string>
+    <string name="ntf_paid_body">Khoản này đã được đánh dấu đã trả.</string>
+    <string name="ntf_settled">Chuyến đi đã xong</string>
+    <string name="ntf_settled_body">Mọi khoản đã trả đủ. Cả nhóm hết nợ nhau.</string>
+    <string name="ntf_archived">%1$s đã lưu trữ chuyến đi</string>
+    <string name="ntf_archived_body">Giờ chỉ xem được, không thêm hay sửa.</string>
+    <string name="ntf_section_members">Thành viên</string>
+    <string name="ntf_join_requested">%1$s muốn tham gia</string>
+    <string name="ntf_join_requested_claim">Chọn nhận tên giữ chỗ \"%1$s\".</string>
+    <string name="ntf_join_requested_new">Xin vào với tên mới \"%1$s\".</string>
+    <string name="ntf_action_view_request">Xem yêu cầu</string>
+    <string name="cht_fab_unread">Trò chuyện nhóm, có tin nhắn mới</string>
+    <plurals name="cht_member_count">
+        <item quantity="one">%1$s thành viên</item>
+        <item quantity="other">%1$s thành viên</item>
+    </plurals>
+    <string name="cht_close">Đóng</string>
     <string name="iti_day_empty_title">Ngày này chưa có hoạt động</string>
     <string name="iti_day_empty_body">Thêm điểm đến để cả nhóm biết hôm đó đi đâu</string>
     <string name="iti_day_empty_participant_body">Trưởng nhóm chưa thêm hoạt động nào cho ngày này</string>
@@ -640,7 +686,7 @@
     <string name="iti_empty_participant">Trưởng nhóm chưa thêm hoạt động nào</string>
     <string name="iti_empty_participant_body">Bạn vẫn có thể gợi ý điểm đến trong Muốn đi</string>
     <string name="plc_cost_type_total">Tổng</string>
-    <string name="plc_cost_type_per_person">Theo đầu người</string>
+    <string name="plc_cost_type_per_person">Mỗi người</string>
     <string name="ext_budget_card">Ngân sách dự kiến</string>
     <plurals name="ext_budget_lines">
         <item quantity="one">%1$s khoản</item>
@@ -661,16 +707,16 @@
         <item quantity="one">%2$s, %3$s, %1$s khoản, tổng %4$s</item>
         <item quantity="other">%2$s, %3$s, %1$s khoản, tổng %4$s</item>
     </plurals>
-    <string name="ext_budget_day_expanded">Đang mở</string>
-    <string name="ext_budget_day_collapsed">Đang gập</string>
+    <string name="ext_budget_day_expanded">Đã mở rộng</string>
+    <string name="ext_budget_day_collapsed">Đã thu gọn</string>
     <string name="ext_total_spent">Tổng chi</string>
     <string name="ext_total_fund">Tổng đóng quỹ</string>
-    <string name="ext_avg_per_person">Chi trung bình/người</string>
+    <string name="ext_avg_per_person">Trung bình mỗi người</string>
     <string name="ext_my_balance_owed_to_you">Bạn đang được nợ %1$s</string>
     <string name="ext_my_balance_you_owe">Bạn đang nợ %1$s</string>
     <string name="ext_my_balance_hint">Xem từng khoản tạo nên số dư</string>
     <string name="ext_col_paid">Đã trả</string>
-    <string name="ext_col_share">Phải đóng</string>
+    <string name="ext_col_share">Phải chịu</string>
     <string name="ext_col_settled">Đã chuyển/nhận tất toán</string>
     <string name="ext_col_remaining">Còn lại</string>
     <string name="ext_plan_title">Cách chia</string>
@@ -700,8 +746,8 @@
         <item quantity="other">%1$s người trong chuyến đi</item>
     </plurals>
     <string name="exf_note">Ghi chú</string>
-    <string name="exf_err_payer_sum">Tổng người trả %1$s chưa bằng số tiền %2$s</string>
-    <string name="exf_err_split_sum">Tổng các phần %1$s chưa bằng số tiền %2$s</string>
+    <string name="exf_err_payer_sum">Tổng đã trả %1$s chưa khớp số tiền %2$s</string>
+    <string name="exf_err_split_sum">Tổng đã chia %1$s chưa khớp số tiền %2$s</string>
     <string name="exf_err_fx_required">Nhập tỉ giá %1$s sang %2$s để lưu</string>
     <string name="exf_save">Lưu</string>
     <string name="exd_kind_transfer">Chuyển tiền</string>
@@ -724,7 +770,7 @@
     <string name="sta_need_network">Cần mạng để xem biểu đồ</string>
     <string name="bal_member_owed">%1$s đang được nợ</string>
     <string name="bal_member_owes">%1$s đang nợ</string>
-    <string name="bal_item_row">%1$s, ngày %2$s, đã trả %3$s, chịu %4$s, tác động %5$s</string>
+    <string name="bal_item_row">%1$s, ngày %2$s, đã trả %3$s, chịu %4$s, thay đổi số dư %5$s</string>
     <string name="bal_settlement_row_sent">Đã chuyển cho %1$s</string>
     <string name="bal_settlement_row_other">Đã nhận từ %1$s</string>
     <string name="bal_empty">Chưa có khoản nào</string>
@@ -735,7 +781,7 @@
     <string name="tse_reopen">Mở lại</string>
     <string name="tse_archive">Lưu trữ chuyến đi</string>
     <string name="tse_unarchive">Bỏ lưu trữ</string>
-    <string name="tse_archive_balance_warning">Còn khoản chưa tất toán xong. Sau khi lưu trữ, chuyến đi chỉ xem được cho tới khi bỏ lưu trữ.</string>
+    <string name="tse_archive_balance_warning">Vẫn còn khoản chưa tất toán. Sau khi lưu trữ, chuyến đi chỉ xem được cho tới khi bỏ lưu trữ.</string>
     <string name="tse_delete">Xoá chuyến đi</string>
     <string name="tse_delete_type_title">Gõ đúng tên chuyến đi để xác nhận</string>
     <string name="tse_fx_rates">Tỉ giá</string>
@@ -744,16 +790,16 @@
     <string name="tse_edit_trip">Sửa</string>
     <string name="tse_need_network">Cần mạng để thay đổi cài đặt chuyến đi</string>
     <string name="syn_entity_trip_favorite">yêu thích chuyến đi</string>
-    <string name="syn_entity_place_vote">vote Muốn đi</string>
+    <string name="syn_entity_place_vote">lượt muốn đi</string>
     <string name="upd_title">Cần cập nhật ứng dụng</string>
-    <string name="upd_body">Phiên bản này không còn dùng được. Cập nhật để tiếp tục, dữ liệu trên máy vẫn được giữ.</string>
+    <string name="upd_body">Phiên bản này đã ngừng hỗ trợ. Cập nhật để dùng tiếp, dữ liệu trên máy vẫn còn nguyên.</string>
     <string name="upd_button">Cập nhật</string>
     <string name="ext_empty_add">Thêm khoản chi</string>
     <string name="ext_open_stats">Thống kê &amp; xuất báo cáo</string>
     <string name="exf_transfer_from">Người đưa</string>
     <string name="exf_transfer_to">Người nhận</string>
     <string name="inv_qr_close">Đóng</string>
-    <string name="sync_taken_latest">Mục này vừa được sửa ở nơi khác, đã cập nhật bản mới nhất</string>
+    <string name="sync_taken_latest">Mục này vừa được sửa ở nơi khác. Đã tải bản mới nhất.</string>
     <string name="plc_edit">Sửa</string>
     <string name="his_trip_started">Chuyến đi đã bắt đầu</string>
     <string name="exf_title_add">Thêm khoản chi</string>
@@ -784,9 +830,9 @@
     <string name="jsc_open_settings">Mở Cài đặt</string>
     <string name="jsc_camera_usage">TripBunch dùng camera để quét mã QR mời tham gia chuyến đi.</string>
     <string name="trl_join_scan">Tham gia bằng mã QR</string>
-    <string name="onb_invite_title">Bạn có một lời mời tham gia chuyến đi</string>
+    <string name="onb_invite_title">Bạn được mời tham gia chuyến đi</string>
     <string name="onb_invite_body">Đăng nhập hoặc dùng thử để chọn tên và gửi yêu cầu.</string>
-    <string name="join_rejected_body">%1$s chưa đồng ý cho tên %2$s. Có thể bạn chọn nhầm tên: kiểm tra lại rồi gửi lại.</string>
+    <string name="join_rejected_body">%1$s chưa duyệt tên %2$s. Có thể bạn chọn nhầm, kiểm tra rồi gửi lại.</string>
     <string name="join_rejected_taken_body">Tên %1$s đã có người khác nhận. Chọn tên khác rồi gửi lại.</string>
     <string name="join_close">Đóng</string>
     <string name="join_error_link_invalid_body">Chuyến đi có thể đã bị xoá. Nhờ người mời gửi lại link hoặc mã QR.</string>
@@ -818,24 +864,24 @@
     <string name="action_clear_text">Xoá</string>
     <string name="err_e3_network">%1$s. Kiểm tra mạng rồi thử lại.</string>
     <string name="err_e3_server">%1$s. Thử lại sau ít phút.</string>
-    <string name="err_e3_rate_limited">%1$s. Thử quá nhiều lần, đợi 1 phút rồi thử lại.</string>
-    <string name="err_local_write_failed">Chưa lưu được trên máy. Bộ nhớ máy có thể đã đầy, giải phóng bớt rồi thử lại.</string>
+    <string name="err_e3_rate_limited">%1$s. Có quá nhiều lượt thử, đợi 1 phút rồi thử lại.</string>
+    <string name="err_local_write_failed">Chưa lưu được trên máy. Có thể bộ nhớ đã đầy, dọn bớt rồi thử lại.</string>
     <string name="err_local_read_failed_title">Không đọc được dữ liệu trên máy</string>
     <string name="err_local_read_failed_body">Thử lại. Nếu vẫn lỗi, đóng hẳn ứng dụng rồi mở lại.</string>
     <string name="err_share_failed">Chưa mở được bảng chia sẻ</string>
-    <string name="err_block_server_body">Có lỗi khi tải, các phần khác vẫn dùng được</string>
+    <string name="err_block_server_body">Phần này chưa tải được, phần khác vẫn dùng được</string>
     <string name="err_load_offline_body">Cần mạng để tải lần đầu. Kết nối mạng rồi thử lại.</string>
     <string name="err_load_server_body">Có lỗi khi tải. Thử lại sau ít phút.</string>
     <string name="err_session_expired_cta">Đăng nhập lại</string>
     <string name="err_guest_session_title">Dữ liệu dùng thử đã bị xoá</string>
-    <string name="err_guest_session_body">Phiên dùng thử cũ trên máy này đã bị xoá vì 90 ngày không mở app. Bạn đang dùng phiên dùng thử mới; đăng nhập để lưu lâu dài.</string>
+    <string name="err_guest_session_body">Phiên dùng thử cũ đã bị xoá vì 90 ngày không mở app. Đây là phiên mới, đăng nhập để giữ dữ liệu lâu dài.</string>
     <string name="err_guest_session_cta">Đăng nhập</string>
     <string name="err_not_owner_title">Bạn không còn là Trưởng nhóm của chuyến đi này</string>
-    <string name="err_not_owner_body">Đã tải lại quyền mới nhất. Các thao tác chỉ Trưởng nhóm làm được sẽ không còn hiện.</string>
+    <string name="err_not_owner_body">Đã cập nhật quyền mới nhất. Các thao tác dành riêng cho Trưởng nhóm sẽ được ẩn.</string>
     <string name="err_forbidden_title">Bạn không còn quyền làm việc này</string>
     <string name="err_forbidden_body">Đã tải lại dữ liệu mới nhất của chuyến đi.</string>
     <string name="err_trip_changed_title">Chuyến đi vừa được cập nhật</string>
-    <string name="err_trip_changed_by">%1$s đã %2$s trên máy khác trước bạn. Đã tải lại trạng thái mới nhất.</string>
+    <string name="err_trip_changed_by">%1$s đã %2$s ngay trước bạn. Đã tải lại trạng thái mới nhất.</string>
     <string name="err_trip_changed_unknown">Chuyến đi vừa được thay đổi ở nơi khác. Đã tải lại trạng thái mới nhất.</string>
     <string name="err_trip_change_started">bắt đầu chuyến đi</string>
     <string name="err_trip_change_ended">kết thúc hành trình</string>
@@ -874,13 +920,13 @@
     <string name="onb_err_guest_title">Chưa tạo được phiên dùng thử</string>
     <string name="onb_err_guest_network">Mất kết nối giữa chừng. Tên bạn vẫn được giữ, kiểm tra mạng rồi thử lại.</string>
     <string name="onb_err_guest_server">Có lỗi ở máy chủ. Tên bạn vẫn được giữ, thử lại sau ít phút.</string>
-    <string name="onb_err_guest_rate_limited">Thử quá nhiều lần. Đợi 1 phút rồi thử lại.</string>
+    <string name="onb_err_guest_rate_limited">Có quá nhiều lượt thử. Đợi 1 phút rồi thử lại.</string>
     <string name="onb_guest_title">Dùng thử</string>
     <string name="onb_continue">Tiếp tục</string>
     <string name="onb_display_name_hint">Bạn tên gì? (1–50 ký tự)</string>
     <string name="auth_err_google">Google chưa xác nhận được tài khoản. Thử lại sau ít phút.</string>
     <string name="auth_err_network">Mất kết nối. Kiểm tra mạng rồi thử lại.</string>
-    <string name="auth_err_rate_limited">Thử quá nhiều lần. Đợi 1 phút rồi thử lại.</string>
+    <string name="auth_err_rate_limited">Có quá nhiều lượt thử. Đợi 1 phút rồi thử lại.</string>
     <string name="auth_err_server">Có lỗi ở máy chủ. Thử lại sau ít phút.</string>
     <string name="auth_retry_google">Thử lại với Google</string>
     <string name="auth_err_upgrade_title">Chưa nâng cấp được tài khoản</string>
@@ -967,8 +1013,8 @@
     <string name="psr_field_address_placeholder">VD: 1 Nguyễn Thị Minh Khai, Đà Lạt</string>
     <string name="psr_field_optional">Tuỳ chọn</string>
     <string name="psr_budget_item_name">Tên</string>
-    <string name="psr_budget_item_info">Khoản dự kiến không gắn với nơi nào, vd vé máy bay, thuê xe.</string>
-    <string name="ext_end_need_network">Cần mạng để chốt sổ. Khoản chi vẫn ghi được, sẽ tự gửi khi có mạng.</string>
+    <string name="psr_budget_item_info">Khoản dự kiến không gắn với địa điểm nào, như vé máy bay, thuê xe.</string>
+    <string name="ext_end_need_network">Cần mạng để chốt sổ. Khoản chi vẫn ghi được và sẽ tự đồng bộ khi có mạng.</string>
     <string name="ext_err_end">Chưa kết thúc được hành trình</string>
     <string name="ext_err_mark_paid">Chưa đánh dấu đã chuyển %1$s cho %2$s</string>
     <string name="ext_err_unmark">Chưa huỷ đánh dấu khoản %1$s cho %2$s</string>
@@ -998,8 +1044,8 @@
     <string name="trd_sync_paused_action">Xử lý</string>
     <string name="csv_err_write">Chưa lưu được file CSV. Kiểm tra bộ nhớ máy rồi thử lại.</string>
     <plurals name="csv_info_unsynced">
-        <item quantity="one">Có %1$s khoản chưa đồng bộ, file đã gồm các khoản đó</item>
-        <item quantity="other">Có %1$s khoản chưa đồng bộ, file đã gồm các khoản đó</item>
+        <item quantity="one">File đã gồm cả %1$s khoản chưa đồng bộ</item>
+        <item quantity="other">File đã gồm cả %1$s khoản chưa đồng bộ</item>
     </plurals>
     <string name="exf_err_amount">Số tiền phải lớn hơn 0</string>
     <string name="exf_err_no_split_member">Chọn ít nhất 1 người chia</string>
@@ -1064,11 +1110,11 @@
     <string name="mem_err_reject">Chưa từ chối được %1$s</string>
     <string name="mem_err_add_placeholder">Chưa thêm được %1$s</string>
     <string name="mem_err_remove">Chưa xoá được %1$s</string>
-    <string name="mem_error_has_balance_owed">%1$s còn được nợ %2$s trong chuyến đi. Ghi chuyển tiền hoặc tất toán xong rồi xoá lại.</string>
+    <string name="mem_error_has_balance_owed">%1$s còn được nợ %2$s trong chuyến đi. Tất toán hoặc ghi khoản chuyển tiền trước, rồi xoá lại.</string>
     <string name="mem_view_balance">Xem số dư của %1$s</string>
     <string name="mem_err_unassign">Chưa gỡ gán được %1$s</string>
     <string name="mem_err_unassign_settled">Chuyến đi đã tính xong nên không gỡ gán được. Mở lại chuyến đi rồi thử lại.</string>
-    <string name="mem_err_merge">Chưa gộp được %1$s vào %2$s, chưa có gì thay đổi</string>
+    <string name="mem_err_merge">Chưa gộp được %1$s vào %2$s. Dữ liệu vẫn như cũ.</string>
     <string name="mem_err_nickname">Chưa đặt được biệt danh cho %1$s</string>
     <string name="mem_offline_banner">Không có mạng. Đang xem danh sách đã lưu trên máy.</string>
     <string name="mem_request_meta">%1$s · %2$s</string>
@@ -1087,7 +1133,7 @@
     <string name="join_new_name_hint">%1$s sẽ thêm tên này vào nhóm khi duyệt.</string>
     <string name="join_pending_choice">Bạn chọn: %1$s</string>
     <string name="join_step_sent_at">%1$s · %2$s</string>
-    <string name="join_step_waiting_hint">%1$s thấy yêu cầu ở thẻ Thành viên</string>
+    <string name="join_step_waiting_hint">%1$s sẽ thấy yêu cầu ở thẻ Thành viên</string>
     <string name="join_step_enter_hint">Mở lại link hoặc quay lại ứng dụng</string>
     <string name="his_err_load_title">Không tải được lịch sử</string>
     <string name="his_filter_need_network">Cần mạng để lọc lịch sử</string>
@@ -1106,7 +1152,7 @@
     <string name="tse_err_fx_save">Chưa lưu được tỉ giá %1$s</string>
     <string name="tse_leave_owner_first">Chuyển quyền Trưởng nhóm cho người khác trước khi rời chuyến đi</string>
     <string name="tse_err_leave">Chưa rời được chuyến đi %1$s</string>
-    <string name="tse_err_leave_owes">Bạn còn nợ %1$s trong chuyến đi. Ghi chuyển tiền hoặc tất toán xong rồi rời.</string>
+    <string name="tse_err_leave_owes">Bạn còn nợ %1$s trong chuyến đi. Tất toán hoặc ghi khoản chuyển tiền trước, rồi rời.</string>
     <string name="tse_err_leave_owed">Bạn còn được nợ %1$s trong chuyến đi. Tất toán xong rồi rời.</string>
     <string name="tse_view_my_balance">Xem số dư của bạn</string>
     <string name="tse_err_transfer">Chưa chuyển quyền Trưởng nhóm cho %1$s</string>
@@ -1127,7 +1173,7 @@
     <string name="prf_delete_need_network">Cần mạng để xoá tài khoản</string>
     <string name="prf_delete_guest_need_network">Cần mạng để xoá dữ liệu</string>
     <string name="prf_err_delete">Chưa xoá được tài khoản, dữ liệu vẫn còn nguyên</string>
-    <string name="prf_err_delete_guest">Chưa xoá được dữ liệu, dữ liệu vẫn còn nguyên</string>
+    <string name="prf_err_delete_guest">Chưa xoá được, dữ liệu vẫn còn nguyên</string>
     <string name="prf_err_reauth_title">Chưa xác nhận được tài khoản</string>
     <string name="prf_err_reauth_body">Đăng nhập lại bằng đúng tài khoản Google đang dùng với TripBunch rồi xoá lại.</string>
     <string name="syn_discard_need_network">Cần mạng để huỷ thay đổi này vì phải tải lại bản trên máy chủ</string>
@@ -1142,7 +1188,7 @@
     <string name="syn_item_line">%1$s · %2$s</string>
     <string name="syn_reason_archived">chuyến đi đã lưu trữ</string>
     <string name="syn_discard_confirm_title">Huỷ thay đổi này?</string>
-    <string name="syn_discard_confirm_body">%1$s chưa được gửi lên. Huỷ thì thay đổi này bị bỏ khỏi máy.</string>
+    <string name="syn_discard_confirm_body">%1$s chưa đồng bộ. Huỷ thì thay đổi này sẽ bị xoá khỏi máy.</string>
     <string name="syn_discard_confirm">Huỷ thay đổi</string>
     <string name="syn_discard_keep">Giữ lại</string>
     <string name="spo_err_no_cache_title">Chưa có số liệu %1$s trên máy</string>
@@ -1168,7 +1214,7 @@
     <string name="trd_err_load_server">Có lỗi khi tải chuyến đi. Thử lại sau ít phút.</string>
     <string name="inv_err_link">Chưa lấy được link mời</string>
     <string name="upd_err_store">Chưa mở được cửa hàng ứng dụng. Mở %1$s và tìm TripBunch để cập nhật.</string>
-    <string name="jsc_err_camera_busy">Camera đang được ứng dụng khác dùng. Đóng ứng dụng đó rồi thử lại, hoặc chọn ảnh, dán link.</string>
+    <string name="jsc_err_camera_busy">Ứng dụng khác đang dùng camera. Đóng ứng dụng đó rồi thử lại, hoặc chọn ảnh hay dán link.</string>
     <string name="jsc_link_clipboard_empty">Bộ nhớ tạm chưa có link. Sao chép link mời rồi bấm Dán.</string>
     <string name="jsc_err_torch">Không bật được đèn trên máy này</string>
     <string name="trf_date_sheet_value">%1$s, %2$s</string>
@@ -1192,4 +1238,25 @@
     <string name="auth_subtitle_upgrade">Giữ nguyên các chuyến đi bạn đã tạo khi dùng thử.</string>
     <string name="auth_perk_devices">Xem chuyến đi trên mọi thiết bị</string>
     <string name="auth_perk_keep_data">Giữ dữ liệu khi đổi máy hoặc cài lại app</string>
+    <string name="cht_closed">Trò chuyện nhóm đã đóng</string>
+    <string name="cht_err_load_title">Không tải được tin nhắn</string>
+    <string name="cht_err_load_more">Chưa tải được tin nhắn cũ hơn</string>
+    <string name="cht_loading_older">Đang tải tin cũ hơn</string>
+    <string name="cht_offline">Không có mạng. Tin nhắn sẽ tự gửi khi có mạng lại.</string>
+    <string name="tse_section_chat">Trò chuyện nhóm</string>
+    <string name="tse_chat_toggle">Cho phép cả nhóm nhắn tin</string>
+    <string name="tse_archive_chat_warning">Toàn bộ tin nhắn trong Trò chuyện nhóm sẽ bị xoá, không khôi phục được kể cả khi bỏ lưu trữ.</string>
+    <string name="tse_err_chat_toggle">Chưa đổi được cài đặt trò chuyện</string>
+    <string name="trl_section_favorites">Yêu thích</string>
+    <plurals name="trl_archive_row_sub">
+        <item quantity="one">%1$s chuyến · chỉ xem</item>
+        <item quantity="other">%1$s chuyến · chỉ xem</item>
+    </plurals>
+    <string name="arc_title">Đã lưu trữ</string>
+    <plurals name="arc_count">
+        <item quantity="one">%1$s chuyến đi</item>
+        <item quantity="other">%1$s chuyến đi</item>
+    </plurals>
+    <string name="arc_hint">Chỉ xem lại. Trưởng nhóm bỏ lưu trữ trong Cài đặt chuyến đi.</string>
+    <string name="arc_year">Năm %1$s</string>
 </resources>

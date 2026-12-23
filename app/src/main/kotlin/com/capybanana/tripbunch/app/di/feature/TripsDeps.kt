@@ -12,6 +12,7 @@ import com.capybanana.tripbunch.trip.domain.DeleteTripUseCase
 import com.capybanana.tripbunch.trip.domain.LeaveTripUseCase
 import com.capybanana.tripbunch.trip.domain.ObserveTripListUseCase
 import com.capybanana.tripbunch.trip.domain.ReopenTripUseCase
+import com.capybanana.tripbunch.trip.domain.SetTripChatUseCase
 import com.capybanana.tripbunch.trip.domain.SetTripFavoriteUseCase
 import com.capybanana.tripbunch.trip.domain.StartTripUseCase
 import com.capybanana.tripbunch.trip.domain.TransferOwnerUseCase
@@ -40,7 +41,9 @@ internal fun tripsDeps(data: AppData): TripsDeps = with(data) {
         leaveTrip = LeaveTripUseCase(tripRepository),
         transferOwner = TransferOwnerUseCase(tripRepository),
         updateFxRate = UpdateFxRateUseCase(tripRepository),
+        setTripChat = SetTripChatUseCase(tripRepository),
         observeTripMoney = observeTripMoney,
+        observeUnreadChat = chatRepository::observeHasUnread,
         connectivity = connectivity,
         clock = clock,
     )

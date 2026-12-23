@@ -3,6 +3,8 @@ package com.capybanana.tripbunch.feature.itinerary.wishlist.components
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,10 +62,11 @@ internal fun WishlistCard(
     onClick: () -> Unit,
     onVote: () -> Unit,
     modifier: Modifier = Modifier,
+    onVoters: () -> Unit = {},
     selected: Boolean = false,
     scheduledLabel: String? = null,
 ) {
-    val content: @Composable () -> Unit = { CardBody(place, mode, voters, votedByMe, canVote, onVote, selected, scheduledLabel) }
+    val content: @Composable () -> Unit = { CardBody(place, mode, voters, votedByMe, canVote, onVote, onVoters, selected, scheduledLabel) }
     // Selection mode: the round mark is decorative, the card announces its selected state.
     val semantic = if (mode == WishlistCardMode.SELECTING) modifier.semantics { this.selected = selected } else modifier
     if (selected) SelectedPanel(semantic, onClick = onClick) { content() } else Panel(semantic, onClick = onClick) { content() }
@@ -77,6 +80,7 @@ private fun CardBody(
     votedByMe: Boolean,
     canVote: Boolean,
     onVote: () -> Unit,
+    onVoters: () -> Unit,
     selected: Boolean,
     scheduledLabel: String?,
 ) {
@@ -119,7 +123,14 @@ private fun CardBody(
                 style = if (votedByMe) TripButtonStyle.Secondary else TripButtonStyle.Ghost,
                 size = TripButtonSize.Small,
             )
-            AvatarStack(voters)
+            // Avatars / "+n" → "Ai muốn đi" sheet with every name.
+            if (voters.isNotEmpty()) {
+                AvatarStack(
+                    voters,
+                    Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onVoters),
+                    contentDescription = stringResource(R.string.wsh_voters_title),
+                )
+            }
         }
         WishlistCardMode.SELECTING -> Unit
         WishlistCardMode.SCHEDULED -> Unit

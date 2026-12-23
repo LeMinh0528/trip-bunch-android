@@ -9,6 +9,8 @@ import com.capybanana.tripbunch.app.di.AppContainer
 import com.capybanana.tripbunch.core.sync.SyncEntity
 import com.capybanana.tripbunch.feature.auth.navigation.SignInDestination
 import com.capybanana.tripbunch.feature.auth.navigation.authGraph
+import com.capybanana.tripbunch.feature.chat.navigation.ChatDestination
+import com.capybanana.tripbunch.feature.chat.navigation.chatGraph
 import com.capybanana.tripbunch.feature.expense.navigation.BalanceBreakdownDestination
 import com.capybanana.tripbunch.feature.expense.navigation.ExpenseDetailDestination
 import com.capybanana.tripbunch.feature.expense.navigation.ExpenseFormDestination
@@ -31,6 +33,7 @@ import com.capybanana.tripbunch.feature.stats.navigation.statsGraph
 import com.capybanana.tripbunch.feature.sync.navigation.SyncStatusDestination
 import com.capybanana.tripbunch.feature.sync.navigation.syncGraph
 import com.capybanana.tripbunch.feature.trips.navigation.TripDetailDestination
+import com.capybanana.tripbunch.feature.trips.navigation.TripDetailResults
 import com.capybanana.tripbunch.feature.trips.navigation.TripDetailTabs
 import com.capybanana.tripbunch.feature.trips.navigation.TripFormDestination
 import com.capybanana.tripbunch.feature.trips.navigation.TripListDestination
@@ -77,6 +80,19 @@ internal fun NavGraphBuilder.appGraph(navController: NavHostController, c: AppCo
             onUpgradeAccount = { navController.navigate(SignInDestination(upgrade = true)) },
             onOpenHistory = { navController.navigate(HistoryDestination(it)) },
             onOpenSyncStatus = { navController.navigate(SyncStatusDestination(it)) },
+            onOpenChat = { navController.navigate(ChatDestination(it)) },
+        )
+        // SCR-019 over SCR-028: its results land on the trip detail entry below it (TripDetailResults).
+        fun closeChat(key: String, value: Any) {
+            navController.previousBackStackEntry?.savedStateHandle?.set(key, value)
+            navController.popBackStack()
+        }
+        chatGraph(
+            navController = navController,
+            deps = c.chatDeps,
+            onClosedByOwner = { closeChat(TripDetailResults.CHAT_CLOSED, true) },
+            onOpenMembers = { closeChat(TripDetailResults.SELECT_TAB, TripDetailTabs.MEMBERS) },
+            onOpenSyncStatus = { navController.navigate(SyncStatusDestination(it)) },
         )
         itineraryGraph(navController, c.itineraryDeps, onEditTripDates = { navController.navigate(TripFormDestination(it, editDates = true)) })
         expenseGraph(navController, c.expenseDeps)
@@ -109,8 +125,8 @@ internal fun NavGraphBuilder.appGraph(navController: NavHostController, c: AppCo
             when (entity) {
                 SyncEntity.EXPENSE -> navController.navigate(ExpenseFormDestination(tripId, expenseId = entityId))
                 SyncEntity.PLACE -> navController.navigate(PlaceFormDestination(tripId, placeId = entityId))
-                // Votes and favourites have no form: SCR-025 only offers "Huỷ" for them.
-                SyncEntity.PLACE_VOTE, SyncEntity.TRIP_FAVORITE -> Unit
+                // Votes and favourites have no form: SCR-025 only offers "Huỷ" for them; a chat message is resent there.
+                SyncEntity.PLACE_VOTE, SyncEntity.TRIP_FAVORITE, SyncEntity.CHAT_MESSAGE -> Unit
             }
         })
     }

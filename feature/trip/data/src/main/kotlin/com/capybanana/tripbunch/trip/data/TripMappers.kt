@@ -77,6 +77,7 @@ internal fun ApiTrip.toEntity(keep: TripEntity?) = TripEntity(
     archivedAt = archivedAt?.db(),
     deletedAt = deletedAt?.db(),
     version = version,
+    chatEnabled = chatEnabled,
 )
 
 internal fun ApiMember.toEntity() = TripMemberEntity(
@@ -121,6 +122,7 @@ internal fun TripEntity.toDomain(favoriteSync: SyncStatus, hasExpenses: Boolean)
     version = version,
     favoriteSyncStatus = favoriteSync,
     memberCount = memberCount,
+    chatEnabled = chatEnabled,
     memberPreview = memberPreview?.let { json ->
         Json.parseToJsonElement(json).jsonArray.map {
             val o = it.jsonObject

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(design): see values/strings_chat_gaps.xml -->
+<resources>
+    <string name="gap_cht_empty_body">Everyone in the trip can read it, even people who join later.</string>
+    <string name="gap_cht_rejected_view">View</string>
+    <string name="gap_syn_reason_chat_closed">group chat is closed</string>
+</resources>

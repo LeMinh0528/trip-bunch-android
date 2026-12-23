@@ -12,12 +12,14 @@ import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.sync.SyncEntity
 import com.capybanana.tripbunch.core.sync.SyncRepository
 import com.capybanana.tripbunch.designsystem.R
+import com.capybanana.tripbunch.feature.trips.common.tripChangedText
 import com.capybanana.tripbunch.settlement.domain.ObserveTripMoneyUseCase
 import com.capybanana.tripbunch.trip.domain.ArchiveTripUseCase
 import com.capybanana.tripbunch.trip.domain.DeleteTripUseCase
 import com.capybanana.tripbunch.trip.domain.EndTripUseCase
 import com.capybanana.tripbunch.trip.domain.LeaveTripUseCase
 import com.capybanana.tripbunch.trip.domain.ReopenTripUseCase
+import com.capybanana.tripbunch.trip.domain.SetTripChatUseCase
 import com.capybanana.tripbunch.trip.domain.StartTripUseCase
 import com.capybanana.tripbunch.trip.domain.TransferOwnerUseCase
 import com.capybanana.tripbunch.trip.domain.TripRepository
@@ -55,6 +57,7 @@ internal class TripSettingsViewModel(
     private val leaveTrip: LeaveTripUseCase,
     private val transferOwner: TransferOwnerUseCase,
     private val updateFxRate: UpdateFxRateUseCase,
+    private val setTripChat: SetTripChatUseCase,
     connectivity: Flow<Boolean>,
     private val clock: Clock,
 ) : ViewModel() {
@@ -80,7 +83,11 @@ internal class TripSettingsViewModel(
                 return@combine
             }
             loaded = true
-            _state.update { it.copy(isLoading = false, trip = trip, today = trip.today(clock), fxRates = fx, isOnline = online) }
+            _state.update {
+                // The switch keeps the value being sent until the trip row has it (no flicker back).
+                val pending = it.pendingChat?.takeIf { p -> p != trip.chatEnabled }
+                it.copy(isLoading = false, trip = trip, today = trip.today(clock), fxRates = fx, isOnline = online, pendingChat = pending)
+            }
         }.launchIn(viewModelScope)
         observeTripMoney(tripId).onEach { money ->
             _state.update {
@@ -109,10 +116,19 @@ internal class TripSettingsViewModel(
             TripSettingsIntent.End -> dialog(SettingsDialog.ConfirmEnd(s.pendingExpenseCount))
             TripSettingsIntent.ConfirmEnd -> act(R.string.ext_err_end, intent = intent) { endTrip(tripId) }
             TripSettingsIntent.Reopen -> act(R.string.tse_err_reopen, intent = intent) { reopenTrip(tripId) }
-            TripSettingsIntent.Archive ->
-                if (s.hasUnsettledBalance) dialog(SettingsDialog.ConfirmArchive) else onIntent(TripSettingsIntent.ConfirmArchive)
+            TripSettingsIntent.Archive -> dialog(SettingsDialog.ConfirmArchive(s.hasUnsettledBalance, trip?.chatEnabled == true))
             TripSettingsIntent.ConfirmArchive -> act(R.string.tse_err_archive, intent = intent) { archiveTrip(tripId) }
             TripSettingsIntent.Unarchive -> act(R.string.tse_err_unarchive, intent = intent) { unarchiveTrip(tripId) }
+            // Online only, no confirmation (TSE-14); failure → the switch shows the trip's value again.
+            is TripSettingsIntent.SetChat -> act(R.string.tse_err_chat_toggle, intent = intent) {
+                _state.update { it.copy(pendingChat = intent.enabled) }
+                try {
+                    setTripChat(tripId, intent.enabled)
+                } catch (e: Exception) {
+                    _state.update { it.copy(pendingChat = null) }
+                    throw e
+                }
+            }
             TripSettingsIntent.Delete -> dialog(SettingsDialog.ConfirmDelete)
             TripSettingsIntent.ConfirmDelete -> act(R.string.tse_err_delete, listOfNotNull(trip?.title), intent) {
                 deleteTrip(tripId)
@@ -210,7 +226,7 @@ internal class TripSettingsViewModel(
 
     private suspend fun handle(e: AppException, message: UiText, intent: TripSettingsIntent) {
         when (e.code) {
-            ErrorCode.INVALID_TRANSITION -> _effects.send(TripSettingsUiEffect.Rule(SettingsRule.TripChanged))
+            ErrorCode.INVALID_TRANSITION -> _effects.send(TripSettingsUiEffect.Rule(SettingsRule.TripChanged(e.tripChangedText(_state.value.trip?.status))))
             ErrorCode.FORBIDDEN_ROLE -> _effects.send(TripSettingsUiEffect.Rule(SettingsRule.NotOwner))
             ErrorCode.TRIP_LOCKED -> if (intent == TripSettingsIntent.Reopen) {
                 _effects.send(TripSettingsUiEffect.Rule(SettingsRule.ReopenArchived))

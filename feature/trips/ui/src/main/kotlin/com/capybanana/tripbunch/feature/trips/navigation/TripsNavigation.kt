@@ -5,6 +5,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.sync.SyncRepository
 import com.capybanana.tripbunch.settlement.domain.ObserveTripMoneyUseCase
 import com.capybanana.tripbunch.trip.domain.ArchiveTripUseCase
@@ -15,6 +16,7 @@ import com.capybanana.tripbunch.trip.domain.LeaveTripUseCase
 import com.capybanana.tripbunch.trip.domain.MemberRepository
 import com.capybanana.tripbunch.trip.domain.ObserveTripListUseCase
 import com.capybanana.tripbunch.trip.domain.ReopenTripUseCase
+import com.capybanana.tripbunch.trip.domain.SetTripChatUseCase
 import com.capybanana.tripbunch.trip.domain.SetTripFavoriteUseCase
 import com.capybanana.tripbunch.trip.domain.StartTripUseCase
 import com.capybanana.tripbunch.trip.domain.TransferOwnerUseCase
@@ -30,6 +32,7 @@ import kotlinx.serialization.Serializable
 import com.capybanana.tripbunch.feature.trips.calendar.TripCalendarRoute
 import com.capybanana.tripbunch.feature.trips.detail.TripDetailRoute
 import com.capybanana.tripbunch.feature.trips.form.TripFormRoute
+import com.capybanana.tripbunch.feature.trips.list.TripArchiveRoute
 import com.capybanana.tripbunch.feature.trips.list.TripListRoute
 import com.capybanana.tripbunch.feature.trips.qr.TripQrRoute
 import com.capybanana.tripbunch.feature.trips.settings.TripSettingsRoute
@@ -37,6 +40,9 @@ import com.capybanana.tripbunch.feature.trips.settings.TripSettingsRoute
 @Serializable data object TripListDestination
 
 @Serializable data object TripCalendarDestination
+
+/** SCR-003a Đã lưu trữ (child of the list). */
+@Serializable data object TripArchiveDestination
 
 /** [editDates]: open the date sheet right away ("Đặt ngày đi" from the day picker). */
 @Serializable data class TripFormDestination(val tripId: String? = null, val editDates: Boolean = false)
@@ -46,6 +52,21 @@ import com.capybanana.tripbunch.feature.trips.settings.TripSettingsRoute
 @Serializable data class TripSettingsDestination(val tripId: String)
 
 @Serializable data class TripQrDestination(val tripId: String)
+
+/** Keys SCR-019 sets on the SCR-028 back stack entry as it closes (wired in :app). */
+object TripDetailResults {
+    /** true: chat was shut by the Owner while open → snackbar `cht_closed`. */
+    const val CHAT_CLOSED = "chat_closed"
+
+    /** A [TripDetailTabs] value to switch to (header member block → Members tab). */
+    const val SELECT_TAB = "select_tab"
+}
+
+/** Keys other screens set on the SCR-003 back stack entry before returning to it. */
+object TripListResults {
+    /** Title of a trip I was removed from (or that was deleted) while it was open → snackbar `trd_removed`. */
+    const val REMOVED_FROM_TRIP = "removed_from_trip"
+}
 
 object TripDetailTabs {
     const val ITINERARY = 0
@@ -74,7 +95,10 @@ class TripsDeps(
     val leaveTrip: LeaveTripUseCase,
     val transferOwner: TransferOwnerUseCase,
     val updateFxRate: UpdateFxRateUseCase,
+    val setTripChat: SetTripChatUseCase,
     val observeTripMoney: ObserveTripMoneyUseCase,
+    /** Chat red dot of a trip (chat feature, wired in :app). */
+    val observeUnreadChat: (TripId) -> Flow<Boolean>,
     val connectivity: Flow<Boolean>,
     val clock: Clock,
 )
@@ -95,8 +119,9 @@ fun NavGraphBuilder.tripsGraph(
     onUpgradeAccount: () -> Unit,
     onOpenHistory: (tripId: String) -> Unit,
     onOpenSyncStatus: (tripId: String?) -> Unit,
+    onOpenChat: (tripId: String) -> Unit,
 ) {
-    composable<TripListDestination> {
+    composable<TripListDestination> { entry ->
         TripListRoute(
             deps = deps,
             onOpenTrip = { navController.navigate(TripDetailDestination(it.value)) },
@@ -104,7 +129,9 @@ fun NavGraphBuilder.tripsGraph(
             onJoinScan = onOpenJoinScan,
             onJoinLink = onOpenJoinLink,
             onOpenCalendar = { navController.navigate(TripCalendarDestination) },
+            onOpenArchive = { navController.navigate(TripArchiveDestination) },
             onUpgradeAccount = onUpgradeAccount,
+            results = entry.savedStateHandle,
         )
     }
     composable<TripCalendarDestination> {
@@ -113,6 +140,14 @@ fun NavGraphBuilder.tripsGraph(
             onOpenTrip = { navController.navigate(TripDetailDestination(it.value)) },
             onCreateTrip = { navController.navigate(TripFormDestination()) },
             onBack = { navController.popBackStack() },
+        )
+    }
+    composable<TripArchiveDestination> {
+        TripArchiveRoute(
+            deps = deps,
+            onOpenTrip = { navController.navigate(TripDetailDestination(it.value)) },
+            // Targeted pop: the auto-back (archive emptied) must never pop the list if the user already left.
+            onBack = { navController.popBackStack<TripArchiveDestination>(inclusive = true) },
         )
     }
     composable<TripFormDestination> { entry ->
@@ -140,11 +175,20 @@ fun NavGraphBuilder.tripsGraph(
                 }
             },
             onBack = { navController.popBackStack() },
+            onRemoved = { title ->
+                if (navController.popBackStack<TripListDestination>(inclusive = false)) {
+                    navController.currentBackStackEntry?.savedStateHandle?.set(TripListResults.REMOVED_FROM_TRIP, title)
+                } else {
+                    navController.popBackStack()
+                }
+            },
             onEdit = { navController.navigate(TripFormDestination(destination.tripId)) },
             onOpenHistory = { onOpenHistory(destination.tripId) },
             onOpenSettings = { navController.navigate(TripSettingsDestination(destination.tripId)) },
             onOpenSyncStatus = { onOpenSyncStatus(destination.tripId) },
             onOpenQr = { navController.navigate(TripQrDestination(destination.tripId)) },
+            onOpenChat = { onOpenChat(destination.tripId) },
+            results = entry.savedStateHandle,
         )
     }
     composable<TripSettingsDestination> { entry ->

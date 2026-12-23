@@ -13,13 +13,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import com.capybanana.tripbunch.core.model.Money
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.BarChart
 import com.capybanana.tripbunch.designsystem.component.BarEntry
 import com.capybanana.tripbunch.designsystem.component.BlockError
+import com.capybanana.tripbunch.designsystem.component.AvatarSize
 import com.capybanana.tripbunch.designsystem.component.KeyValueRow
 import com.capybanana.tripbunch.designsystem.component.LoadingState
+import com.capybanana.tripbunch.designsystem.component.MemberAvatar
 import com.capybanana.tripbunch.designsystem.component.Meter
 import com.capybanana.tripbunch.designsystem.component.MoneyText
 import com.capybanana.tripbunch.designsystem.component.OfflineNote
@@ -84,18 +87,8 @@ private fun StatsBreakdown(stats: ExpenseStats, daily: DailySpending?, selectedD
     Column(verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
         if (stats.byCategory.isNotEmpty()) {
             SectionHeader(stringResource(R.string.sta_by_category))
-            Panel {
-                Column(verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md)) {
-                    stats.byCategory.forEach {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(stringResource(it.category.labelRes()), style = TripTheme.typography.bodyMedium, color = TripTheme.colors.onSurface, modifier = Modifier.weight(1f))
-                                Text(it.amount.format() + SEP + "${it.percent}%", style = TripTheme.typography.moneySmall, color = TripTheme.colors.onSurfaceVariant)
-                            }
-                            Meter(it.percent.toLong(), 100)
-                        }
-                    }
-                }
+            ShareCard {
+                stats.byCategory.forEach { ShareRow(stringResource(it.category.labelRes()), it.amount, it.percent) }
             }
         }
         if (daily != null) {
@@ -103,16 +96,45 @@ private fun StatsBreakdown(stats: ExpenseStats, daily: DailySpending?, selectedD
             DayCard(daily, selectedDay, onSelectDay)
         }
         if (stats.byMember.isNotEmpty()) {
+            // Same rows as Theo danh mục with the member's avatar, highest first; any group size (the card grows).
             SectionHeader(stringResource(R.string.sta_by_member))
-            Panel {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    stats.byMember.forEach { m ->
-                        KeyValueRow(m.displayName) { MoneyText(m.amount, style = TripTheme.typography.moneySmall) }
-                    }
+            val members = stats.byMember.sortedByDescending { it.amount.amount }
+            val percents = wholePercents(members.map { it.amount.amount })
+            ShareCard {
+                members.forEachIndexed { i, m ->
+                    ShareRow(m.displayName, m.amount, percents[i]) { MemberAvatar(m.displayName, m.memberId.value, size = AvatarSize.Small) }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ShareCard(content: @Composable () -> Unit) {
+    Panel { Column(verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md)) { content() } }
+}
+
+/** One breakdown line: [leading], name, "amount · n%" muted, then the proportion bar. */
+@Composable
+private fun ShareRow(name: String, amount: Money, percent: Int, leading: (@Composable () -> Unit)? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
+            leading?.invoke()
+            Text(name, style = TripTheme.typography.bodyMedium, color = TripTheme.colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(amount.format() + SEP + "$percent%", style = TripTheme.typography.moneySmall, color = TripTheme.colors.onSurfaceVariant)
+        }
+        Meter(percent.toLong(), 100)
+    }
+}
+
+/** Shares of [amounts] as whole percents that add up to exactly 100 (largest remainder); all zero → zeros. */
+private fun wholePercents(amounts: List<Long>): List<Int> {
+    val total = amounts.sum()
+    if (total <= 0L) return amounts.map { 0 }
+    val exact = amounts.map { it * 100.0 / total }
+    val floors = exact.map { it.toInt() }.toMutableList()
+    exact.indices.sortedByDescending { exact[it] - floors[it] }.take(100 - floors.sum()).forEach { floors[it]++ }
+    return floors
 }
 
 /**

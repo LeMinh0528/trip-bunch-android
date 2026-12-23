@@ -140,6 +140,7 @@ internal class TripFormViewModel(
                 save(datesConfirmed = true)
             }
             TripFormIntent.CancelDateChange -> _state.update { it.copy(dateChange = null) }
+            TripFormIntent.DismissMoved -> send(TripFormUiEffect.Close)
             TripFormIntent.Close -> if (isDirty && !_state.value.readOnly) _state.update { it.copy(showDiscard = true) } else send(TripFormUiEffect.Close)
             TripFormIntent.KeepEditing -> _state.update { it.copy(showDiscard = false) }
             TripFormIntent.Discard -> {
@@ -182,7 +183,8 @@ internal class TripFormViewModel(
                     val trip = createTrip(s.draft())
                     _effects.send(TripFormUiEffect.Created(trip.id))
                 } else {
-                    _effects.send(TripFormUiEffect.Saved(updateTrip(tripId, s.draft())))
+                    val moved = updateTrip(tripId, s.draft())
+                    if (moved.isEmpty()) _effects.send(TripFormUiEffect.Close) else _state.update { it.copy(movedToWishlist = moved) }
                 }
             } catch (e: CancellationException) {
                 throw e

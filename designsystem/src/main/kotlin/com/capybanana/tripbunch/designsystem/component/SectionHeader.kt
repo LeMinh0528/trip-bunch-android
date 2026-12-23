@@ -10,13 +10,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 
 /**
- * Group heading above a list / card (wireframe `.k`: Title Small, primary, 8dp above, nothing below — the parent's
- * 8dp gap separates it from the card) ("Từng người", "Cách chia"), with an optional right side.
+ * Group heading above a list / card (design-01 `.k`: ink 16/22 bold −0.01em, 8dp above, nothing below — the
+ * parent's 8dp gap separates it from the card) ("Từng người", "Cách chia"), with an optional right side.
  */
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: (@Composable RowScope.() -> Unit)? = null) {
@@ -26,18 +28,18 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: (@Comp
     ) {
         Text(
             text = title,
-            style = TripTheme.typography.titleSmall,
-            color = TripTheme.colors.primary,
+            style = TripTheme.typography.titleMonth.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.01).em),
+            color = TripTheme.colors.onSurface,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
         trailing?.invoke(this)
     }
 }
 
-/** Right side of [SectionHeader] ("Còn lại", "2 chuyến"): wireframe draws it as a second `.k` (Title Small, primary). */
+/** Right side of [SectionHeader] ("Còn lại", "2 chuyến"): design-01 second `.k` = Label Small, on-surface-variant. */
 @Composable
 fun SectionHeaderValue(text: String) {
-    Text(text, style = TripTheme.typography.titleSmall, color = TripTheme.colors.primary)
+    Text(text, style = TripTheme.typography.labelSmall, color = TripTheme.colors.onSurfaceVariant)
 }
 
 @TripPreviews

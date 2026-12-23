@@ -34,6 +34,7 @@ import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.designsystem.theme.labelRes
 import com.capybanana.tripbunch.designsystem.theme.tripShadow
 import com.capybanana.tripbunch.feature.itinerary.common.joinDot
+import com.capybanana.tripbunch.feature.itinerary.common.minuteToTime
 import com.capybanana.tripbunch.feature.itinerary.wishlist.WishlistIntent
 import com.capybanana.tripbunch.feature.itinerary.wishlist.WishlistSheet
 import com.capybanana.tripbunch.feature.itinerary.wishlist.WishlistUiState
@@ -61,7 +62,13 @@ internal fun WishlistList(state: WishlistUiState, onIntent: (WishlistIntent) -> 
     ) {
         if (!selecting) item(key = "filters") { WishlistFilters(state, onIntent) }
         if (filteredEmpty) {
-            item(key = "filtered-empty") { EmptyState(illustration = R.drawable.illo_empty_favorites, title = stringResource(R.string.wsh_filter_empty)) }
+            item(key = "filtered-empty") {
+                EmptyState(
+                    illustration = R.drawable.illo_empty_favorites,
+                    title = stringResource(R.string.wsh_filter_empty),
+                    body = stringResource(R.string.wsh_filter_empty_body),
+                )
+            }
             return@LazyColumn
         }
         item(key = "pending-header") { SectionHeader(stringResource(R.string.wsh_section_pending)) }
@@ -75,6 +82,7 @@ internal fun WishlistList(state: WishlistUiState, onIntent: (WishlistIntent) -> 
                 selected = place.id in state.selected,
                 onClick = { onIntent(WishlistIntent.OpenPlace(place)) },
                 onVote = { onIntent(WishlistIntent.ToggleVote(place)) },
+                onVoters = { onIntent(WishlistIntent.OpenVoters(place)) },
             )
         }
         if (wishlist.scheduled.isNotEmpty()) {
@@ -149,8 +157,14 @@ internal fun SelectionBar(state: WishlistUiState, onMove: () -> Unit) {
             .navigationBarsPadding()
             .padding(start = TripTheme.spacing.lg, end = TripTheme.spacing.lg, top = TripTheme.spacing.md, bottom = TripTheme.spacing.md),
     ) {
+        val target = state.target
+        val targetDay = target?.let { t -> state.wishlist?.days?.firstOrNull { it.id == t.dayId } }
         TripButton(
-            text = pluralStringResource(R.plurals.wsh_move, state.selected.size, state.selected.size),
+            text = if (target != null && targetDay != null) {
+                stringResource(R.string.wsh_move_to_slot, minuteToTime(target.startMinute).formatTime(), targetDay.index)
+            } else {
+                pluralStringResource(R.plurals.wsh_move, state.selected.size, state.selected.size)
+            },
             onClick = onMove,
             enabled = state.selected.isNotEmpty(),
             loading = state.isMoving,

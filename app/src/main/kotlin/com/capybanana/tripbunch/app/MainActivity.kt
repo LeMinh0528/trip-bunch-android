@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.capybanana.tripbunch.core.model.ThemePreference
 import com.capybanana.tripbunch.app.navigation.TripBunchApp
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,7 @@ class MainActivity : AppCompatActivity() {
     private val pendingInvite = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) readInvite(intent)

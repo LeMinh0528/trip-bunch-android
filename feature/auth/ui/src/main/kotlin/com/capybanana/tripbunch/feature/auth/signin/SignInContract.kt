@@ -24,6 +24,8 @@ internal sealed interface SignInUiEffect {
     data object RequestGoogleToken : SignInUiEffect
     data object Done : SignInUiEffect
     data object OpenGuest : SignInUiEffect
+    /** Google tapped with no connection (FR-08, 2026-12-23): info snackbar, the button itself is never disabled. */
+    data object ShowOffline : SignInUiEffect
 
     /** E3 above the Google button (09-errors SCR-002): title by [upgrade], reason by [failure], "Thử lại" = tap Google again. */
     data class ShowError(val upgrade: Boolean, val failure: AuthFailure) : SignInUiEffect

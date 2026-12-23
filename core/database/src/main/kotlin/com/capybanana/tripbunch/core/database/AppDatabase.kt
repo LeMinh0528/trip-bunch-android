@@ -22,10 +22,11 @@ import androidx.room.withTransaction
         ExpenseSplitEntity::class,
         SettlementEntity::class,
         HistoryEntryEntity::class,
+        ChatMessageEntity::class,
     ],
-    // 2: itinerary, 3: expense, 4: settlements + history_page. Destructive migration resets every sync cursor, so new
-    // entities get pulled in full.
-    version = 4,
+    // 2: itinerary, 3: expense, 4: settlements + history_page, 5: trips.chat_enabled + chat_messages. Destructive
+    // migration resets every sync cursor, so new entities get pulled in full.
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -36,6 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun expenses(): ExpenseDao
     abstract fun settlements(): SettlementDao
     abstract fun history(): HistoryDao
+    abstract fun chat(): ChatDao
 
     /** One SQLite transaction: domain rows + outbox / cursor together (CODING_RULES §8.1). */
     suspend fun <R> transaction(block: suspend () -> R): R = withTransaction(block)

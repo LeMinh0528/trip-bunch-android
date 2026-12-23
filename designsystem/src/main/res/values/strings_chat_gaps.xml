@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(design): copy gaps of :feature:chat:ui / :feature:sync:ui (SCR-019, SCR-025). Missing from localization.json.
+     Move them into localization.json, regenerate strings.xml, then delete this file. -->
+<resources>
+    <string name="gap_cht_empty_body">Mọi người trong chuyến đi đều đọc được, kể cả người vào sau.</string>
+    <string name="gap_cht_rejected_view">Xem</string>
+    <string name="gap_syn_reason_chat_closed">trò chuyện nhóm đã đóng</string>
+</resources>

@@ -7,6 +7,7 @@ import com.capybanana.tripbunch.core.network.Network
 import com.capybanana.tripbunch.core.sync.Realtime
 import com.capybanana.tripbunch.core.sync.SyncEngine
 import com.capybanana.tripbunch.core.sync.syncRepository
+import com.capybanana.tripbunch.chat.data.chatRepository
 import com.capybanana.tripbunch.expense.data.expenseRepository
 import com.capybanana.tripbunch.expense.domain.PreviewSplitUseCase
 import com.capybanana.tripbunch.trip.domain.ObserveTripMembersUseCase
@@ -52,6 +53,7 @@ internal class AppData(context: Context, scope: CoroutineScope, val environment:
     val expenseRepository = expenseRepository(network, database, syncEngine, clock)
     val settlementRepository = settlementRepository(network, database, syncEngine)
     val historyRepository = historyRepository(network, database)
+    val chatRepository = chatRepository(context, network, database, syncEngine, clock)
     val syncRepository = syncRepository(syncEngine)
     /** `/v1/ws` while foreground + signed in (FR-SYNC-07); :app reports the foreground state. */
     val realtime = Realtime(database, network, syncEngine, scope)

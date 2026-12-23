@@ -44,8 +44,13 @@ data class Trip(
     val memberCount: Int = 0,
     /** `Trip.member_preview[]`: ≤ 3 active members, Owner first then `joined_at` (SCR-003 FR-16). */
     val memberPreview: List<MemberPreview> = emptyList(),
+    /** Owner's group chat switch (FR-CHAT-13), default off. */
+    val chatEnabled: Boolean = false,
 ) {
     val isArchived: Boolean get() = archivedAt != null
+
+    /** Chat room open: SCR-028 shows the chat FAB, SCR-019 stays open (CHAT.md R2). */
+    val isChatOpen: Boolean get() = chatEnabled && !isArchived
     val isOwner: Boolean get() = myRole == MemberRole.OWNER
     val lockState: LockState get() = LockState.of(status, isArchived)
 

@@ -41,7 +41,6 @@ import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.feature.trips.common.dateText
 import com.capybanana.tripbunch.feature.trips.common.findActivity
-import com.capybanana.tripbunch.feature.trips.common.shareText
 import com.capybanana.tripbunch.feature.trips.detail.components.PreviewData
 
 @Composable
@@ -52,9 +51,7 @@ internal fun TripQrRoute(destination: TripQrDestination, deps: TripsDeps, onClos
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                // TODO(setup): share a PNG (QR + trip name) through a FileProvider; the link text is shared meanwhile.
-                is TripQrUiEffect.Share ->
-                    context.shareText(context.getString(R.string.inv_message, effect.tripTitle, effect.url), context.getString(R.string.inv_share_qr_image))
+                is TripQrUiEffect.Share -> context.shareQrImage(effect.url, effect.tripTitle, context.getString(R.string.inv_share_qr_image))
                 TripQrUiEffect.Close -> onClose()
             }
         }

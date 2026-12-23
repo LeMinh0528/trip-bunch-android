@@ -67,7 +67,7 @@ fun ExpenseRow(
                     title,
                     style = TripTheme.typography.bodyMedium,
                     color = TripTheme.colors.onSurface,
-                    maxLines = 1,
+                    maxLines = TripTheme.nameMaxLines,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )

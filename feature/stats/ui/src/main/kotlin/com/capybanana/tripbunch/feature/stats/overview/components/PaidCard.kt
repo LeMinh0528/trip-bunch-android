@@ -84,9 +84,17 @@ internal fun PaidCard(
             selectedIndex = selectedBar,
             onSelect = onBarSelected,
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md)) {
-            SplitFigure(TripIcons.Scale, stringResource(R.string.spo_my_share), spending.myShare, Modifier.weight(1f))
-            SplitFigure(TripIcons.Users, stringResource(R.string.spo_trip_total), spending.tripTotal, Modifier.weight(1f))
+        // 200% font: the two figures stack (wireframe 11).
+        if (TripTheme.isLargeFont) {
+            Column(verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md)) {
+                SplitFigure(TripIcons.Scale, stringResource(R.string.spo_my_share), spending.myShare, Modifier)
+                SplitFigure(TripIcons.Users, stringResource(R.string.spo_trip_total), spending.tripTotal, Modifier)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md)) {
+                SplitFigure(TripIcons.Scale, stringResource(R.string.spo_my_share), spending.myShare, Modifier.weight(1f))
+                SplitFigure(TripIcons.Users, stringResource(R.string.spo_trip_total), spending.tripTotal, Modifier.weight(1f))
+            }
         }
     }
 }

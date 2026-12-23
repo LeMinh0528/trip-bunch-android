@@ -48,7 +48,8 @@ import kotlinx.datetime.LocalDate
 
 /**
  * Month card: ‹ "Tháng 12/2026" ›, weekday header, weeks with trip bars (first segment carries icon + title).
- * ponytail: no swipe between months and no dots-only mode at 200% font; buttons cover navigation.
+ * 200% font: each day only shows a colour dot per trip under its number (SRS SCR-027), no bars.
+ * ponytail: no swipe between months; buttons cover navigation.
  */
 @Composable
 internal fun MonthGrid(
@@ -109,11 +110,12 @@ internal fun MonthGrid(
 private fun WeekRow(week: CalendarWeek, month: LocalDate, today: LocalDate, selected: LocalDate?, onSelect: (LocalDate) -> Unit) {
     // `.mcal .wk`: line on top, ≥ 58dp, 4 / 6 padding, 3dp between rows.
     HorizontalDivider(color = TripTheme.colors.outlineVariant)
+    val dotsOnly = TripTheme.isLargeFont
     Column(Modifier.fillMaxWidth().heightIn(min = TripComponents.MonthCalendar.weekMin).padding(top = 4.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(Modifier.fillMaxWidth()) {
-            week.days.forEachIndexed { col, day -> DayCell(day, col, week, month, today, day == selected, onSelect, Modifier.weight(1f)) }
+            week.days.forEachIndexed { col, day -> DayCell(day, col, week, month, today, day == selected, onSelect, dotsOnly, Modifier.weight(1f)) }
         }
-        for (bars in week.lanes) {
+        if (!dotsOnly) for (bars in week.lanes) {
             if (bars.isEmpty()) continue
             Row(Modifier.fillMaxWidth().height(TripComponents.MonthCalendar.bar + 2.dp).clearAndSetSemantics { }) {
                 var col = 0
@@ -142,6 +144,7 @@ private fun DayCell(
     today: LocalDate,
     isSelected: Boolean,
     onSelect: (LocalDate) -> Unit,
+    dotsOnly: Boolean,
     modifier: Modifier,
 ) {
     val colors = TripTheme.colors
@@ -164,9 +167,17 @@ private fun DayCell(
                 color = when {
                     isToday -> colors.onPrimary
                     inMonth -> colors.onSurface
-                    else -> colors.onSurfaceVariant.copy(alpha = TripComponents.MonthCalendar.outsideAlpha)
+                    else -> colors.onSurfaceVariant // AA: the old 60% alpha was ~2.7:1
                 },
             )
+        }
+        if (dotsOnly) {
+            Row(Modifier.padding(top = 2.dp).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                week.bars.filter { col in it.startCol..it.endCol }.sortedBy { it.lane }.forEach { bar ->
+                    val color = if (bar.isPast) colors.onSurfaceVariant else bar.trip.color.calendarBarColors().second
+                    Box(Modifier.size(DOT).clip(CircleShape).background(color))
+                }
+            }
         }
         week.moreByCol[col]?.let {
             Text(stringResource(R.string.cal_more, it), style = TripTheme.typography.labelSmall, color = colors.onSurfaceVariant)
@@ -210,6 +221,9 @@ private fun TripBarSegment(bar: CalendarBar, modifier: Modifier) {
 }
 
 private const val WEEKEND_FROM = 5
+
+/** TODO(design): no token for the 200% day dot. */
+private val DOT = 6.dp
 
 @TripPreviews
 @Composable

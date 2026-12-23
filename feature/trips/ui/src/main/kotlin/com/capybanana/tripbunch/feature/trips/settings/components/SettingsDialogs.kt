@@ -8,7 +8,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.capybanana.tripbunch.designsystem.R
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import com.capybanana.tripbunch.designsystem.component.BannerTone
 import com.capybanana.tripbunch.designsystem.component.ConfirmDialog
+import com.capybanana.tripbunch.designsystem.component.StateAction
+import com.capybanana.tripbunch.designsystem.component.TripBanner
+import com.capybanana.tripbunch.designsystem.component.TripDialog
+import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.designsystem.component.IconTileTone
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarKind
 import com.capybanana.tripbunch.designsystem.component.TypeToConfirmDialog
@@ -38,14 +45,21 @@ internal fun SettingsDialogs(dialog: SettingsDialog, tripTitle: String, onIntent
             icon = TripIcons.Flag,
             iconTone = IconTileTone.Neutral, // wireframe `.dic.brand`
         )
-        SettingsDialog.ConfirmArchive -> ConfirmDialog(
-            title = stringResource(R.string.tse_archive),
-            text = stringResource(R.string.tse_archive_balance_warning),
-            confirmText = stringResource(R.string.tse_archive),
-            onConfirm = { onIntent(TripSettingsIntent.ConfirmArchive) },
-            onDismiss = dismiss,
+        // 07-chat "Lưu trữ khi chat đang bật": fixed question + body, each warning as an amber banner inside.
+        is SettingsDialog.ConfirmArchive -> TripDialog(
+            title = stringResource(R.string.gap_tse_archive_confirm_title),
+            text = stringResource(R.string.gap_tse_archive_confirm_body),
             icon = TripIcons.Archive,
-        )
+            iconTone = IconTileTone.Warning,
+            onDismiss = dismiss,
+            confirm = StateAction(stringResource(R.string.gap_tse_archive_confirm), { onIntent(TripSettingsIntent.ConfirmArchive) }),
+            dismiss = StateAction(stringResource(R.string.action_cancel), dismiss),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
+                if (dialog.balance) TripBanner(stringResource(R.string.tse_archive_balance_warning), tone = BannerTone.Warning)
+                if (dialog.chat) TripBanner(stringResource(R.string.tse_archive_chat_warning), tone = BannerTone.Warning)
+            }
+        }
         SettingsDialog.ConfirmDelete -> TypeToConfirmDialog(
             title = stringResource(R.string.tse_delete),
             text = stringResource(R.string.tse_delete_type_title),
@@ -92,7 +106,7 @@ internal suspend fun SnackbarHostState.showSettingsRule(rule: SettingsRule, trip
             R.string.tse_view_my_balance,
             TripSettingsIntent.ViewMyBalance,
         )
-        SettingsRule.TripChanged -> show(UiText(R.string.err_trip_changed_title), UiText(R.string.err_trip_changed_unknown), TripIcons.Sync)
+        is SettingsRule.TripChanged -> show(UiText(R.string.err_trip_changed_title), rule.body, TripIcons.Sync)
         SettingsRule.NotOwner -> show(UiText(R.string.err_not_owner_title), UiText(R.string.err_not_owner_body), TripIcons.UserX)
         SettingsRule.ReopenArchived ->
             show(UiText(R.string.tse_err_reopen), UiText(R.string.tse_err_reopen_archived), TripIcons.Lock, R.string.tse_unarchive, TripSettingsIntent.Unarchive)

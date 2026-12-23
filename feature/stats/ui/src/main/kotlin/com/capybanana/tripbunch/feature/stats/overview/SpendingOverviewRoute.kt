@@ -95,6 +95,7 @@ internal fun SpendingOverviewScreen(
     TripScaffold(
         modifier = Modifier.rootHeaderBackground(),
         containerColor = Color.Transparent,
+        contentTopLine = false,
         // Root tab: content runs under the floating navigation bar, which owns the bottom inset.
         snackbarHost = { TripSnackbarHost(snackbar, Modifier.padding(bottom = navBarClearance())) },
         topBar = { StatsHeader(state, onIntent) },

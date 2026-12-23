@@ -148,7 +148,7 @@ internal fun MembersScreen(
             modifier = Modifier.alpha(if (state.isArchived) DISABLED_ALPHA else 1f),
         )
         // Owner online with requests: one entry card (2026-11-25); offline / none → nothing (FR-SYNC-07).
-        if (state.isOwner && requests.isNotEmpty()) PendingEntryCard(requests, onClick = { onIntent(MembersIntent.OpenPending) })
+        if (state.isOwner && state.isOnline && requests.isNotEmpty()) PendingEntryCard(requests, onClick = { onIntent(MembersIntent.OpenPending) })
         MembersSection(state, onIntent)
         if (state.isAlone) AloneInvite(enabled = state.canWrite, onAdd = { onIntent(MembersIntent.AddPlaceholder) })
     }
@@ -156,6 +156,7 @@ internal fun MembersScreen(
         PendingSheet(
             requests = requests,
             enabled = state.canWrite,
+            isOnline = state.isOnline,
             busyIds = state.busyRequestIds,
             snackbar = snackbar,
             onApprove = { onIntent(MembersIntent.Approve(it)) },

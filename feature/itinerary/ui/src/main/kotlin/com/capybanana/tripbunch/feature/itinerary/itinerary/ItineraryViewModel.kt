@@ -76,9 +76,13 @@ internal class ItineraryViewModel(
             is ItineraryIntent.OpenDayFromOverview ->
                 local.update { it.copy(viewMode = ItineraryViewMode.DAY, selectedDayIndex = intent.index, sheet = null) }
             is ItineraryIntent.OpenDaySheet -> showSheet(ItinerarySheet.Day(intent.index))
-            ItineraryIntent.OpenWishlist -> {
+            is ItineraryIntent.OpenWishlist -> {
                 dismiss()
-                send(ItineraryUiEffect.OpenWishlist)
+                send(ItineraryUiEffect.OpenWishlist(intent.slot?.dayId, intent.slot?.startMinute))
+            }
+            is ItineraryIntent.ShowDay -> {
+                val index = state.value.itinerary?.days?.indexOfFirst { it.day.id == intent.dayId } ?: -1
+                if (index >= 0) onIntent(ItineraryIntent.OpenDayFromOverview(index))
             }
             is ItineraryIntent.OpenPlace -> {
                 dismiss()
@@ -92,7 +96,8 @@ internal class ItineraryViewModel(
                 )
             }
             is ItineraryIntent.AddPlace -> {
-                dismiss()
+                // The day sheet stays: back from SCR-007 the new item shows in it (wireframe).
+                if (local.value.sheet !is ItinerarySheet.Day) dismiss()
                 send(ItineraryUiEffect.AddPlace(intent.dayId, intent.startMinute))
             }
             is ItineraryIntent.OpenBudget -> showSheet(ItinerarySheet.Budget(intent.dayId))

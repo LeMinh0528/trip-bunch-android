@@ -1,6 +1,7 @@
 package com.capybanana.tripbunch.feature.trips.form
 
 import com.capybanana.tripbunch.feature.trips.form.components.DateChangeDialog
+import com.capybanana.tripbunch.feature.trips.form.components.MovedToWishlistDialog
 import com.capybanana.tripbunch.feature.trips.form.components.FormSheets
 import com.capybanana.tripbunch.feature.trips.navigation.TripFormDestination
 import com.capybanana.tripbunch.feature.trips.common.deviceWeekStart
@@ -78,8 +79,7 @@ internal fun TripFormRoute(destination: TripFormDestination, deps: TripsDeps, on
         viewModel.effects.collect { effect ->
             when (effect) {
                 is TripFormUiEffect.Created -> onCreated(effect.tripId)
-                // TODO(design): list places moved back to the Wishlist (`trf_moved_to_wishlist`) once the copy exists.
-                is TripFormUiEffect.Saved, TripFormUiEffect.Close -> onClose()
+                TripFormUiEffect.Close -> onClose()
                 is TripFormUiEffect.Error -> snackbar.showActionMessage(effect.message.resolve(context, locale))
                 TripFormUiEffect.BaseCurrencyLocked -> snackbar.showActionMessage(context.getString(R.string.trf_err_base_currency_locked))
             }
@@ -162,6 +162,7 @@ internal fun TripFormScreen(state: TripFormUiState, onIntent: (TripFormIntent) -
         )
     }
     state.dateChange?.let { DateChangeDialog(it, onIntent) }
+    if (state.movedToWishlist.isNotEmpty()) MovedToWishlistDialog(state.movedToWishlist, onIntent)
 }
 
 @Composable

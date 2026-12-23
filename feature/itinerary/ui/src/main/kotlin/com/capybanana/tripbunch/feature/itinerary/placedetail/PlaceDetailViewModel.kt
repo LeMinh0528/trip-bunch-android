@@ -91,7 +91,10 @@ internal class PlaceDetailViewModel(
                 write { toggleVote(place, me) }
             }
             // Keeps its start: a timed Wishlist item lands on the day's timeline at that time (SCR-006).
-            is PlaceDetailIntent.MoveTo -> write { movePlaces(listOf(placeId), intent.dayId, current.place?.plannedStart) }
+            is PlaceDetailIntent.MoveTo -> write {
+                movePlaces(listOf(placeId), intent.dayId, current.place?.plannedStart)
+                current.days.firstOrNull { it.id == intent.dayId }?.let { send(PlaceDetailUiEffect.Moved(it.id, it.index)) }
+            }
             PlaceDetailIntent.SetTripDates -> send(PlaceDetailUiEffect.EditTripDates)
             PlaceDetailIntent.OpenMap -> current.place?.address?.let { send(PlaceDetailUiEffect.OpenMap(it)) }
             PlaceDetailIntent.OpenUrl -> current.place?.url?.let { send(PlaceDetailUiEffect.OpenUrl(it)) }

@@ -9,6 +9,7 @@ import com.capybanana.tripbunch.core.network.generated.models.JoinRequestStatus
 import com.capybanana.tripbunch.core.network.generated.models.MemberUpdate
 import com.capybanana.tripbunch.core.network.generated.models.PlaceholderCreate
 import com.capybanana.tripbunch.core.network.generated.models.PlaceholderMerge
+import com.capybanana.tripbunch.core.sync.RemoteEvent
 import com.capybanana.tripbunch.trip.domain.MemberRepository
 import com.capybanana.tripbunch.trip.domain.model.JoinRequest
 import com.capybanana.tripbunch.trip.domain.model.Member
@@ -81,6 +82,18 @@ internal class RoomMemberRepository(private val store: TripStore) : MemberReposi
         val tripId = tripOf(requestId)
         store.network.call { store.joinApi.rejectJoinRequest(uuidOf(requestId.value)) }
         drop(tripId, requestId)
+    }
+
+    /** Realtime said a request of my trip changed: reload the pending list (Members tab, badge), banner a new one. */
+    suspend fun joinRequestChanged(tripId: String, requestId: String) {
+        val trip = TripId(tripId)
+        val id = JoinRequestId(requestId)
+        val known = store.joinRequests.value[trip].orEmpty().any { it.id == id }
+        quietly { refreshRequests(trip) }
+        if (known) return
+        val request = store.joinRequests.value[trip]?.firstOrNull { it.id == id } ?: return
+        val title = store.dao.trip(tripId)?.title ?: return
+        store.engine.emit(RemoteEvent.JoinRequested(tripId, title, request.requesterName, request.claimName, request.newDisplayName))
     }
 
     private suspend fun refreshRequests(tripId: TripId) {

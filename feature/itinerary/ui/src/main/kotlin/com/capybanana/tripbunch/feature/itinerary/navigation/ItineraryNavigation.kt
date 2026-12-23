@@ -1,7 +1,11 @@
 package com.capybanana.tripbunch.feature.itinerary.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
+import com.capybanana.tripbunch.core.model.DayId
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
@@ -36,9 +40,9 @@ data class PlaceFormDestination(
     val budgetItem: Boolean = false,
 )
 
-/** SCR-029. */
+/** SCR-029; with [dayId] (+ [startMinute]) from an empty timeline slot: pick one item for that day / time. */
 @Serializable
-data class WishlistDestination(val tripId: String)
+data class WishlistDestination(val tripId: String, val dayId: String? = null, val startMinute: Int? = null)
 
 /** Everything the itinerary screens need, built by hand in :app (ADR-014 §2.4). Routes pick what each ViewModel uses. */
 class ItineraryDeps(
@@ -65,6 +69,7 @@ fun NavGraphBuilder.itineraryGraph(navController: NavController, deps: Itinerary
             onBack = { navController.popBackStack() },
             onEdit = { navController.navigate(PlaceFormDestination(destination.tripId, placeId = destination.placeId)) },
             onEditTripDates = { onEditTripDates(destination.tripId) },
+            onViewDay = { navController.showItineraryDay(it) },
         )
     }
     composable<PlaceFormDestination> { entry ->
@@ -79,22 +84,36 @@ fun NavGraphBuilder.itineraryGraph(navController: NavController, deps: Itinerary
             onOpenPlace = { navController.navigate(PlaceDetailDestination(destination.tripId, it.value)) },
             onAdd = { navController.navigate(PlaceFormDestination(destination.tripId)) },
             onEditTripDates = { onEditTripDates(destination.tripId) },
+            onViewDay = { navController.showItineraryDay(it) },
         )
     }
+}
+
+/** Key on the SCR-028 entry: the day "Xem" asks the itinerary tab to show. */
+private const val SHOW_DAY = "itinerary_show_day"
+
+/** "Xem" after moving items into a day: back to the trip's itinerary tab, on that day in "Theo ngày". */
+private fun NavController.showItineraryDay(dayId: DayId) {
+    while (currentDestination?.run { hasRoute<PlaceDetailDestination>() || hasRoute<WishlistDestination>() } == true && popBackStack()) Unit
+    currentBackStackEntry?.savedStateHandle?.set(SHOW_DAY, dayId.value)
 }
 
 /** Content of the "Lịch trình" tab inside SCR-028 (renders its own FAB). */
 @Composable
 fun ItineraryTab(tripId: String, deps: ItineraryDeps, navController: NavController, onEditTripDates: (tripId: String) -> Unit) {
+    // The tab lives in the SCR-028 entry; [showItineraryDay] leaves the day to show on it.
+    val results = (LocalViewModelStoreOwner.current as? NavBackStackEntry)?.savedStateHandle
     ItineraryRoute(
         tripId = tripId,
         deps = deps,
+        shownDay = results?.getStateFlow<String?>(SHOW_DAY, null),
+        onDayShown = { results?.set(SHOW_DAY, null) },
         onOpenPlace = { navController.navigate(PlaceDetailDestination(tripId, it.value)) },
         onAddPlace = { dayId, startMinute, budgetItem ->
             navController.navigate(PlaceFormDestination(tripId, dayId?.value, startMinute, budgetItem = budgetItem))
         },
         onEditPlace = { navController.navigate(PlaceFormDestination(tripId, placeId = it.value)) },
-        onOpenWishlist = { navController.navigate(WishlistDestination(tripId)) },
+        onOpenWishlist = { dayId, startMinute -> navController.navigate(WishlistDestination(tripId, dayId?.value, startMinute)) },
         onEditTripDates = { onEditTripDates(tripId) },
     )
 }

@@ -115,7 +115,7 @@ internal class ExpenseStatsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                send(ExpenseStatsUiEffect.ShowMessage(UiText(R.string.csv_err_write)))
+                send(ExpenseStatsUiEffect.ShowMessage(UiText(R.string.csv_err_write), retry = intent))
             }
         }
     }

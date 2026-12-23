@@ -14,7 +14,8 @@ import kotlinx.datetime.LocalDate
 /** Confirmations before an action (they ask for a choice, so they stay dialogs). */
 internal sealed interface SettingsDialog {
     data class ConfirmEnd(val pendingExpenses: Int) : SettingsDialog
-    data object ConfirmArchive : SettingsDialog
+    /** Archive warnings: unsettled balances, and chat messages that will be deleted (SCR-022 FR-26). */
+    data class ConfirmArchive(val balance: Boolean, val chat: Boolean) : SettingsDialog
     data object ConfirmDelete : SettingsDialog
     data object ConfirmLeave : SettingsDialog
 }
@@ -25,8 +26,8 @@ internal sealed interface SettingsRule {
     data object OwnerMustTransfer : SettingsRule
     data class LeaveBlocked(val balance: Money) : SettingsRule
 
-    /** 409 INVALID_TRANSITION: state already reloaded, explain. */
-    data object TripChanged : SettingsRule
+    /** 409 INVALID_TRANSITION: state already reloaded, explain (who did it, when the server says). */
+    data class TripChanged(val body: UiText) : SettingsRule
 
     /** 403 FORBIDDEN_ROLE: I am no longer Owner; the screen turns read-only by itself. */
     data object NotOwner : SettingsRule
@@ -58,7 +59,11 @@ internal data class TripSettingsUiState(
     val isBusy: Boolean = false,
     val dialog: SettingsDialog? = null,
     val sheet: SettingsSheet? = null,
+    /** The chat switch value being sent (TSE-14); null = show the trip's own value (reverts on failure). */
+    val pendingChat: Boolean? = null,
 ) {
+    val chatChecked: Boolean get() = pendingChat ?: (trip?.chatEnabled == true)
+
     val isOwner: Boolean get() = trip?.isOwner == true
     val canAct: Boolean get() = isOnline && !isBusy
 
@@ -77,6 +82,7 @@ internal sealed interface TripSettingsIntent {
     data object Archive : TripSettingsIntent
     data object ConfirmArchive : TripSettingsIntent
     data object Unarchive : TripSettingsIntent
+    data class SetChat(val enabled: Boolean) : TripSettingsIntent
     data object Delete : TripSettingsIntent
     data object ConfirmDelete : TripSettingsIntent
     data object Leave : TripSettingsIntent

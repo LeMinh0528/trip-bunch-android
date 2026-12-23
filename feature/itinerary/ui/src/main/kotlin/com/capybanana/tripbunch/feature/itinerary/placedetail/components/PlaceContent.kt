@@ -61,15 +61,23 @@ internal fun PlaceContent(state: PlaceDetailUiState, place: Place, onIntent: (Pl
         }
         WhenWhereSection(state, place, onOpenMap = { onIntent(PlaceDetailIntent.OpenMap) })
         if (place.estimatedCosts.isNotEmpty()) CostCard(place.estimatedCosts, state.costSummary, state.activeMembers, place.isInWishlist)
+        // Wishlist item: "Muốn đi · n" + avatars right under the cost card (wireframe).
+        if (state.canVote) VoteRow(state, onToggle = { onIntent(PlaceDetailIntent.ToggleVote) })
         // Note and link are separate cards.
         place.note?.let { Panel { Text(it, style = TripTheme.typography.bodyMedium) } }
         place.url?.let {
+            // Link card (2026-12-07): link icon, underlined domain, open-external icon.
             Panel(onClick = { onIntent(PlaceDetailIntent.OpenUrl) }) {
-                Text(
-                    it.removePrefix("https://").removePrefix("http://").removeSuffix("/"),
-                    style = TripTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.Underline),
-                    color = TripTheme.colors.onSurface,
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(TripIcons.Link, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant)
+                    Text(
+                        it.removePrefix("https://").removePrefix("http://").removeSuffix("/"),
+                        style = TripTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.Underline),
+                        color = TripTheme.colors.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(TripIcons.ArrowUpRight, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant)
+                }
             }
         }
         if (place.fromWishlist && !place.isInWishlist) {
@@ -89,7 +97,6 @@ internal fun PlaceContent(state: PlaceDetailUiState, place: Place, onIntent: (Pl
                 color = TripTheme.colors.onSurfaceVariant,
             )
         }
-        if (state.canVote) VoteRow(state, onToggle = { onIntent(PlaceDetailIntent.ToggleVote) })
     }
 }
 

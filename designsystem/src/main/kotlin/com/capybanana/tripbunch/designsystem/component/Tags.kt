@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
@@ -49,6 +50,42 @@ fun TripTag(text: String, modifier: Modifier = Modifier, icon: ImageVector? = nu
     }
 }
 
+/** Trip phase of a [StatusChip] (tokens `component.statusChip`). */
+enum class StatusChipTone { Ongoing, Upcoming, Settling, Ended }
+
+/**
+ * Trip status chip (design-01 `.stc`): 22dp pill, 6dp dot in the ink colour, 12/18 label. Ongoing = success
+ * container, Upcoming = primary container, Settling = warning container, Ended / archived = surface container high.
+ */
+@Composable
+fun StatusChip(text: String, tone: StatusChipTone, modifier: Modifier = Modifier) {
+    val colors = TripTheme.colors
+    val chip = TripComponents.StatusChip
+    val (container, content) = when (tone) {
+        StatusChipTone.Ongoing -> colors.successContainer to colors.onSuccessContainer
+        StatusChipTone.Upcoming -> colors.primaryContainer to colors.onPrimaryContainer
+        StatusChipTone.Settling -> colors.warningContainer to colors.onWarningContainer
+        StatusChipTone.Ended -> colors.surfaceContainerHigh to colors.onSurfaceVariant
+    }
+    Row(
+        modifier
+            .heightIn(min = chip.height)
+            .clip(CircleShape)
+            .background(container)
+            .padding(horizontal = chip.paddingH),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(chip.gap),
+    ) {
+        Box(Modifier.size(chip.dot).clip(CircleShape).background(content))
+        Text(
+            text,
+            style = TripTheme.typography.labelSmall.copy(fontSize = chip.labelSize, lineHeight = chip.labelLine, letterSpacing = 0.sp),
+            color = content,
+            maxLines = 1,
+        )
+    }
+}
+
 /** M3 large badge: 16dp, error, Label Small. */
 @Composable
 fun CountBadge(count: Int, modifier: Modifier = Modifier) {
@@ -75,5 +112,6 @@ private fun TagsPreview() = TripPreview {
         TripTag("Bạn chọn: Lan", tone = TagTone.Warning)
         TripTag("Bị từ chối", icon = TripIcons.Alert, tone = TagTone.Danger)
         CountBadge(2)
+        StatusChip("Đang diễn ra", StatusChipTone.Ongoing)
     }
 }

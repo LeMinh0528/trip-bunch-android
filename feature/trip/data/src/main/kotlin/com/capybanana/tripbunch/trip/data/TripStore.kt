@@ -5,6 +5,7 @@ import com.capybanana.tripbunch.core.database.TripEntity
 import com.capybanana.tripbunch.core.model.SyncStatus
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.network.Network
+import com.capybanana.tripbunch.core.network.generated.apis.ChatApi
 import com.capybanana.tripbunch.core.network.generated.apis.JoinApi
 import com.capybanana.tripbunch.core.network.generated.apis.MembersApi
 import com.capybanana.tripbunch.core.network.generated.apis.TripsApi
@@ -32,6 +33,7 @@ internal class TripStore(val network: Network, val db: AppDatabase, val engine: 
     val tripsApi = network.api(::TripsApi)
     val membersApi = network.api(::MembersApi)
     val joinApi = network.api(::JoinApi)
+    val chatApi = network.api(::ChatApi)
     val dao = db.trips()
 
     val joinRequests = MutableStateFlow<Map<TripId, List<JoinRequest>>>(emptyMap())
@@ -45,6 +47,7 @@ internal class TripStore(val network: Network, val db: AppDatabase, val engine: 
     /**
      * A Trip payload from the server (LOCAL_DATA_MODEL §2): the whole row when newer (or [own] 2xx response), else only
      * the viewer columns (member_count, member_preview, my_*, favourite). A favourite toggle still in the outbox wins.
+     * Every trip row passes here, so an archived one also drops its local chat messages.
      */
     suspend fun putServerTrip(api: ApiTrip, own: Boolean) {
         val local = dao.trip(api.id.toString())
@@ -65,6 +68,8 @@ internal class TripStore(val network: Network, val db: AppDatabase, val engine: 
             row = row.copy(isFavorite = local.isFavorite, favoritedAt = local.favoritedAt)
         }
         dao.upsertTrip(row)
+        // Archiving deleted every chat message on the server (CHAT.md R7, §7.4); unsent ones stay in the outbox.
+        if (row.archivedAt != null) db.chat().deleteTrip(row.id)
     }
 
     /** `trip_favorite` rows in the outbox → the favourite badge of each trip (FR-SYNC-05). */
@@ -91,13 +96,15 @@ internal data class LocalTripState(val favorite: Map<String, SyncStatus> = empty
 /** Public builder: one store behind the three trip-domain repositories, plugged into the sync engine. */
 class TripData internal constructor(store: TripStore) {
     val trips: TripRepository = RoomTripRepository(store)
-    val members: MemberRepository = RoomMemberRepository(store)
+    private val memberStore = RoomMemberRepository(store)
+    val members: MemberRepository = memberStore
     val join: JoinRepository = NetworkJoinRepository(store)
 
     init {
         val sync = TripSync(store)
         store.engine.register(sync)
         store.engine.tripIndex = sync::refreshIndex
+        store.engine.joinRequestChanged = memberStore::joinRequestChanged
     }
 }
 

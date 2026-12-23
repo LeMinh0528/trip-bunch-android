@@ -21,6 +21,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.capybanana.tripbunch.designsystem.R
@@ -46,6 +48,7 @@ import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.feature.members.join.components.JoinTripCard
 import com.capybanana.tripbunch.feature.members.join.components.PreviewData
 import com.capybanana.tripbunch.feature.members.navigation.MembersDeps
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -63,8 +66,20 @@ internal fun JoinRoute(
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val locale = appLocale()
-    // 1.0.0 has no push: coming back to the app re-checks the request (SRS-SCR-016-FR-09).
+    // 1.0.0 has no push: coming back to the app re-checks the request (SRS-SCR-016-FR-09), and so does a 5 s poll
+    // while it waits on screen — the requester is not a member yet, so realtime cannot tell it (JOIN_FLOW §8).
+    // ponytail: polling until push lands (JOIN_FLOW J2); then keep only ON_RESUME / pull-to-refresh.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onIntent(JoinIntent.Refresh) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(state.phase == JoinPhase.PENDING) {
+        if (state.phase != JoinPhase.PENDING) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(5_000)
+                viewModel.onIntent(JoinIntent.Refresh)
+            }
+        }
+    }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {

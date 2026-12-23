@@ -7,24 +7,29 @@ import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.KeyValueRow
 import com.capybanana.tripbunch.designsystem.component.MoneyText
 import com.capybanana.tripbunch.designsystem.component.Panel
+import com.capybanana.tripbunch.designsystem.component.TotalsCard
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.expense.domain.ExpenseSummary
 import com.capybanana.tripbunch.feature.expense.common.PreviewData
 
-/** FR-EXP-24 overview. Empty trips only show "Tổng chi 0đ". */
+/** FR-EXP-24 overview: the 3-totals card; empty trips only show "Tổng chi 0đ". */
 @Composable
 internal fun SummaryCard(summary: ExpenseSummary, showDetails: Boolean) {
+    if (showDetails) {
+        TotalsCard(
+            listOf(
+                stringResource(R.string.ext_total_spent) to summary.totalSpent,
+                stringResource(R.string.ext_total_fund) to summary.totalFund,
+                stringResource(R.string.ext_avg_per_person) to summary.averagePerPerson,
+            ),
+        )
+        return
+    }
     Panel {
-        // Wireframe: three `.row.between.m` lines (12/16, muted), the total in 500.
-        val muted = TripTheme.colors.onSurfaceVariant
         KeyValueRow(stringResource(R.string.ext_total_spent)) {
-            MoneyText(summary.totalSpent, style = TripTheme.typography.moneySmall.copy(fontWeight = FontWeight.Medium), color = muted)
-        }
-        if (showDetails) {
-            KeyValueRow(stringResource(R.string.ext_total_fund)) { MoneyText(summary.totalFund, style = TripTheme.typography.moneySmall, color = muted) }
-            KeyValueRow(stringResource(R.string.ext_avg_per_person)) { MoneyText(summary.averagePerPerson, style = TripTheme.typography.moneySmall, color = muted) }
+            MoneyText(summary.totalSpent, style = TripTheme.typography.moneySmall.copy(fontWeight = FontWeight.Medium), color = TripTheme.colors.onSurfaceVariant)
         }
     }
 }

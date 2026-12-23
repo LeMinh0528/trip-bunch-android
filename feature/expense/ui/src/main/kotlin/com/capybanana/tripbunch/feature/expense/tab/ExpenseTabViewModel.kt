@@ -172,7 +172,7 @@ internal class ExpenseTabViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                send(ExpenseTabUiEffect.ShowMessage(UiText(R.string.csv_err_write)))
+                send(ExpenseTabUiEffect.ShowMessage(UiText(R.string.csv_err_write), retry = intent))
             }
         }
     }

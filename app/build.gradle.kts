@@ -52,8 +52,11 @@ android {
             applicationIdSuffix = ".alpha"
         }
         create("prod") {
-            // TODO(setup): prod OAuth clients (own Google Cloud project, package without .alpha); empty = sign-in fails.
-            environment("prod", "https://api.tripbunchapp.com/v1", "https://tripbunchapp.com", "TripBunch", googleWebClientId = "")
+            // Web client of Google Cloud project tripbunch-prod (docs/operations/SETUP_PROD.md P10).
+            environment(
+                "prod", "https://api.tripbunchapp.com/v1", "https://tripbunchapp.com", "TripBunch",
+                googleWebClientId = "765891321917-0kph2bvadtd69c6ug1sb9pcl6d7e1drk.apps.googleusercontent.com",
+            )
         }
     }
     signingConfigs {
@@ -86,15 +89,16 @@ dependencies {
     implementation(project(":core:database"))
 
     // Composition root: the only module that sees data modules (CODING_RULES §2.1).
-    listOf("user", "trip", "itinerary", "expense", "settlement", "history").forEach { domain ->
+    listOf("user", "trip", "itinerary", "expense", "settlement", "history", "chat").forEach { domain ->
         implementation(project(":feature:$domain:domain"))
         implementation(project(":feature:$domain:data"))
     }
-    listOf("auth", "trips", "itinerary", "expense", "stats", "members", "history", "settings", "sync", "update").forEach { feature ->
+    listOf("auth", "trips", "itinerary", "expense", "stats", "members", "history", "settings", "sync", "update", "chat").forEach { feature ->
         implementation(project(":feature:$feature:ui"))
     }
 
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

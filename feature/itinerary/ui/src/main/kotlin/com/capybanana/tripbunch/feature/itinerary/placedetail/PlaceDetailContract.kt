@@ -56,4 +56,6 @@ internal sealed interface PlaceDetailUiEffect {
     data class OpenUrl(val url: String) : PlaceDetailUiEffect
     data object EditTripDates : PlaceDetailUiEffect
     data class Message(@StringRes val text: Int) : PlaceDetailUiEffect
+    /** "Đã đưa vào Ngày {k} · Xem". */
+    data class Moved(val dayId: DayId, val dayIndex: Int) : PlaceDetailUiEffect
 }

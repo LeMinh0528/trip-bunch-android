@@ -1,7 +1,20 @@
 package com.capybanana.tripbunch.designsystem.component
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalTextStyle
@@ -63,6 +76,29 @@ fun FitText(text: String, modifier: Modifier = Modifier, style: TextStyle, color
 }
 
 private val FIT_STEP = 0.5.sp
+
+/**
+ * Totals card (design-01 "thẻ 3 tổng": Tổng chi / Tổng đóng quỹ / Trung bình mỗi người): equal columns split by 1dp
+ * outline-variant lines, a muted 11.5/15 label (2 lines reserved) over the amount in 13 bold ink.
+ */
+@Composable
+fun TotalsCard(totals: List<Pair<String, Money>>, modifier: Modifier = Modifier) {
+    val colors = TripTheme.colors
+    val label = TripTheme.typography.bodySmall.copy(fontSize = TripComponents.TotalsCard.labelSize, lineHeight = TripComponents.TotalsCard.labelLine, letterSpacing = 0.sp)
+    val figure = TripTheme.typography.moneySmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em)
+    Row(modifier.fillMaxWidth().cardSurface().height(IntrinsicSize.Min).padding(vertical = TripTheme.spacing.md)) {
+        totals.forEachIndexed { index, (name, money) ->
+            if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(colors.outlineVariant))
+            Column(
+                Modifier.weight(1f).padding(start = TripComponents.TotalsCard.columnStart, end = TripTheme.spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs),
+            ) {
+                Text(name, style = label, color = colors.onSurfaceVariant, minLines = 2, maxLines = 2)
+                MoneyText(money, style = figure, color = colors.onSurface)
+            }
+        }
+    }
+}
 
 @TripPreviews
 @Composable

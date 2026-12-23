@@ -54,7 +54,11 @@ internal fun DayOverviewCard(day: ItineraryDay, onClick: () -> Unit, modifier: M
             Text(stringResource(R.string.iti_trip_more_items, places.size - PREVIEW_ITEMS), style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant)
         }
         Text(
-            pluralStringResource(R.plurals.iti_trip_row_summary, day.timeline.placeCount, day.timeline.placeCount, day.budget.format()),
+            if (places.isEmpty()) {
+                stringResource(R.string.iti_day_card_empty)
+            } else {
+                pluralStringResource(R.plurals.iti_trip_row_summary, day.timeline.placeCount, day.timeline.placeCount, day.budget.format())
+            },
             style = TripTheme.typography.bodySmall,
             color = TripTheme.colors.onSurfaceVariant,
         )

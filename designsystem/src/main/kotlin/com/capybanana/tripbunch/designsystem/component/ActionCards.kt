@@ -39,7 +39,7 @@ fun InviteButton(title: String, subtitle: String, onClick: () -> Unit, modifier:
         modifier
             .fillMaxWidth()
             .heightIn(min = TripComponents.Invite.height)
-            .cardSurface(shape = RoundedCornerShape(TripTheme.radius.invite), color = colors.primary, onClick = onClick)
+            .cardSurface(shape = RoundedCornerShape(TripTheme.radius.invite), color = colors.primary, outline = false, onClick = onClick)
             .padding(start = 10.dp, end = TripTheme.spacing.md, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md),

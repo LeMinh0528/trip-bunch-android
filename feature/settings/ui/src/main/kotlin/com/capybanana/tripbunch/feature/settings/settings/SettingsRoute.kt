@@ -24,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -156,7 +155,7 @@ private fun copyToClipboard(context: Context, text: String) {
 internal fun SettingsScreen(state: SettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     Column(Modifier.fillMaxSize().rootHeaderBackground()) {
         ProfileHeader(state.profile, { onIntent(SettingsIntent.EditProfileClicked) })
-        ContentTray(Modifier.weight(1f), bottomInset = false, ground = Color.Transparent) {
+        ContentTray(Modifier.weight(1f), bottomInset = false, topLine = false) {
             if (state.isLoading) {
                 LoadingState()
                 return@ContentTray

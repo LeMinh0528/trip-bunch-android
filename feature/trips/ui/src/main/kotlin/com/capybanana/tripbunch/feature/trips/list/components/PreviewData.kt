@@ -67,8 +67,8 @@ internal object PreviewData {
     val content = TripListUiState(
         isLoading = false,
         ongoing = listOf(ongoing),
-        upcoming = listOf(upcoming, undated),
-        favorites = listOf(upcoming, archived),
+        upcoming = listOf(undated),
+        favorites = listOf(upcoming),
         archived = listOf(archived),
     )
     val empty = TripListUiState(isLoading = false, isGuest = true)

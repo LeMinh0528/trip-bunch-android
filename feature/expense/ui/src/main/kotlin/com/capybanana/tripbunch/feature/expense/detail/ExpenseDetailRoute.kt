@@ -1,5 +1,8 @@
 package com.capybanana.tripbunch.feature.expense.detail
 
+import com.capybanana.tripbunch.designsystem.component.TripMenuItem
+import com.capybanana.tripbunch.designsystem.component.TripMenu
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
@@ -87,7 +90,17 @@ internal fun ExpenseDetailScreen(state: ExpenseDetailUiState, snackbar: Snackbar
                 actions = {
                     if (state.canEdit && !state.deleted) {
                         TopBarIconButton(TripIcons.Edit, stringResource(R.string.exd_edit), { onIntent(ExpenseDetailIntent.Edit) })
-                        TopBarIconButton(TripIcons.Delete, stringResource(R.string.exd_delete), { confirmDelete = true }, enabled = !state.deleting)
+                        // Delete sits in ⋯ (wireframe 05 SCR-012: pencil + ⋯ Xoá).
+                        var menuOpen by remember { mutableStateOf(false) }
+                        Box {
+                            TopBarIconButton(TripIcons.More, stringResource(R.string.ds_more_actions), { menuOpen = true }, enabled = !state.deleting)
+                            TripMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
+                                TripMenuItem(TripIcons.Delete, stringResource(R.string.exd_delete), {
+                                    menuOpen = false
+                                    confirmDelete = true
+                                }, danger = true)
+                            }
+                        }
                     }
                 },
             )

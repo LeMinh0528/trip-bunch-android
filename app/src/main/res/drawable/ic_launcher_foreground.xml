@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The glyph spans 68% of the artwork, beyond the 66/108 safe zone: inset 16% (DESIGN "App icon"). -->
+<!-- Art covers the whole 108dp layer: the icon sits in the middle 64dp (inside the 72dp circle mask),
+     the blue background is extended to the edges so no mask shape shows a seam (DESIGN "App icon"). -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/ic_launcher_foreground_art"
-    android:inset="16%" />
+    android:inset="0%" />

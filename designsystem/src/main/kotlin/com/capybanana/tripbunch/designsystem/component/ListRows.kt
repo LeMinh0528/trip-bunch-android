@@ -144,17 +144,28 @@ fun KeyValueRow(
     minHeight: Dp = 0.dp,
     value: @Composable () -> Unit,
 ) {
+    val labelText = @Composable { labelModifier: Modifier ->
+        Text(
+            label,
+            style = if (strong) TripTheme.typography.titleSmall else TripTheme.typography.bodySmall,
+            color = if (strong) TripTheme.colors.onSurface else TripTheme.colors.onSurfaceVariant,
+            modifier = labelModifier,
+        )
+    }
+    // 200% font (11-adapt §B): the value drops under the label, left-aligned; nothing is cut or shrunk.
+    if (TripTheme.isLargeFont) {
+        Column(modifier.fillMaxWidth().heightIn(min = minHeight), verticalArrangement = Arrangement.Center) {
+            labelText(Modifier)
+            value()
+        }
+        return
+    }
     Row(
         modifier.fillMaxWidth().heightIn(min = minHeight),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md, Alignment.End),
     ) {
-        Text(
-            label,
-            style = if (strong) TripTheme.typography.titleSmall else TripTheme.typography.bodySmall,
-            color = if (strong) TripTheme.colors.onSurface else TripTheme.colors.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
+        labelText(Modifier.weight(1f))
         value()
     }
 }

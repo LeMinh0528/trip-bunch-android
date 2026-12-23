@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.capybanana.tripbunch.core.model.DayId
 import com.capybanana.tripbunch.core.model.PlaceId
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.ContentTray
@@ -58,10 +59,12 @@ internal fun WishlistRoute(
     onOpenPlace: (PlaceId) -> Unit,
     onAdd: () -> Unit,
     onEditTripDates: () -> Unit,
+    onViewDay: (DayId) -> Unit,
 ) {
     val viewModel = viewModel {
+        val target = destination.dayId?.let { WishlistTarget(DayId(it), destination.startMinute ?: 0) }
         WishlistViewModel(
-            TripId(destination.tripId), deps.observeWishlist, deps.observeTripMembers, deps.itineraryRepository,
+            TripId(destination.tripId), target, deps.observeWishlist, deps.observeTripMembers, deps.itineraryRepository,
             deps.toggleVote, deps.movePlaces,
         )
     }
@@ -74,14 +77,13 @@ internal fun WishlistRoute(
                 WishlistUiEffect.Back -> onBack()
                 WishlistUiEffect.Add -> onAdd()
                 is WishlistUiEffect.OpenPlace -> onOpenPlace(effect.placeId)
-                // ponytail: "Xem" goes back to the itinerary tab without preselecting the day; pass a day arg when needed.
                 is WishlistUiEffect.Moved -> if (
                     snackbar.showActionMessage(
                         context.resources.getQuantityString(R.plurals.wsh_moved_snackbar, effect.count, effect.count, effect.dayIndex),
                         context.getString(R.string.wsh_moved_view),
                     )
                 ) {
-                    onBack()
+                    onViewDay(effect.dayId)
                 }
                 WishlistUiEffect.EditTripDates -> onEditTripDates()
                 WishlistUiEffect.WriteFailed -> snackbar.showActionMessage(context.getString(R.string.err_local_write_failed))
@@ -112,26 +114,35 @@ internal fun WishlistScreen(
                                 Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().heightIn(min = maxHeight).navigationBarsPadding(),
                                 contentAlignment = Alignment.Center,
                             ) {
+                                // In-block "+ Thêm" is tonal (wireframe), not the FAB.
                                 EmptyState(
                                     illustration = R.drawable.illo_empty_favorites,
                                     title = stringResource(R.string.wsh_empty),
-                                    primaryAction = if (state.canAdd) StateAction(stringResource(R.string.iti_add), { onIntent(WishlistIntent.Add) }, TripIcons.Plus) else null,
+                                    body = stringResource(R.string.wsh_empty_body),
+                                    secondaryAction = if (state.canAdd) StateAction(stringResource(R.string.iti_add), { onIntent(WishlistIntent.Add) }, TripIcons.Plus) else null,
                                 )
                             }
                         }
                         // The selection bar below pads the system bar itself.
                         else -> WishlistList(state, onIntent, Modifier.weight(1f).then(if (state.selectionMode) Modifier else Modifier.navigationBarsPadding()))
                     }
-                    if (state.selectionMode) SelectionBar(state, onMove = { onIntent(WishlistIntent.OpenSheet(WishlistSheet.PICK_DAY)) })
+                    if (state.selectionMode) {
+                        SelectionBar(state, onMove = {
+                            val target = state.target
+                            onIntent(if (target != null) WishlistIntent.MoveTo(target.dayId) else WishlistIntent.OpenSheet(WishlistSheet.PICK_DAY))
+                        })
+                    }
                 }
             }
         }
-        if (!state.selectionMode && state.canAdd && state.wishlist?.pending?.isNotEmpty() == true) {
+        // Whenever the unfiltered list has items (also when the filter matches nothing or all are scheduled).
+        if (!state.selectionMode && state.canAdd && state.hasItems) {
             TripExtendedFab(
                 stringResource(R.string.iti_add),
                 TripIcons.Plus,
                 { onIntent(WishlistIntent.Add) },
                 Modifier.align(Alignment.BottomEnd).padding(TripTheme.spacing.lg).navigationBarsPadding(),
+                collapsed = snackbarHostState.currentSnackbarData != null,
             )
         }
         TripSnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())

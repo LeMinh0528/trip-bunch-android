@@ -10,6 +10,7 @@ import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.model.TripStatus
 import com.capybanana.tripbunch.core.sync.SyncRepository
 import com.capybanana.tripbunch.designsystem.R
+import com.capybanana.tripbunch.feature.trips.common.tripChangedText
 import com.capybanana.tripbunch.trip.domain.EndTripUseCase
 import com.capybanana.tripbunch.trip.domain.MemberRepository
 import com.capybanana.tripbunch.trip.domain.SetTripFavoriteUseCase
@@ -35,9 +36,10 @@ internal class TripDetailViewModel(
     justCreated: Boolean,
     tripRepository: TripRepository,
     private val memberRepository: MemberRepository,
-    syncRepository: SyncRepository,
+    private val syncRepository: SyncRepository,
     private val setFavorite: SetTripFavoriteUseCase,
     private val endTrip: EndTripUseCase,
+    observeUnreadChat: (TripId) -> Flow<Boolean>,
     connectivity: Flow<Boolean>,
     private val clock: Clock,
 ) : ViewModel() {
@@ -54,7 +56,7 @@ internal class TripDetailViewModel(
                 val wasLoaded = _state.value.trip != null
                 when {
                     // Removed from the trip / trip deleted while open: leave (TRD-04).
-                    trip == null && wasLoaded -> _effects.send(TripDetailUiEffect.Back)
+                    trip == null && wasLoaded -> _effects.send(TripDetailUiEffect.Removed(requireNotNull(_state.value.trip).title))
                     trip == null -> _state.update {
                         it.copy(isLoading = false, isOnline = online, loadError = if (online) TripLoadError.NOT_FOUND else TripLoadError.OFFLINE)
                     }
@@ -73,6 +75,7 @@ internal class TripDetailViewModel(
         syncRepository.observeTrip(tripId).onEach { sync ->
             _state.update { it.copy(pendingSyncCount = sync.changes.size, syncPaused = sync.isPaused) }
         }.launchIn(viewModelScope)
+        observeUnreadChat(tripId).onEach { unread -> _state.update { it.copy(hasUnreadChat = unread) } }.launchIn(viewModelScope)
         memberRepository.observeJoinRequests(tripId).onEach { requests ->
             _state.update { it.copy(pendingJoinCount = requests.size) }
         }.launchIn(viewModelScope)
@@ -94,6 +97,7 @@ internal class TripDetailViewModel(
             TripDetailIntent.OpenHistory -> send(TripDetailUiEffect.OpenHistory)
             TripDetailIntent.OpenSettings -> send(TripDetailUiEffect.OpenSettings)
             TripDetailIntent.OpenSyncStatus -> send(TripDetailUiEffect.OpenSyncStatus)
+            TripDetailIntent.OpenChat -> if (trip?.isChatOpen == true) send(TripDetailUiEffect.OpenChat)
             TripDetailIntent.DismissInvite -> _state.update { it.copy(showInvite = false) }
             TripDetailIntent.SendLink -> withLink { url -> trip?.let { send(TripDetailUiEffect.ShareLink(it.title, url)) } }
             TripDetailIntent.ShowQr -> {
@@ -110,6 +114,7 @@ internal class TripDetailViewModel(
             TripDetailIntent.DismissEnd -> _state.update { it.copy(showEndConfirm = false) }
             TripDetailIntent.ConfirmEnd -> confirmEnd()
             TripDetailIntent.PostponeEnd -> _state.update { it.copy(pastEndPostponedOn = it.today) }
+            TripDetailIntent.RetryLoad -> syncRepository.requestSync()
         }
     }
 
@@ -134,7 +139,7 @@ internal class TripDetailViewModel(
 
     private fun confirmEnd() {
         _state.update { it.copy(showEndConfirm = false, isEnding = true) }
-        launchSafely(UiText(R.string.ext_err_end)) {
+        launchSafely(UiText(R.string.ext_err_end), TripDetailIntent.ConfirmEnd) {
             try {
                 endTrip(tripId)
             } finally {
@@ -143,7 +148,7 @@ internal class TripDetailViewModel(
         }
     }
 
-    private fun launchSafely(onError: UiText? = null, block: suspend () -> Unit) {
+    private fun launchSafely(onError: UiText? = null, retry: TripDetailIntent? = null, block: suspend () -> Unit) {
         viewModelScope.launch {
             try {
                 block()
@@ -151,12 +156,12 @@ internal class TripDetailViewModel(
                 throw e
             } catch (e: AppException) {
                 when {
-                    // The trip changed elsewhere first: the flow already reloaded it (E4 lite).
-                    e.code == ErrorCode.INVALID_TRANSITION -> _effects.send(TripDetailUiEffect.Message(R.string.err_trip_changed_unknown))
-                    onError != null -> _effects.send(TripDetailUiEffect.Error(e3(onError, e.code)))
+                    // The trip changed elsewhere first: the flow already reloaded it (E4).
+                    e.code == ErrorCode.INVALID_TRANSITION -> _effects.send(TripDetailUiEffect.TripChanged(e.tripChangedText(_state.value.trip?.status)))
+                    onError != null -> _effects.send(TripDetailUiEffect.Error(e3(onError, e.code), retry))
                 }
             } catch (_: Exception) {
-                onError?.let { _effects.send(TripDetailUiEffect.Error(e3(it, ErrorCode.SERVER))) }
+                onError?.let { _effects.send(TripDetailUiEffect.Error(e3(it, ErrorCode.SERVER), retry)) }
             }
         }
     }

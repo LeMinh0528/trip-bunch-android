@@ -26,7 +26,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import com.capybanana.tripbunch.core.model.DayId
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.ConfirmDialog
@@ -59,6 +61,7 @@ internal fun PlaceDetailRoute(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onEditTripDates: () -> Unit,
+    onViewDay: (DayId) -> Unit,
 ) {
     val viewModel = viewModel(key = destination.placeId) {
         PlaceDetailViewModel(
@@ -82,6 +85,11 @@ internal fun PlaceDetailRoute(
                     snackbar.showActionMessage(context.getString(R.string.plc_err_open_link))
                 }
                 is PlaceDetailUiEffect.Message -> snackbar.showActionMessage(context.getString(effect.text))
+                is PlaceDetailUiEffect.Moved -> if (
+                    snackbar.showActionMessage(context.getString(R.string.gap_plc_moved_to_day, effect.dayIndex), context.getString(R.string.wsh_moved_view))
+                ) {
+                    onViewDay(effect.dayId)
+                }
             }
         }
     }
@@ -133,12 +141,13 @@ internal fun PlaceDetailScreen(
     }
     when (state.dialog) {
         PlaceDetailDialog.CONFIRM_DELETE -> ConfirmDialog(
-            title = stringResource(R.string.plc_delete),
-            text = place?.name.orEmpty(),
+            title = stringResource(R.string.plc_delete_confirm_title, place?.name.orEmpty()),
+            text = deleteConfirmText(state),
             confirmText = stringResource(R.string.plc_delete),
             onConfirm = { onIntent(PlaceDetailIntent.ConfirmDelete) },
             onDismiss = { onIntent(PlaceDetailIntent.DismissDialog) },
             destructive = true,
+            icon = TripIcons.Delete,
         )
         PlaceDetailDialog.MOVE_TO_DAY -> {
             val fromWishlist = place?.isInWishlist == true
@@ -166,26 +175,40 @@ internal fun PlaceDetailScreen(
     }
 }
 
-/** Pencil (edit) + ⋯ menu: "Chuyển sang ngày…" / "Đưa vào lịch trình" / "Xoá", each only when allowed. */
+/**
+ * Pencil (edit), then: Wishlist item → trash (no ⋯, "Đưa vào lịch trình" is the footer, 2026-12-07);
+ * day place → ⋯ "Chuyển sang ngày…" / "Xoá". Each only when allowed.
+ */
 @Composable
 private fun PlaceActions(state: PlaceDetailUiState, onIntent: (PlaceDetailIntent) -> Unit) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     if (state.canEdit) TopBarIconButton(TripIcons.Edit, stringResource(R.string.plc_edit), { onIntent(PlaceDetailIntent.Edit) })
-    if (state.canEdit || state.canMoveDay || state.canMoveToItinerary) {
+    if (state.place?.isInWishlist == true) {
+        if (state.canEdit) TopBarIconButton(TripIcons.Delete, stringResource(R.string.plc_delete), { onIntent(PlaceDetailIntent.RequestDelete) })
+    } else if (state.canEdit || state.canMoveDay) {
         Box {
             TopBarIconButton(TripIcons.More, stringResource(R.string.ds_more_actions), { menuOpen = true })
             TripMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
                 if (state.canMoveDay) {
                     TripMenuItem(TripIcons.CalendarDay, stringResource(R.string.plc_move_to_day), { menuOpen = false; onIntent(PlaceDetailIntent.RequestMove) })
                 }
-                if (state.canMoveToItinerary) {
-                    TripMenuItem(TripIcons.Route, stringResource(R.string.plc_move_to_itinerary), { menuOpen = false; onIntent(PlaceDetailIntent.RequestMove) })
-                }
                 if (state.canEdit) {
                     TripMenuItem(TripIcons.Delete, stringResource(R.string.plc_delete), { menuOpen = false; onIntent(PlaceDetailIntent.RequestDelete) }, danger = true)
                 }
             }
         }
+    }
+}
+
+/** What the delete loses: Wishlist "…cùng chi phí dự kiến và {n} lượt muốn đi" (no votes → without it), day place "…Ngày {k}…". */
+@Composable
+private fun deleteConfirmText(state: PlaceDetailUiState): String {
+    val day = state.day
+    val votes = state.voters.size
+    return when {
+        day != null -> stringResource(R.string.plc_delete_confirm_day, day.index)
+        votes == 0 -> stringResource(R.string.plc_delete_confirm_wishlist_zero)
+        else -> pluralStringResource(R.plurals.plc_delete_confirm_wishlist, votes, votes)
     }
 }
 

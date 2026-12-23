@@ -54,8 +54,7 @@ fun AmountField(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val currencyLabel = stringResource(R.string.ds_currency_sheet_title)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
+    val amountField = @Composable { fieldModifier: Modifier ->
             BasicTextField(
                 value = text,
                 onValueChange = onTextChange,
@@ -65,7 +64,7 @@ fun AmountField(
                 cursorBrush = SolidColor(TripTheme.colors.primary),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                 interactionSource = interaction,
-                modifier = Modifier.weight(1f),
+                modifier = fieldModifier,
                 decorationBox = { inner ->
                     FieldFrame(focused = focused, isError = error != null, enabled = enabled, label = label) {
                         Box {
@@ -75,13 +74,13 @@ fun AmountField(
                     }
                 },
             )
+    }
+    val currencyField = @Composable { fieldModifier: Modifier ->
             FieldFrame(
                 focused = false,
                 isError = false,
                 enabled = enabled && onCurrencyClick != null,
-                modifier = Modifier
-                    .width(CURRENCY_WIDTH)
-                    .fillMaxHeight()
+                modifier = fieldModifier
                     .clickable(enabled = enabled && onCurrencyClick != null, role = Role.Button) { onCurrencyClick?.invoke() }
                     .semantics { contentDescription = "$currencyLabel, ${currency.code}" },
                 trailing = if (onCurrencyClick != null) {
@@ -91,6 +90,19 @@ fun AmountField(
                 },
             ) {
                 Text(currency.code, style = TripTheme.typography.titleMedium, color = TripTheme.colors.onSurface)
+            }
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
+        if (TripTheme.isLargeFont) {
+            // 200% font (11-adapt §B): Số tiền and Tiền tệ stack, each full width.
+            Column(verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
+                amountField(Modifier.fillMaxWidth())
+                currencyField(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
+                amountField(Modifier.weight(1f))
+                currencyField(Modifier.width(CURRENCY_WIDTH).fillMaxHeight())
             }
         }
         error?.let { ErrorText(it) }

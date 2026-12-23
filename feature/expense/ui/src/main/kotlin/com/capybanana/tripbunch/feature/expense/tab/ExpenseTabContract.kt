@@ -82,7 +82,8 @@ internal sealed interface ExpenseTabIntent {
 }
 
 internal sealed interface ExpenseTabUiEffect {
-    data class ShowMessage(val text: UiText) : ExpenseTabUiEffect
+    /** Info bar; with [retry] an E3 bar with "Thử lại" (CSV write failure). */
+    data class ShowMessage(val text: UiText, val retry: ExpenseTabIntent? = null) : ExpenseTabUiEffect
 
     /** E3 with "Thử lại". */
     data class ShowError(val what: UiText, val code: ErrorCode, val retry: ExpenseTabIntent) : ExpenseTabUiEffect

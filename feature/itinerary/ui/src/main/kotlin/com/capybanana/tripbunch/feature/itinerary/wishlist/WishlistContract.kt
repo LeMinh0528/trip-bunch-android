@@ -11,9 +11,15 @@ import com.capybanana.tripbunch.itinerary.domain.model.Place
 
 internal enum class WishlistSheet { SORT, CATEGORY, PICK_DAY }
 
+/** Opened from an empty timeline slot ("Chọn từ Muốn đi"): pick exactly one item for this day / start. */
+internal data class WishlistTarget(val dayId: DayId, val startMinute: Int)
+
 internal data class WishlistUiState(
     val isLoading: Boolean = true,
     val wishlist: Wishlist? = null,
+    /** Any Wishlist item at all, ignoring filters (pending or scheduled): the "+ Thêm" FAB stays then. */
+    val hasItems: Boolean = false,
+    val target: WishlistTarget? = null,
     val filter: WishlistFilter = WishlistFilter(),
     val myMemberId: MemberId? = null,
     val memberNames: Map<MemberId, String> = emptyMap(),
@@ -26,6 +32,8 @@ internal data class WishlistUiState(
     val selected: Set<PlaceId> = emptySet(),
     val showScheduled: Boolean = false,
     val sheet: WishlistSheet? = null,
+    /** "Ai muốn đi" sheet of this item. */
+    val votersOf: PlaceId? = null,
     val isMoving: Boolean = false,
 ) {
     val pendingCount: Int get() = wishlist?.pending?.size ?: 0
@@ -36,6 +44,7 @@ internal sealed interface WishlistIntent {
     data object Add : WishlistIntent
     data class OpenPlace(val place: Place) : WishlistIntent
     data class ToggleVote(val place: Place) : WishlistIntent
+    data class OpenVoters(val place: Place) : WishlistIntent
     data class SetSort(val sort: WishlistSort) : WishlistIntent
     data object ToggleMine : WishlistIntent
     data class SetCategory(val category: Category?) : WishlistIntent
@@ -53,7 +62,7 @@ internal sealed interface WishlistUiEffect {
     data object Back : WishlistUiEffect
     data object Add : WishlistUiEffect
     data class OpenPlace(val placeId: PlaceId) : WishlistUiEffect
-    data class Moved(val count: Int, val dayIndex: Int) : WishlistUiEffect
+    data class Moved(val count: Int, val dayId: DayId, val dayIndex: Int) : WishlistUiEffect
     data object WriteFailed : WishlistUiEffect
     data object EditTripDates : WishlistUiEffect
 }

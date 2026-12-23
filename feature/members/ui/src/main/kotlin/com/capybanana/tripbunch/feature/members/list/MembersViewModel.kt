@@ -69,8 +69,11 @@ internal class MembersViewModel(
     private val tripMembers = observeTripMembers(tripId)
     private val trip = tripMembers.map { it?.trip }
 
-    /** Pending requests are fetched only for the Owner and only online (null = block hidden). */
-    private val requests: Flow<List<JoinRequest>?> = combine(trip, connectivity) { t, online -> t?.isOwner == true && online }
+    /**
+     * Pending requests are fetched only for the Owner and only online (null = block hidden). An open "Chờ duyệt"
+     * sheet keeps showing the stored list when the network drops (buttons dimmed + banner, wireframe 06).
+     */
+    private val requests: Flow<List<JoinRequest>?> = combine(trip, connectivity, showPending) { t, online, open -> t?.isOwner == true && (online || open) }
         .flatMapLatest { visible -> if (visible) memberRepository.observeJoinRequests(tripId) else flowOf(null) }
 
     private val base = combine(tripMembers, connectivity, requests) { tm, online, reqs ->

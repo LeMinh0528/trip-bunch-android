@@ -31,7 +31,10 @@ internal class RoomSyncRepository(private val engine: SyncEngine) : SyncReposito
     /** The local draft stays as it is; the next pull brings the server copy back (nothing pending blocks it any more). */
     override suspend fun discard(opId: String) {
         val row = outbox.get(opId)
-        outbox.delete(opId)
+        engine.db.transaction {
+            outbox.delete(opId)
+            row?.toMutation()?.let { m -> engine.participants.firstOrNull { m.entity in it.outbox }?.discarded(m) }
+        }
         // The discarded draft has the server's version number, so a delta pull would never replace it: reload the trip
         // in full (participants keep rows that still have other unsent changes).
         row?.let { engine.db.syncState().delete(it.tripId) }
@@ -42,6 +45,8 @@ internal class RoomSyncRepository(private val engine: SyncEngine) : SyncReposito
         outbox.markQueued(opId, nextAttemptAt = null, error = null)
         engine.requestSync()
     }
+
+    override fun requestSync() = engine.requestSync()
 
     private suspend fun PendingMutationEntity.toChange(): PendingChange {
         val mutation = toMutation()

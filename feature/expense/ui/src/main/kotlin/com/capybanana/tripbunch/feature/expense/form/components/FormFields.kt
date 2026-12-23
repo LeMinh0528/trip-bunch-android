@@ -105,35 +105,49 @@ internal fun FxRow(state: ExpenseFormUiState, onFxChange: (String) -> Unit, onEd
         }
         return
     }
-    SoftPanel {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.exf_fx_rate, state.currency.code, MoneyFormat.formatRate(state.fxText, state.base, locale)),
-                        style = TripTheme.typography.money,
-                        color = TripTheme.colors.onSurfaceVariant,
-                    )
-                    TripTag(
-                        when (state.fxSource) {
-                            FxSource.TRIP -> stringResource(R.string.exf_fx_from_trip)
-                            FxSource.REFERENCE -> stringResource(R.string.exf_fx_reference, state.fxReferenceDate?.formatDayMonth().orEmpty())
-                            FxSource.MANUAL -> stringResource(R.string.exf_fx_manual)
-                        },
-                        compact = true,
-                    )
-                }
-                converted?.let { Text(it, style = TripTheme.typography.moneyStrong, color = TripTheme.colors.onSurface) }
+    val rate: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.exf_fx_rate, state.currency.code, MoneyFormat.formatRate(state.fxText, state.base, locale)),
+                    style = TripTheme.typography.money,
+                    color = TripTheme.colors.onSurfaceVariant,
+                )
+                TripTag(
+                    when (state.fxSource) {
+                        FxSource.TRIP -> stringResource(R.string.exf_fx_from_trip)
+                        FxSource.REFERENCE -> stringResource(R.string.exf_fx_reference, state.fxReferenceDate?.formatDayMonth().orEmpty())
+                        FxSource.MANUAL -> stringResource(R.string.exf_fx_manual)
+                    },
+                    compact = true,
+                )
             }
-            val editLabel = stringResource(R.string.exf_fx_edit_a11y)
-            TripButton(
-                stringResource(R.string.exf_fx_edit),
-                { editing = true },
-                Modifier.semantics { contentDescription = editLabel },
-                style = TripButtonStyle.Text,
-                size = TripButtonSize.Small,
-                icon = TripIcons.Edit,
-            )
+            converted?.let { Text(it, style = TripTheme.typography.moneyStrong, color = TripTheme.colors.onSurface) }
+        }
+    }
+    val editLabel = stringResource(R.string.exf_fx_edit_a11y)
+    val edit: @Composable () -> Unit = {
+        TripButton(
+            stringResource(R.string.exf_fx_edit),
+            { editing = true },
+            Modifier.semantics { contentDescription = editLabel },
+            style = TripButtonStyle.Text,
+            size = TripButtonSize.Small,
+            icon = TripIcons.Edit,
+        )
+    }
+    SoftPanel {
+        // 200% font: "Sửa" drops below the rate lines (wireframe 11).
+        if (TripTheme.isLargeFont) {
+            Column(verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs)) {
+                rate(Modifier)
+                edit()
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
+                rate(Modifier.weight(1f))
+                edit()
+            }
         }
     }
 }
@@ -161,8 +175,9 @@ internal fun WhenWhoSection(
     }
 }
 
+/** "{name} (bạn)" for the current user. */
 @Composable
-private fun Member?.label(): String = when {
+internal fun Member?.label(): String = when {
     this == null -> ""
     isMe -> stringResource(R.string.ds_member_you, displayName)
     else -> displayName

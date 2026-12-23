@@ -46,6 +46,19 @@ internal fun DateChangeDialog(impact: DateChangeImpact, onIntent: (TripFormInten
     )
 }
 
+/** SCR-004 FR-06: after saving shorter dates, the places now in the Wishlist (`trf_moved_to_wishlist` + names). */
+@Composable
+internal fun MovedToWishlistDialog(names: List<String>, onIntent: (TripFormIntent) -> Unit) {
+    TripDialog(
+        title = pluralStringResource(R.plurals.trf_moved_to_wishlist, names.size, names.size),
+        text = names.joinToString("\n") { "• $it" },
+        icon = TripIcons.Heart,
+        iconTone = IconTileTone.Neutral,
+        onDismiss = { onIntent(TripFormIntent.DismissMoved) },
+        confirm = StateAction(stringResource(R.string.action_ok), { onIntent(TripFormIntent.DismissMoved) }),
+    )
+}
+
 @Composable
 internal fun FormSheets(state: TripFormUiState, onIntent: (TripFormIntent) -> Unit) {
     val close = { onIntent(TripFormIntent.CloseSheet) }

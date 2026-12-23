@@ -16,14 +16,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarVisuals
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,7 +39,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.capybanana.tripbunch.designsystem.R
@@ -83,12 +90,14 @@ private val TripSnackbarKind.defaultIcon: ImageVector
     }
 
 /**
- * TripBunch snackbar host (wireframe `.snack`, 09-errors.html "Thanh thông báo TripBunch"): teal #0F5257 bar, 16dp
+ * TripBunch snackbar host (wireframe `.snack`, 09-errors.html "Thanh thông báo TripBunch"): ink-blue bar ([TripColors.snackbar], tokens), 16dp
  * corners, 12dp from the screen sides and 16dp above whatever [modifier] places it on (bottom nav, `.foot`, sheet).
  * Auto-hide: info 4 s, success + action 8 s, E3 and E4 without a button 10 s, E4 with a button never (✕ instead);
  * a bar with a button never hides while TalkBack is on. A 3dp timer bar shrinks over the time (hidden under reduced
  * motion). Plain [SnackbarHostState.showSnackbar] / [showActionMessage] calls map to a kind by their action label.
+ * Swipe sideways to dismiss. TalkBack reads E3 / E4 at once (assertive), info / success politely.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TripSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) {
     val retry = stringResource(R.string.action_retry)
@@ -104,13 +113,17 @@ fun TripSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier
                 data.dismiss()
             }
         }
-        TripSnackbar(
-            visuals,
-            onAction = data::performAction,
-            onDismiss = data::dismiss,
-            showClose = visuals.dismissible || timeout == null,
-            timeLeft = if (timeout != null && !reduced) ({ left.value }) else null,
-        )
+        val swipe = rememberSwipeToDismissBoxState()
+        LaunchedEffect(swipe.currentValue) { if (swipe.currentValue != SwipeToDismissBoxValue.Settled) data.dismiss() }
+        SwipeToDismissBox(swipe, backgroundContent = {}) {
+            TripSnackbar(
+                visuals,
+                onAction = data::performAction,
+                onDismiss = data::dismiss,
+                showClose = visuals.dismissible || timeout == null,
+                timeLeft = if (timeout != null && !reduced) ({ left.value }) else null,
+            )
+        }
     }
 }
 
@@ -196,7 +209,13 @@ private fun TripSnackbar(
             .fillMaxWidth()
             .tripShadow(TripTheme.elevation.snackbar, shape)
             .clip(shape)
-            .background(colors.snackbar),
+            .background(colors.snackbar)
+            .semantics {
+                liveRegion = when (visuals.kind) {
+                    TripSnackbarKind.Error, TripSnackbarKind.Rule -> LiveRegionMode.Assertive
+                    TripSnackbarKind.Info, TripSnackbarKind.Success -> LiveRegionMode.Polite
+                }
+            },
     ) {
         val title = visuals.title
         if (title == null) {

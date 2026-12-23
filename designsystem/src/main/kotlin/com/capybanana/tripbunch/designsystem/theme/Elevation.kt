@@ -15,8 +15,8 @@ import androidx.compose.ui.unit.dp
 data class ShadowToken(val x: Dp, val y: Dp, val blur: Dp, val spread: Dp, val color: Color)
 
 /**
- * Shadow vocabulary (DESIGN "Elevation & Depth"). Cards on the tray use [card] (soft, teal-tinted), never M3
- * levels; nothing in sheets / dialogs casts a card shadow ("Soft Card Rule").
+ * Shadow vocabulary (DESIGN "Elevation & Depth"). design-01: cards are flat (1dp outline-variant ring, [card] is
+ * transparent); overlays, the selected segment, the snackbar and the FAB keep a shadow.
  */
 @Immutable
 data class TripElevation(
@@ -28,8 +28,6 @@ data class TripElevation(
     val dialog: List<ShadowToken> = Tokens.Elevation.dialog,
     /** Dialog icon tile, empty-card front tile. */
     val tile: List<ShadowToken> = Tokens.Elevation.tile,
-    /** Upward shadow that lifts the content tray off the header band. */
-    val tray: List<ShadowToken> = Tokens.Elevation.contentTray,
     /** Selected segment thumb. */
     val segment: List<ShadowToken> = Tokens.Elevation.segmentedThumb,
     /** App icon on the welcome / sign-in / update screens. */
@@ -40,11 +38,10 @@ data class TripElevation(
     val selectionBar: List<ShadowToken> = Tokens.Elevation.selectionBar,
     /** TripBunch snackbar (tokens.json `color.snackbar.derived.shadow`, same in dark). */
     val snackbar: List<ShadowToken> = Tokens.Snackbar.shadow,
-    /** Main FAB: primary-tinted lift (wireframe.css "Nút nổi nổi hơn"; tokens.json `fab` only describes it in words). */
-    val fab: List<ShadowToken> = listOf(
-        ShadowToken(0.dp, 6.dp, 16.dp, 0.dp, Tokens.Light.primary.copy(alpha = FAB_TINT_ALPHA)),
-        ShadowToken(0.dp, 2.dp, 4.dp, 0.dp, Color.Black.copy(alpha = FAB_KEY_ALPHA)),
-    ),
+    /** Main FAB: primary-tinted lift (tokens.json `elevation.fab`). */
+    val fab: List<ShadowToken> = Tokens.Elevation.fab,
+    /** In-app notification banner (tokens.json `elevation.inAppBanner`). */
+    val inAppBanner: List<ShadowToken> = Tokens.Elevation.inAppBanner,
 )
 
 /** Dark (hifi-dark.css): hairline-ringed cards, black shadows, M3 levels .30/.15 → .50/.30, 5% white rim on overlays. */
@@ -62,13 +59,13 @@ internal val DarkTripElevation: TripElevation by lazy {
         menu = listOf(rim) + black(Tokens.Elevation.menu.takeLast(1), DARK_MENU_ALPHA),
         dialog = listOf(rim) + black(Tokens.Elevation.dialog.takeLast(1), DARK_DIALOG_ALPHA),
         tile = black(Tokens.Elevation.tile, DARK_TILE_ALPHA),
-        tray = Tokens.Elevation.contentTrayDark,
         segment = black(Tokens.Elevation.segmentedThumb, DARK_TILE_ALPHA),
         appIcon = Tokens.Elevation.appIcon,
         button = emptyList(),
         selectionBar = black(Tokens.Elevation.selectionBar, DARK_TILE_ALPHA),
-        // A light-teal tint would glow on the dark tray: dark keeps the deeper M3 level 3.
+        // A blue tint would glow on the dark background: dark keeps the deeper M3 level 3.
         fab = deeper(Tokens.Elevation.level3),
+        inAppBanner = Tokens.Elevation.inAppBannerDark,
     )
 }
 
@@ -79,8 +76,6 @@ private const val DARK_AMBIENT_ALPHA = 0.3f
 private const val DARK_MENU_ALPHA = 0.55f
 private const val DARK_DIALOG_ALPHA = 0.6f
 private const val DARK_TILE_ALPHA = 0.4f
-private const val FAB_TINT_ALPHA = 0.34f
-private const val FAB_KEY_ALPHA = 0.14f
 
 /** Draws [layers] behind the content, clipped to [shape] like CSS box-shadow. Put it before `clip`/`background`. */
 fun Modifier.tripShadow(layers: List<ShadowToken>, shape: Shape): Modifier =

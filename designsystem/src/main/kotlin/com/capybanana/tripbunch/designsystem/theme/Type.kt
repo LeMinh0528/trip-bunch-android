@@ -10,12 +10,12 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
 import com.capybanana.tripbunch.designsystem.R
 
-/** Be Vietnam Pro 400 / 500 / 600 / 700, bundled (full Vietnamese coverage). Android falls back to Roboto. */
-val BeVietnamPro = FontFamily(
-    Font(R.font.be_vietnam_pro_regular, FontWeight(Tokens.Type.WEIGHT_REGULAR)),
-    Font(R.font.be_vietnam_pro_medium, FontWeight(Tokens.Type.WEIGHT_MEDIUM)),
-    Font(R.font.be_vietnam_pro_semibold, FontWeight(Tokens.Type.WEIGHT_SEMIBOLD)),
-    Font(R.font.be_vietnam_pro_bold, FontWeight(Tokens.Type.WEIGHT_BOLD)),
+/** Lexend 400 / 500 / 600 / 700, bundled (full Vietnamese coverage, OFL). Android falls back to Roboto. */
+val Lexend = FontFamily(
+    Font(R.font.lexend_regular, FontWeight(Tokens.Type.WEIGHT_REGULAR)),
+    Font(R.font.lexend_medium, FontWeight(Tokens.Type.WEIGHT_MEDIUM)),
+    Font(R.font.lexend_semibold, FontWeight(Tokens.Type.WEIGHT_SEMIBOLD)),
+    Font(R.font.lexend_bold, FontWeight(Tokens.Type.WEIGHT_BOLD)),
 )
 
 /** Tabular figures for every amount (DESIGN "Tabular Money Rule"). */
@@ -28,7 +28,7 @@ private const val TABULAR = "tnum"
 private val CssLineBox = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
 private fun style(size: TextUnit, lineHeight: TextUnit, weight: Int, tracking: TextUnit) = TextStyle(
-    fontFamily = BeVietnamPro,
+    fontFamily = Lexend,
     fontSize = size,
     lineHeight = lineHeight,
     fontWeight = FontWeight(weight),
@@ -39,7 +39,7 @@ private fun style(size: TextUnit, lineHeight: TextUnit, weight: Int, tracking: T
 private fun TextStyle.figures() = copy(fontFeatureSettings = TABULAR, fontWeight = FontWeight(Tokens.Type.WEIGHT_BOLD), letterSpacing = Tokens.Type.displaySmallTracking)
 
 /**
- * M3 type scale on Be Vietnam Pro (tokens.json `typography`). Weight has a job: text 400, labels / buttons 500,
+ * M3 type scale on Lexend (tokens.json `typography`). Weight has a job: text 400, labels / buttons 500,
  * small titles 600, headline figures 700 (never 800).
  */
 @Immutable

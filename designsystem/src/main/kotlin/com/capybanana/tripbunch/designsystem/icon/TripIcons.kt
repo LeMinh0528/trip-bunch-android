@@ -26,6 +26,8 @@ object TripIcons {
     val Delete: ImageVector get() = Symbols.delete
     val Share: ImageVector get() = Symbols.share
     val Send: ImageVector get() = Symbols.send
+    val Chat: ImageVector get() = Symbols.chat
+    val Forum: ImageVector get() = Symbols.forum
     val Copy: ImageVector get() = Symbols.contentCopy
     val Paste: ImageVector get() = Symbols.contentPaste
     val Link: ImageVector get() = Symbols.link
@@ -69,12 +71,17 @@ object TripIcons {
     val Bank: ImageVector get() = Symbols.accountBalance
     val Receipt: ImageVector get() = Symbols.receipt
     val ReceiptText: ImageVector get() = Symbols.receiptLong
+    val ReceiptTextFilled: ImageVector get() = Symbols.receiptLongFilled
+    val PaymentsFilled: ImageVector get() = Symbols.paymentsFilled
+    val CheckCircleFilled: ImageVector get() = Symbols.checkCircleFilled
     val Chart: ImageVector get() = Symbols.barChart
     val Download: ImageVector get() = Symbols.download
     val Spreadsheet: ImageVector get() = Symbols.tableView
     val Flag: ImageVector get() = Symbols.flag
+    val FlagFilled: ImageVector get() = Symbols.flagFilled
     val Play: ImageVector get() = Symbols.playArrow
     val Archive: ImageVector get() = Symbols.archive
+    val ArchiveFilled: ImageVector get() = Symbols.archiveFilled
     val Lock: ImageVector get() = Symbols.lock
     val History: ImageVector get() = Symbols.history
     val Users: ImageVector get() = Symbols.group

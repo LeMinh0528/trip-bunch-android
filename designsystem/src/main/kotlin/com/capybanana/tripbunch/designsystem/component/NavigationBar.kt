@@ -26,9 +26,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,12 +46,15 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
@@ -52,19 +62,15 @@ import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripComponents
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.designsystem.theme.isReducedMotion
-import com.capybanana.tripbunch.designsystem.theme.tripShadow
 
 /** [selectedIcon] = the filled (FILL 1) glyph shown on the active item. */
 data class TripNavItem(val label: String, val icon: ImageVector, val selectedIcon: ImageVector = icon)
 
-/** Warm cream pill ground: warning container 14% over white (light); surface container high (dark). */
-private const val NAV_WARM_MIX = 0.14f
-
 /**
- * Floating pill navigation bar (tokens `component.navigationBar`, wireframe `.bottomnav`): 12dp from the sides,
- * system inset + 8dp from the bottom, 76dp, 30dp corners, soft shadow. Drawn OVER the screen: root-tab screens
- * scroll under it and keep [navBarClearance] free at the bottom of their lists / above their FAB and snackbar.
- * Active item: 64×32 secondary-container indicator, filled primary glyph, Label 13/700 primary.
+ * Flat navigation bar (tokens `component.navigationBar`, design-01 `.bottomnav`): full width, 80dp + the system
+ * inset, card colour with a 1dp outline-variant line on top, no corners or shadow. Drawn OVER the screen: root-tab
+ * screens scroll under it and keep [navBarClearance] free at the bottom of their lists / above their FAB and snackbar.
+ * Active item: 64×32 primary-container indicator, filled primary glyph, Label 13/700 primary.
  * [visible] = false (hide on scroll, [NavBarScrollState]): slides down by its height + bottom gap and fades out in
  * 250ms standard accelerate, comes back in 300ms emphasized decelerate; reduced motion: a 150ms fade only.
  */
@@ -80,8 +86,7 @@ fun TripNavigationBar(
     val colors = TripTheme.colors
     val nav = TripComponents.NavigationBar
     val motion = TripTheme.motion
-    val shape = RoundedCornerShape(nav.radius)
-    val ground = if (colors.isDark) colors.surfaceContainerHigh else colors.warningContainer.copy(alpha = NAV_WARM_MIX).compositeOver(colors.surfaceContainerLowest)
+    val line = colors.outlineVariant
     val showSpec = tween<Float>(nav.hideOnScrollShowDuration, easing = motion.emphasizedDecelerate)
     val hideSpec = tween<Float>(nav.hideOnScrollHideDuration, easing = motion.standardAccelerate)
     val reducedSpec = tween<Float>(motion.short3)
@@ -94,22 +99,28 @@ fun TripNavigationBar(
         exit = if (reduced) fadeOut(reducedSpec) else
             slideOutVertically(tween(nav.hideOnScrollHideDuration, easing = motion.standardAccelerate)) { it } + fadeOut(hideSpec),
     ) {
-    Box(Modifier.navigationBarsPadding().padding(start = nav.marginHorizontal, end = nav.marginHorizontal, bottom = TripTheme.spacing.sm)) {
+    Box(
+        Modifier
+            .background(colors.card)
+            .drawWithContent {
+                drawContent()
+                drawRect(line, size = Size(size.width, 1.dp.toPx()))
+            }
+            .navigationBarsPadding(),
+    ) {
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = nav.height)
-            .tripShadow(nav.shadow, shape)
-            .clip(shape)
-            .background(ground)
             .padding(vertical = nav.paddingV, horizontal = nav.paddingH)
             .selectableGroup(),
     ) {
         items.forEachIndexed { index, item ->
             val selected = index == selectedIndex
+            LargeLabelTooltip(item.label, Modifier.weight(1f)) {
             Box(
                 Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .heightIn(min = nav.height - nav.paddingV * 2)
                     .clip(RoundedCornerShape(nav.indicatorRadius))
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) }),
@@ -122,7 +133,7 @@ fun TripNavigationBar(
                         Modifier
                             .size(nav.indicatorWidth, nav.indicatorHeight)
                             .clip(RoundedCornerShape(nav.indicatorRadius))
-                            .then(if (selected) Modifier.background(colors.secondaryContainer) else Modifier),
+                            .then(if (selected) Modifier.background(colors.primaryContainer) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -131,15 +142,20 @@ fun TripNavigationBar(
                             tint = if (selected) colors.primary else colors.onSurface,
                         )
                     }
-                    Text(
-                        item.label,
-                        style = TripTheme.typography.labelMedium,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) colors.primary else colors.onSurfaceVariant,
-                        maxLines = 1,
-                        modifier = Modifier.padding(top = TripTheme.spacing.xs),
-                    )
+                    // Label grows with the font size up to 1.3× (12 → 16, tokens `fontScale200.navLabelMax`); icon stays 24.
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(TripComponents.Adaptation.navLabelMaxScale))) {
+                        Text(
+                            item.label,
+                            style = TripTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) colors.primary else colors.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.padding(top = TripTheme.spacing.xs),
+                        )
+                    }
                 }
+            }
             }
         }
     }
@@ -150,7 +166,6 @@ fun TripNavigationBar(
         Box(
             Modifier
                 .matchParentSize()
-                .clip(shape)
                 .background(colors.scrimOverlay.copy(alpha = colors.scrimOverlay.alpha * dim))
                 .then(if (onScrimTap != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onScrimTap) else Modifier)
                 .clearAndSetSemantics { },
@@ -158,6 +173,22 @@ fun TripNavigationBar(
     }
     }
     }
+}
+
+/** 200% font: long-press shows the label enlarged (11-adapt §B, Android counterpart of iOS Large Content Viewer). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LargeLabelTooltip(label: String, modifier: Modifier, content: @Composable () -> Unit) {
+    if (!TripTheme.isLargeFont) {
+        Box(modifier) { content() }
+        return
+    }
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(label, style = TripTheme.typography.titleLarge) } },
+        state = rememberTooltipState(),
+        modifier = modifier,
+    ) { content() }
 }
 
 /** Hide-on-scroll trigger: content scrolled down more than 8dp (tokens `hideOnScroll.trigger`, prose; not generated). */
@@ -224,12 +255,12 @@ fun rootFabBottom(): Dp {
 }
 
 /**
- * Bottom room a root-tab screen keeps free for the floating [TripNavigationBar]: system inset + 8 + bar height.
+ * Bottom room a root-tab screen keeps free for the [TripNavigationBar]: system inset + bar height.
  * Lists add it to their bottom content padding (so the last row scrolls above the bar); FAB / snackbar sit on it.
  */
 @Composable
 fun navBarClearance(): Dp =
-    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + TripTheme.spacing.sm + TripComponents.NavigationBar.height
+    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + TripComponents.NavigationBar.height
 
 @TripPreviews
 @Composable

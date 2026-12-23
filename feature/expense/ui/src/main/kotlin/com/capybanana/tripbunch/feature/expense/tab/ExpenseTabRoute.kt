@@ -79,7 +79,9 @@ internal fun ExpenseTabRoute(tripId: String, deps: ExpenseDeps, onNavigate: (Any
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
             when (effect) {
-                is ExpenseTabUiEffect.ShowMessage -> launch { snackbar.showActionMessage(effect.text.resolve(context, locale)) }
+                is ExpenseTabUiEffect.ShowMessage -> launch {
+                    if (snackbar.showActionMessage(effect.text.resolve(context, locale), effect.retry?.let { retryLabel })) effect.retry?.let(viewModel::onIntent)
+                }
                 is ExpenseTabUiEffect.ShowError -> launch {
                     if (snackbar.showActionMessage(e3(effect.what, effect.code).resolve(context, locale), retryLabel)) {
                         viewModel.onIntent(effect.retry)
@@ -197,6 +199,7 @@ internal fun ExpenseTabScreen(state: ExpenseTabUiState, snackbar: SnackbarHostSt
                 icon = TripIcons.Plus,
                 onClick = { onIntent(ExpenseTabIntent.AddExpense) },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(TripTheme.spacing.lg),
+                collapsed = snackbar.currentSnackbarData != null,
             )
         }
         TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))

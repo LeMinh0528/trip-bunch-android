@@ -60,6 +60,7 @@ class ObserveTripMembersUseCaseTest {
         override suspend fun reopenTrip(tripId: TripId) = TODO()
         override suspend fun archiveTrip(tripId: TripId) = TODO()
         override suspend fun unarchiveTrip(tripId: TripId) = TODO()
+        override suspend fun setChatEnabled(tripId: TripId, enabled: Boolean) = TODO()
         override suspend fun leaveTrip(tripId: TripId) = TODO()
         override suspend fun transferOwner(tripId: TripId, to: MemberId) = TODO()
         override fun observeFxRates(tripId: TripId): Flow<List<FxRate>> = TODO()

@@ -62,7 +62,9 @@ internal fun ExpenseStatsRoute(destination: ExpenseStatsDestination, deps: Expen
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
             when (effect) {
-                is ExpenseStatsUiEffect.ShowMessage -> launch { snackbar.showActionMessage(effect.text.resolve(context, locale)) }
+                is ExpenseStatsUiEffect.ShowMessage -> launch {
+                    if (snackbar.showActionMessage(effect.text.resolve(context, locale), effect.retry?.let { retry })) effect.retry?.let(viewModel::onIntent)
+                }
                 is ExpenseStatsUiEffect.ShowError -> launch {
                     if (snackbar.showActionMessage(e3(effect.what, effect.code).resolve(context, locale), retry)) viewModel.onIntent(effect.retry)
                 }

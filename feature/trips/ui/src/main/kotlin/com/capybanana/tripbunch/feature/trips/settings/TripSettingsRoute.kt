@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import com.capybanana.tripbunch.designsystem.component.IconTile
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +46,7 @@ import com.capybanana.tripbunch.designsystem.component.TripButtonSize
 import com.capybanana.tripbunch.designsystem.component.TripButtonStyle
 import com.capybanana.tripbunch.designsystem.component.TripRow
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
-import com.capybanana.tripbunch.designsystem.component.TripTag
+import com.capybanana.tripbunch.designsystem.component.StatusChip
 import com.capybanana.tripbunch.designsystem.component.TripTopBar
 import com.capybanana.tripbunch.designsystem.component.showActionMessage
 import com.capybanana.tripbunch.designsystem.format.appLocale
@@ -53,6 +55,7 @@ import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.feature.trips.common.dateDestinationLine
+import com.capybanana.tripbunch.feature.trips.common.chipTone
 import com.capybanana.tripbunch.feature.trips.common.labelRes
 import com.capybanana.tripbunch.feature.trips.settings.components.PreviewData
 import com.capybanana.tripbunch.feature.trips.settings.components.SettingsDialogs
@@ -87,6 +90,7 @@ internal fun TripSettingsRoute(
             leaveTrip = deps.leaveTrip,
             transferOwner = deps.transferOwner,
             updateFxRate = deps.updateFxRate,
+            setTripChat = deps.setTripChat,
             connectivity = deps.connectivity,
             clock = deps.clock,
         )
@@ -155,6 +159,7 @@ internal fun TripSettingsScreen(state: TripSettingsUiState, onIntent: (TripSetti
                             if (!state.isOnline) OfflineNote(stringResource(R.string.tse_need_network))
                             LifecycleSection(state, onIntent)
                             FxSection(trip, state, onIntent)
+                            if (trip.isOwner && !trip.isArchived) ChatSection(state, onIntent)
                             ManageSection(trip, state, onIntent)
                         }
                     }
@@ -177,7 +182,7 @@ private fun InfoCard(trip: Trip, state: TripSettingsUiState) {
             icon = trip.icon,
             color = trip.color,
             lines = listOfNotNull(state.today?.let { trip.dateDestinationLine(it) }),
-            trailing = { state.today?.let { TripTag(stringResource(trip.statusLabel(it).labelRes())) } },
+            trailing = { state.today?.let { trip.statusLabel(it).let { status -> StatusChip(stringResource(status.labelRes()), status.chipTone()) } } },
         )
         Text("${trip.baseCurrency.code} · ${trip.timeZone.id}", style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant)
         if (trip.description.isNotBlank()) {
@@ -240,6 +245,25 @@ private fun FxRow(rate: FxRate, base: CurrencyCode, locale: Locale, onClick: (()
             }
         },
     )
+}
+
+/** SCR-022 §7: Owner only, hidden when archived; needs the network (disabled offline, `tse_need_network` above). */
+@Composable
+private fun ChatSection(state: TripSettingsUiState, onIntent: (TripSettingsIntent) -> Unit) {
+    SectionHeader(stringResource(R.string.tse_section_chat))
+    GroupedSection {
+        ListRow(
+            title = stringResource(R.string.tse_chat_toggle),
+            leading = { IconTile(TripIcons.Chat) },
+            trailing = {
+                Switch(
+                    checked = state.chatChecked,
+                    onCheckedChange = { onIntent(TripSettingsIntent.SetChat(it)) },
+                    enabled = state.canAct,
+                )
+            },
+        )
+    }
 }
 
 @Composable

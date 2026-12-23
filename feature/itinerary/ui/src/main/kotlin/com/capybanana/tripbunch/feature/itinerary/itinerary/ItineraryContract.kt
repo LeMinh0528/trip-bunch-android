@@ -63,7 +63,11 @@ internal sealed interface ItineraryIntent {
 
     /** "Xem trên trục giờ": close the day sheet and show that day in "Theo ngày". */
     data class OpenDayFromOverview(val index: Int) : ItineraryIntent
-    data object OpenWishlist : ItineraryIntent
+    /** [slot]: "Chọn từ Muốn đi" from an empty timeline slot (pick one item for that day / time). */
+    data class OpenWishlist(val slot: ItinerarySheet.Slot? = null) : ItineraryIntent
+
+    /** "Xem" after moving items into [dayId] (SCR-006 / SCR-029): show that day in "Theo ngày". */
+    data class ShowDay(val dayId: DayId) : ItineraryIntent
     data class OpenPlace(val placeId: PlaceId) : ItineraryIntent
     data class OpenBudgetLine(val place: Place) : ItineraryIntent
     data class AddPlace(val dayId: DayId?, val startMinute: Int? = null) : ItineraryIntent
@@ -84,7 +88,7 @@ internal sealed interface ItineraryUiEffect {
     data class OpenPlace(val placeId: PlaceId) : ItineraryUiEffect
     data class EditPlace(val placeId: PlaceId) : ItineraryUiEffect
     data class AddPlace(val dayId: DayId?, val startMinute: Int?, val budgetItem: Boolean = false) : ItineraryUiEffect
-    data object OpenWishlist : ItineraryUiEffect
+    data class OpenWishlist(val dayId: DayId? = null, val startMinute: Int? = null) : ItineraryUiEffect
     data object EditTripDates : ItineraryUiEffect
     data class Message(@StringRes val text: Int) : ItineraryUiEffect
 }

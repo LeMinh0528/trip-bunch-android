@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.Instant
 
 /** Outbox entities in 1.0.0 (Domain Requirements §9.2). */
-enum class SyncEntity { EXPENSE, PLACE, PLACE_VOTE, TRIP_FAVORITE }
+enum class SyncEntity { EXPENSE, PLACE, PLACE_VOTE, TRIP_FAVORITE, CHAT_MESSAGE }
 
 enum class SyncOp { CREATE, UPDATE, DELETE }
 
@@ -55,6 +55,9 @@ interface SyncRepository {
     /** Drop one change; later changes that depend on it will be rejected by the server in turn. */
     suspend fun discard(opId: String)
 
-    /** Re-queue a rejected change after the user fixed its draft. */
+    /** Re-queue a rejected change as it is (same id): after the user fixed its draft, or "Gửi lại" of a chat message. */
     suspend fun resend(opId: String)
+
+    /** Non-blocking full sync run ("Thử lại" of a trip not on this device yet, SCR-028 E7). */
+    fun requestSync()
 }

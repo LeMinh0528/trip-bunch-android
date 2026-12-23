@@ -38,7 +38,7 @@ import com.capybanana.tripbunch.designsystem.theme.labelRes
 enum class TripThumbSize(internal val tile: Dp, internal val radius: Dp, internal val glyph: Dp) {
     /** List thumb 40 / 12 / 22. */
     Thumb(TripComponents.TripIcon.thumb, TripComponents.TripIcon.thumbRadius, TripComponents.TripIcon.thumbGlyph),
-    /** Trip detail hero 48 / 14 / 26. */
+    /** Trip detail hero 48 / 12 / 26 (design-01 `.bar .hero .thumb`; tokens still say 14). */
     Hero(TripComponents.TripIcon.hero, TripComponents.TripIcon.heroRadius, TripComponents.TripIcon.heroGlyph),
     /** Stats "By trip" row 36 / 12 / 20. */
     TripStat(TripComponents.TripIcon.tripStat, TripComponents.TripIcon.tripStatRadius, TripComponents.TripIcon.tripStatGlyph),

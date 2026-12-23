@@ -5,6 +5,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.capybanana.tripbunch.core.sync.DiscardPendingChangeUseCase
+import com.capybanana.tripbunch.core.sync.ResendPendingChangeUseCase
 import com.capybanana.tripbunch.core.sync.SyncEntity
 import com.capybanana.tripbunch.core.sync.SyncRepository
 import com.capybanana.tripbunch.feature.sync.status.SyncStatusRoute
@@ -20,6 +21,7 @@ class SyncDeps(
     val syncRepository: SyncRepository,
     val tripRepository: TripRepository,
     val discardPendingChange: DiscardPendingChangeUseCase,
+    val resendPendingChange: ResendPendingChangeUseCase,
     val connectivity: Flow<Boolean>,
 )
 

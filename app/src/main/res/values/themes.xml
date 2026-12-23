@@ -6,4 +6,14 @@
         <!-- The app draws its own dark theme; stop OEM "force dark" (MIUI) from re-tinting the light one. -->
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
     </style>
+
+    <!-- Launch splash (DESIGN "Màn khởi động"): icon ground + splash_icon (240dp layer, icon circle 120dp in the middle;
+         the system 160dp mask falls on the same blue, so it never shows).
+         core-splashscreen gives Android 9–11 the same look; MainActivity switches to Theme.TripBunch after it. -->
+    <style name="Theme.TripBunch.Starting" parent="Theme.SplashScreen.IconBackground">
+        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/ic_launcher_background</item>
+        <item name="postSplashScreenTheme">@style/Theme.TripBunch</item>
+    </style>
 </resources>

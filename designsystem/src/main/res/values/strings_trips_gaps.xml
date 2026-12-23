@@ -19,4 +19,7 @@
     <string name="gap_trf_date_in_range">trong khoảng đã chọn</string>
     <string name="gap_trf_tz_gmt">GMT</string>
     <string name="gap_trf_tz_gmt_offset">GMT%1$s</string>
+    <string name="gap_tse_archive_confirm_title">Lưu trữ chuyến đi?</string>
+    <string name="gap_tse_archive_confirm_body">Chuyến đi chuyển sang chỉ xem.</string>
+    <string name="gap_tse_archive_confirm">Lưu trữ</string>
 </resources>

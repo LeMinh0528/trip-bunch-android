@@ -22,7 +22,8 @@ internal class ScanViewModel(private val inviteLinks: InviteLinkParser, private 
     private val effectChannel = Channel<ScanUiEffect>(Channel.BUFFERED)
     val effects: Flow<ScanUiEffect> = effectChannel.receiveAsFlow()
 
-    private var lastRejected: Pair<String, Long>? = null
+    private var lastRead: Pair<String, Long>? = null
+    private var opened = false
 
     init {
         viewModelScope.launch { connectivity.collect { online -> mutableState.update { it.copy(isOnline = online) } } }
@@ -31,8 +32,13 @@ internal class ScanViewModel(private val inviteLinks: InviteLinkParser, private 
     fun onIntent(intent: ScanIntent) {
         when (intent) {
             is ScanIntent.CameraChecked -> mutableState.update { it.copy(camera = intent.state) }
-            // TODO(setup): CameraControl.enableTorch(torchOn) once CameraX is wired.
             ScanIntent.ToggleTorch -> mutableState.update { it.copy(torchOn = !it.torchOn) }
+            is ScanIntent.CameraBound -> mutableState.update { it.copy(hasTorch = intent.hasTorch) }
+            is ScanIntent.CameraBusy -> mutableState.update { it.copy(cameraBusy = intent.busy) }
+            ScanIntent.TorchFailed -> {
+                mutableState.update { it.copy(torchOn = false) }
+                toast(R.string.jsc_err_torch)
+            }
             is ScanIntent.QrRead -> onQrRead(intent.text, intent.fromImage)
         }
     }
@@ -42,19 +48,20 @@ internal class ScanViewModel(private val inviteLinks: InviteLinkParser, private 
             toast(R.string.jsc_image_no_qr)
             return
         }
+        if (opened) return
+        // The camera reads the same QR every frame: react to one content at most once per 3 s (FR-04).
+        val now = System.currentTimeMillis()
+        val last = lastRead
+        if (!fromImage && last != null && last.first == content && now - last.second <= DEDUPE_MS) return
+        lastRead = content to now
         val token = inviteLinks.parse(content)
         when {
-            token == null -> {
-                // Same non-invite QR is reported at most once per 3 s while the camera keeps scanning (FR-04).
-                val now = System.currentTimeMillis()
-                val last = lastRejected
-                if (fromImage || last == null || last.first != content || now - last.second > DEDUPE_MS) {
-                    lastRejected = content to now
-                    toast(R.string.jsc_not_invite_qr)
-                }
-            }
+            token == null -> toast(R.string.jsc_not_invite_qr)
             !mutableState.value.isOnline -> toast(R.string.jsc_offline)
-            else -> effectChannel.trySend(ScanUiEffect.OpenJoin(token))
+            else -> {
+                opened = true
+                effectChannel.trySend(ScanUiEffect.OpenJoin(token))
+            }
         }
     }
 

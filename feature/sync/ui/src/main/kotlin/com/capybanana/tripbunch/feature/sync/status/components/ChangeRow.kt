@@ -28,11 +28,12 @@ import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
-import com.capybanana.tripbunch.feature.sync.status.canEdit
+import com.capybanana.tripbunch.feature.sync.status.hasPrimaryAction
+import com.capybanana.tripbunch.feature.sync.status.resendsInsteadOfEdit
 import com.capybanana.tripbunch.feature.sync.status.discardNeedsNetwork
 
 /**
- * One outbox item: "Khoản chi · Chợ đêm" + status / reason. Rejected (or orphan) items get "Sửa" / "Huỷ";
+ * One outbox item: "Khoản chi · Chợ đêm" + status / reason. Rejected (or orphan) items get "Sửa" (chat: "Gửi lại") / "Huỷ";
  * queued items are read-only (they wait for the queue head, FR-SYNC-03). Read as one element by TalkBack.
  */
 @Composable
@@ -51,15 +52,16 @@ internal fun ChangeRow(
             title = stringResource(R.string.syn_item_label, change.entityTitle(), change.entityLabel),
             subtitle = when {
                 orphan -> stringResource(R.string.err_reject_reason_not_member)
-                change.status == MutationStatus.REJECTED -> stringResource(rowReasonRes(change.rejectReason))
+                change.status == MutationStatus.REJECTED -> stringResource(rowReasonRes(change))
                 else -> stringResource(R.string.syn_status_pending)
             },
             leading = { IconTile(change.entity.icon()) },
         )
         if (actionable) {
             Row(Modifier.padding(start = ACTION_INDENT, bottom = TripTheme.spacing.sm), horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
-                if (change.canEdit(orphan)) {
-                    TripButton(stringResource(R.string.syn_edit), { onEdit(change) }, style = TripButtonStyle.Secondary, size = TripButtonSize.Small)
+                if (change.hasPrimaryAction(orphan)) {
+                    val label = if (change.resendsInsteadOfEdit) R.string.syn_resend else R.string.syn_edit
+                    TripButton(stringResource(label), { onEdit(change) }, style = TripButtonStyle.Secondary, size = TripButtonSize.Small)
                 }
                 TripButton(
                     stringResource(R.string.syn_discard),
@@ -85,6 +87,7 @@ internal fun SyncEntity.labelRes(): Int = when (this) {
     SyncEntity.PLACE -> R.string.syn_entity_place
     SyncEntity.PLACE_VOTE -> R.string.syn_entity_place_vote
     SyncEntity.TRIP_FAVORITE -> R.string.syn_entity_trip_favorite
+    SyncEntity.CHAT_MESSAGE -> R.string.syn_entity_chat_message
 }
 
 private fun SyncEntity.icon(): ImageVector = when (this) {
@@ -92,12 +95,13 @@ private fun SyncEntity.icon(): ImageVector = when (this) {
     SyncEntity.PLACE -> TripIcons.MapPin
     SyncEntity.PLACE_VOTE -> TripIcons.Heart
     SyncEntity.TRIP_FAVORITE -> TripIcons.Star
+    SyncEntity.CHAT_MESSAGE -> TripIcons.Chat
 }
 
-/** Row reason (E5 copy, sentence case). */
+/** Row reason (E5 copy, sentence case). A chat message is refused with TRIP_LOCKED when the chat is off or the trip archived (CHAT.md §8). */
 @StringRes
-private fun rowReasonRes(reason: RejectReason?): Int = when (reason) {
-    RejectReason.TRIP_LOCKED -> R.string.err_reject_reason_trip_locked
+private fun rowReasonRes(change: PendingChange): Int = when (change.rejectReason) {
+    RejectReason.TRIP_LOCKED -> if (change.entity == SyncEntity.CHAT_MESSAGE) R.string.cht_closed else R.string.err_reject_reason_trip_locked
     RejectReason.ARCHIVED -> R.string.err_reject_reason_archived
     RejectReason.FORBIDDEN -> R.string.err_reject_reason_forbidden
     RejectReason.NOT_MEMBER -> R.string.err_reject_reason_not_member
@@ -106,8 +110,8 @@ private fun rowReasonRes(reason: RejectReason?): Int = when (reason) {
 
 /** Reason inside the paused banner ("… bị từ chối — trip đã chốt sổ"). No syn_reason_archived key: falls back to E5 copy. */
 @StringRes
-internal fun bannerReasonRes(reason: RejectReason?): Int = when (reason) {
-    RejectReason.TRIP_LOCKED -> R.string.syn_reason_trip_locked
+internal fun bannerReasonRes(change: PendingChange): Int = when (change.rejectReason) {
+    RejectReason.TRIP_LOCKED -> if (change.entity == SyncEntity.CHAT_MESSAGE) R.string.gap_syn_reason_chat_closed else R.string.syn_reason_trip_locked
     RejectReason.ARCHIVED -> R.string.err_reject_reason_archived
     RejectReason.FORBIDDEN -> R.string.syn_reason_forbidden
     RejectReason.NOT_MEMBER -> R.string.syn_reason_not_member

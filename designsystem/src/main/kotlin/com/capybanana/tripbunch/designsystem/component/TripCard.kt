@@ -31,44 +31,47 @@ import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.designsystem.theme.color
 import com.capybanana.tripbunch.designsystem.theme.TripComponents
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.FlowRow
 
 /** One item of an info line: 14dp icon + text (calendar = dates, pin = destination, shield / person = role…). */
 data class InfoItem(val icon: ImageVector, val text: String)
 
 /**
  * Secondary line with icons (DESIGN "Dòng phụ có biểu tượng"): 12/16 on-surface-variant, one line, items 10dp
- * apart, each a 14dp icon + text 4dp after it; the last item ellipsizes.
+ * apart, each a 14dp icon + text 4dp after it; the last item ellipsizes. At 200% font the items wrap onto more
+ * lines (2dp apart) instead of being cut (wireframe `.fs200 .mi`).
  */
 @Composable
 fun InfoLine(items: List<InfoItem>, modifier: Modifier = Modifier) {
+    val item = @Composable { info: InfoItem, itemModifier: Modifier, wrap: Boolean ->
+        Row(itemModifier, horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            Icon(info.icon, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant, modifier = Modifier.size(TripComponents.TripCard.infoIcon))
+            Text(
+                info.text,
+                style = TripTheme.typography.bodySmall.copy(letterSpacing = TripComponents.TripCard.infoTracking.sp),
+                color = TripTheme.colors.onSurfaceVariant,
+                maxLines = if (wrap) Int.MAX_VALUE else 1,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = wrap,
+            )
+        }
+    }
+    if (TripTheme.isLargeFont) {
+        FlowRow(
+            modifier,
+            horizontalArrangement = Arrangement.spacedBy(TripComponents.TripCard.infoGap),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) { items.forEach { item(it, Modifier, true) } }
+        return
+    }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(TripComponents.TripCard.infoGap), verticalAlignment = Alignment.CenterVertically) {
-        items.forEachIndexed { index, item ->
-            val last = index == items.lastIndex
-            Row(
-                if (last) Modifier.weight(1f, fill = false) else Modifier,
-                horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(item.icon, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant, modifier = Modifier.size(TripComponents.TripCard.infoIcon))
-                Text(
-                    item.text,
-                    style = TripTheme.typography.bodySmall.copy(letterSpacing = TripComponents.TripCard.infoTracking.sp),
-                    color = TripTheme.colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    softWrap = false,
-                )
-            }
+        items.forEachIndexed { index, info ->
+            item(info, if (index == items.lastIndex) Modifier.weight(1f, fill = false) else Modifier, false)
         }
     }
 }
@@ -90,7 +93,7 @@ fun TripRow(
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md)) {
         TripThumb(icon, color)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = TripTheme.typography.titleSmall, color = TripTheme.colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = TripTheme.typography.titleSmall, color = TripTheme.colors.onSurface, maxLines = TripTheme.nameMaxLines, overflow = TextOverflow.Ellipsis)
             lines.forEach { Text(it, style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             extra?.invoke(this)
         }
@@ -99,11 +102,10 @@ fun TripRow(
 }
 
 /**
- * Trip card (DESIGN "Thẻ chuyến đi"): white card, trip thumb, Title Card name (+ optional small [statusTag]),
- * [info] lines with icons, the favourite star pinned top-right ([onToggleFavorite] null = no star) and up to 3
- * stacked 22dp avatars + "+n" bottom-right ([people] = member key to name).
- * [ongoing] (section Đang diễn ra, SCR-003 FR-19): white → warm cream to the right + contour pattern bottom-right,
- * and the [dayLabel] pill ("Ngày n/N") next to the name.
+ * Trip card (DESIGN "Thẻ chuyến đi"): plain card, trip thumb, Title Card name (+ optional [statusTag] as a
+ * [StatusChip] in [statusTone]), [info] lines with icons, the favourite star pinned top-right ([onToggleFavorite]
+ * null = no star) and up to 3 stacked 22dp avatars + "+n" bottom-right ([people] = member key to name).
+ * [dayLabel] (section Đang diễn ra, SCR-003 FR-19): the "Ngày n/N" pill next to the name.
  */
 @Composable
 fun TripCard(
@@ -114,24 +116,15 @@ fun TripCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     statusTag: String? = null,
-    statusIcon: ImageVector? = null,
+    statusTone: StatusChipTone = StatusChipTone.Ended,
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
     people: List<Pair<String, String>> = emptyList(),
     memberCount: Int = people.size,
     placeholders: Set<String> = emptySet(),
-    ongoing: Boolean = false,
     dayLabel: String? = null,
 ) {
-    Box(modifier.fillMaxWidth().cardSurface(onClick = onClick).then(if (ongoing) Modifier.ongoingGround() else Modifier)) {
-        if (ongoing) {
-            // Contour pattern 200×120 hanging off the bottom-right corner; never sizes the card (clipped by it).
-            Image(
-                painterResource(R.drawable.illo_card_topo),
-                contentDescription = null,
-                modifier = Modifier.matchParentSize().wrapContentSize(Alignment.BottomEnd, unbounded = true).offset(x = 8.dp, y = 10.dp).size(200.dp, 120.dp),
-            )
-        }
+    Box(modifier.fillMaxWidth().cardSurface(onClick = onClick)) {
         Row(
             Modifier.fillMaxWidth().padding(TripTheme.spacing.lg),
             verticalAlignment = Alignment.Top,
@@ -149,11 +142,11 @@ fun TripCard(
                         title,
                         style = TripTheme.typography.titleSmall,
                         color = TripTheme.colors.onSurface,
-                        maxLines = 1,
+                        maxLines = TripTheme.nameMaxLines,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    statusTag?.let { TripTag(it, compact = true, icon = statusIcon) }
+                    statusTag?.let { StatusChip(it, statusTone) }
                     dayLabel?.let { DayChip(it) }
                 }
                 info.forEachIndexed { index, items ->
@@ -180,33 +173,23 @@ fun TripCard(
     }
 }
 
-/** `component.tripCard.ongoingGradient`: card colour to 42% of the width, then warm cream at the right edge. */
-@Composable
-private fun Modifier.ongoingGround(): Modifier {
-    val colors = TripTheme.colors
-    val warm = if (colors.isDark) ONGOING_WARM_DARK else ONGOING_WARM
-    return background(Brush.horizontalGradient(0f to colors.surfaceContainerLowest, 0.42f to colors.surfaceContainerLowest, 1f to warm))
-}
-
-/** "Ngày n/N" pill: secondary container, 20dp tall, 8dp sides, Label Small. */
+/** "Ngày n/N" pill: primary container, 20dp tall, 8dp sides, Label Small. */
 @Composable
 private fun DayChip(text: String) {
     Text(
         text,
         style = TripTheme.typography.labelSmall,
-        color = TripTheme.colors.onSecondaryContainer,
+        color = TripTheme.colors.onPrimaryContainer,
         maxLines = 1,
         modifier = Modifier
             .clip(CircleShape)
-            .background(TripTheme.colors.secondaryContainer)
+            .background(TripTheme.colors.primaryContainer)
             .heightIn(min = TripComponents.TripCard.dayChipHeight)
             .wrapContentHeight(Alignment.CenterVertically)
             .padding(horizontal = TripTheme.spacing.sm),
     )
 }
 
-private val ONGOING_WARM = Color(0xFFFFF4D8)
-private val ONGOING_WARM_DARK = Color(0xFF313733)
 
 /** Favourite star: own favourite, toggles immediately (offline write). 20dp; filled amber when on. */
 @Composable

@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey
 
 // Local mirror tables of LOCAL_DATA_MODEL §12. Column names = JSON field names of api/openapi.yaml (Trip.me.* flattened
 // to my_member_id, my_role, is_favorite, favorited_at). Times are ISO-8601 UTC text, dates YYYY-MM-DD, decimals text.
-// Every 1.0.0 table is here; Sau 1.0.0 tables (check-in, chat) join in their phase.
+// Every 1.0.0 table is here (chat: text only); Sau 1.0.0 tables (check-in) join in their phase.
 
 @Entity(tableName = "trips")
 data class TripEntity(
@@ -36,6 +36,8 @@ data class TripEntity(
     @ColumnInfo(name = "archived_at") val archivedAt: String?,
     @ColumnInfo(name = "deleted_at") val deletedAt: String?,
     val version: Int,
+    /** Trip.chat_enabled (FR-CHAT-13): SCR-028 shows the chat FAB. */
+    @ColumnInfo(name = "chat_enabled", defaultValue = "0") val chatEnabled: Boolean = false,
 )
 
 @Entity(tableName = "trip_members", indices = [Index(value = ["trip_id"], name = "trip_members_trip_idx")])
@@ -206,4 +208,18 @@ data class HistoryEntryEntity(
     @ColumnInfo(name = "entity_id") val entityId: String,
     val data: String,
     @ColumnInfo(name = "occurred_at") val occurredAt: String,
+)
+
+/**
+ * Group chat text messages (CHAT.md §4.1): pages loaded via `/messages`, delta-pulled ones, and my unsent ones (their
+ * send state lives in `pending_mutations`). A pending message has the device time as `created_at` until the 2xx.
+ */
+@Entity(tableName = "chat_messages", indices = [Index(value = ["trip_id", "created_at", "id"], name = "chat_messages_trip_idx")])
+data class ChatMessageEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "trip_id") val tripId: String,
+    @ColumnInfo(name = "sender_member_id") val senderMemberId: String,
+    val body: String,
+    val version: Int,
+    @ColumnInfo(name = "created_at") val createdAt: String,
 )

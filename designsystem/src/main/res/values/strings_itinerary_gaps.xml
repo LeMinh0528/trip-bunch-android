@@ -14,4 +14,5 @@
     <string name="psr_error_name_required">Nhập tiêu đề</string>
     <string name="psr_duration_none">Chưa đặt</string>
     <string name="iti_time_confirm">Xong</string>
+    <string name="gap_plc_moved_to_day">Đã đưa vào Ngày %1$s</string>
 </resources>

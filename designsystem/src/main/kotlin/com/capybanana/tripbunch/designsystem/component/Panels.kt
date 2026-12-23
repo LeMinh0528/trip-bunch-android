@@ -29,10 +29,9 @@ import androidx.compose.ui.unit.dp
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
-import com.capybanana.tripbunch.designsystem.theme.tripShadow
 
 /**
- * True inside sheets and dialogs: cards there drop their shadow ("Soft Card Rule"). Provided by [TripBottomSheet],
+ * True inside sheets and dialogs: cards there drop their outline ring. Provided by [TripBottomSheet],
  * [FullScreenSheet] and [TripDialog].
  */
 val LocalFlatCards = staticCompositionLocalOf { false }
@@ -42,33 +41,33 @@ val LocalFlatCards = staticCompositionLocalOf { false }
 fun FlatCards(content: @Composable () -> Unit) = CompositionLocalProvider(LocalFlatCards provides true, content = content)
 
 /**
- * White card shell shared by panels and grouped lists: soft teal-tinted card shadow on the tray (none in sheets /
- * dialogs), [shape] clip, optional ring and click.
+ * Card shell shared by panels and grouped lists (design-01): card colour, radius 16, no shadow, a 1dp outline-variant
+ * inner ring ([outline]; none in sheets / dialogs or when [border] replaces it), [shape] clip and optional click.
+ * Coloured shells (primary, balance, ticket) pass `outline = false`.
  */
 @Composable
 fun Modifier.cardSurface(
-    shape: Shape = RoundedCornerShape(TripTheme.radius.md),
-    color: Color = TripTheme.colors.surfaceContainerLowest,
+    shape: Shape = RoundedCornerShape(TripTheme.radius.card),
+    color: Color = TripTheme.colors.card,
     border: BorderStroke? = null,
-    shadow: Boolean = true,
+    outline: Boolean = true,
     onClick: (() -> Unit)? = null,
 ): Modifier {
-    val lifted = shadow && !LocalFlatCards.current
+    val stroke = border ?: BorderStroke(1.dp, TripTheme.colors.outlineVariant).takeIf { outline && !LocalFlatCards.current }
     return this
-        .then(if (lifted) Modifier.tripShadow(TripTheme.elevation.card, shape) else Modifier)
         .clip(shape)
         .background(color)
-        .then(if (border != null) Modifier.border(border, shape) else Modifier)
+        .then(if (stroke != null) Modifier.border(stroke, shape) else Modifier)
         .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
 }
 
-/** Filled card (white, 12dp, 16dp padding) on the tray. Clickable when [onClick] is set. */
+/** Filled card (card colour, 16dp corners and padding, outline ring). Clickable when [onClick] is set. */
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     border: BorderStroke? = null,
-    color: Color = TripTheme.colors.surfaceContainerLowest,
+    color: Color = TripTheme.colors.card,
     contentPadding: Dp = TripTheme.spacing.lg,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -95,7 +94,7 @@ fun SelectedPanel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, 
 @Composable
 fun SoftPanel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val outline = TripTheme.colors.outlineVariant
-    val radius = TripTheme.radius.md
+    val radius = TripTheme.radius.card
     Column(
         modifier
             .fillMaxWidth()
@@ -106,7 +105,7 @@ fun SoftPanel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, cont
                     style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH.toPx(), GAP.toPx()))),
                 )
             }
-            .cardSurface(color = Color.Transparent, shadow = false, onClick = onClick)
+            .cardSurface(color = Color.Transparent, outline = false, onClick = onClick)
             .padding(TripTheme.spacing.lg),
         verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.xs),
         content = content,

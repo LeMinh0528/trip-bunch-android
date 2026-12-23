@@ -19,6 +19,7 @@ import com.capybanana.tripbunch.designsystem.component.GroupedList
 import com.capybanana.tripbunch.designsystem.component.GroupedSection
 import com.capybanana.tripbunch.designsystem.component.MemberBalanceRow
 import com.capybanana.tripbunch.designsystem.component.SectionHeader
+import com.capybanana.tripbunch.designsystem.component.SectionHeaderValue
 import com.capybanana.tripbunch.designsystem.component.SettingsRow
 import com.capybanana.tripbunch.designsystem.component.StateAction
 import com.capybanana.tripbunch.designsystem.component.TripBanner
@@ -91,10 +92,8 @@ internal fun LazyListScope.expenseSections(
         return
     }
     item(key = "members-header") {
-        // Wireframe: "Còn lại" is a second `.k` (Title Small, primary).
-        SectionHeader(stringResource(R.string.ext_section_members)) {
-            Text(stringResource(R.string.ext_col_remaining), style = TripTheme.typography.titleSmall, color = TripTheme.colors.primary)
-        }
+        // Wireframe: "Còn lại" is a second `.k` (muted label).
+        SectionHeader(stringResource(R.string.ext_section_members)) { SectionHeaderValue(stringResource(R.string.ext_col_remaining)) }
     }
     item(key = "members") {
         GroupedList(money.balances) { b ->

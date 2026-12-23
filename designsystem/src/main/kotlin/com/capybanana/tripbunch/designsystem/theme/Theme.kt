@@ -14,11 +14,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 
 /**
- * Material 3 colour roles from tokens.json 0.5.0 (tonal spot from seed #0F5257) + success / warning custom colours
- * + the TripBunch header band and content tray. Names match iOS. Dynamic colour is off on purpose (MOBILE §3).
+ * Colour roles from tokens.json (design-01 "Màu tiền polymer": primary = 20.000 blue #2D4FA0) + success / warning
+ * custom colours + the TripBunch header band and content area. Names match iOS. Dynamic colour is off on purpose (MOBILE §3).
  */
 @Immutable
 data class TripColors(
@@ -63,15 +64,15 @@ data class TripColors(
     val onWarning: Color,
     val warningContainer: Color,
     val onWarningContainer: Color,
-    /** Status bar + top app bar + tabs (secondaryContainer 62% over surface). */
+    /** Status bar + top app bar + tabs: flat white (dark #161A24), 1dp outline-variant line below. */
     val headerBand: Color,
-    /** Content tray under the band, ticket notches (secondaryContainer 26% over surface; dark 10%). */
+    /** Content area under the header (= surface): flat, no rounded tray. Also the ticket notches. */
     val contentTray: Color,
     val isDark: Boolean,
 ) {
     /**
      * The TripBunch "white card" role: cards, groups, fields. Light = surfaceContainerLowest; dark = color.dark.card
-     * #1E2627 (dark lowest is darker than the background, so [DarkTripColors] maps lowest onto card, like hifi-dark.css).
+     * (dark lowest is darker than the background, so [DarkTripColors] maps lowest onto card, like hifi-dark.css).
      */
     val card: Color get() = surfaceContainerLowest
 
@@ -94,17 +95,19 @@ data class TripColors(
     val onOnboarding: Color get() = if (isDark) Tokens.Onboarding.onBackgroundDark else Tokens.Onboarding.onBackground
     val onboardingCard: Color get() = if (isDark) Tokens.Onboarding.cardDark else Tokens.Onboarding.card
 
-    /** Gradient band of the 3 root screens (tokens.json `color.rootHeader`): base + warm / cool glows, ink. */
-    val rootHeaderBase: Color get() = if (isDark) Tokens.RootHeader.baseDark else Tokens.RootHeader.base
-    val rootHeaderGlowWarm: Color get() = if (isDark) Tokens.RootHeader.glowWarmDark else Tokens.RootHeader.glowWarm
-    val rootHeaderGlowCool: Color get() = if (isDark) Tokens.RootHeader.glowCoolDark else Tokens.RootHeader.glowCool
+    /** Pale sky of the 3 root headers and the Archive screen (tokens.json `color.rootHeader.sky`), ink. */
+    val rootHeaderSky: Color get() = if (isDark) Tokens.RootHeader.skyDark else Tokens.RootHeader.sky
     val onRootHeader: Color get() = if (isDark) Tokens.RootHeader.onHeaderDark else Tokens.RootHeader.onHeader
 
-    /** TripBunch snackbar (tokens.json `color.snackbar`, wireframe `.snack`): teal ground, white ink, pale-cyan action pill. */
+    /** TripBunch snackbar (tokens.json `color.snackbar`, wireframe `.snack`): ink-blue ground, white ink, pale-blue action pill. */
     val snackbar: Color get() = if (isDark) Tokens.Snackbar.backgroundDark else Tokens.Snackbar.background
     val onSnackbar: Color get() = if (isDark) Tokens.Snackbar.contentDark else Tokens.Snackbar.content
     val snackbarAction: Color get() = if (isDark) Tokens.Snackbar.actionDark else Tokens.Snackbar.action
     val onSnackbarAction: Color get() = if (isDark) Tokens.Snackbar.onActionDark else Tokens.Snackbar.onAction
+
+    /** Balance card ground (tokens.json `balanceOwed` / `balanceDebt`): owed / even = 20.000 blue, owing = 200.000 red. */
+    val balanceOwed: Color get() = if (isDark) Tokens.Dark.balanceOwed else Tokens.Light.balanceOwed
+    val balanceDebt: Color get() = if (isDark) Tokens.Dark.balanceDebt else Tokens.Light.balanceDebt
 }
 
 internal val LightTripColors = with(Tokens.Light) {
@@ -183,7 +186,8 @@ data class TripRadius(
     val textField: Dp = Tokens.Shape.textField,
     val ticket: Dp = Tokens.Shape.ticket,
     val profileCard: Dp = Tokens.Shape.profileCard,
-    val tray: Dp = Tokens.Shape.contentTray,
+    /** Cards, groups, lists (16). */
+    val card: Dp = Tokens.Shape.card,
     val dayBlock: Dp = Tokens.Shape.dayBlock,
     val rangeSummary: Dp = Tokens.Shape.rangeSummary,
     /** Balance / paid-card direction icon (10). */
@@ -285,7 +289,15 @@ object TripTheme {
     val elevation: TripElevation @Composable get() = LocalTripElevation.current
     val stateLayer: TripStateLayer @Composable get() = LocalTripStateLayer.current
     val motion: TripMotion @Composable get() = LocalTripMotion.current
+
+    /** Device font size 200% (wireframe 11-adapt §B, NFR-07): layouts switch to their large-text form. */
+    val isLargeFont: Boolean @Composable get() = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
+
+    /** Max lines of a name in a list (trip, expense, person): 1 + "…", 2 at 200% font (tokens `fontScale200.nameMaxLines`). */
+    val nameMaxLines: Int @Composable get() = if (isLargeFont) TripComponents.Adaptation.nameMaxLines else 1
 }
+
+private const val LARGE_FONT_SCALE = 2f
 
 @Composable
 fun TripBunchTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {

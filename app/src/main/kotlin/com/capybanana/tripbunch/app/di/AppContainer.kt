@@ -11,6 +11,7 @@ import com.capybanana.tripbunch.app.di.feature.membersDeps
 import com.capybanana.tripbunch.app.di.feature.historyDeps
 import com.capybanana.tripbunch.app.di.feature.statsDeps
 import com.capybanana.tripbunch.app.di.feature.syncDeps
+import com.capybanana.tripbunch.app.di.feature.chatDeps
 import kotlinx.coroutines.CoroutineScope
 
 /**
@@ -37,4 +38,5 @@ class AppContainer(context: Context, scope: CoroutineScope, environment: AppEnvi
     val historyDeps = historyDeps(data)
     val statsDeps = statsDeps(data)
     val syncDeps = syncDeps(data)
+    val chatDeps = chatDeps(data)
 }

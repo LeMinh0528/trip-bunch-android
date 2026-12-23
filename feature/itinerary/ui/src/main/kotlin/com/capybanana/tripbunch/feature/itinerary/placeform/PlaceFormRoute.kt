@@ -169,7 +169,8 @@ private fun SaveFooter(state: PlaceFormUiState, onSave: () -> Unit) {
         TripButton(
             text = stringResource(R.string.psr_save),
             onClick = onSave,
-            enabled = !state.isLocked,
+            // Budget item: dimmed until it has a name and an amount (SCR-007).
+            enabled = !state.isLocked && (state.kind != PlaceKind.BUDGET_ITEM || (state.name.isNotBlank() && state.budgetCost.isValid)),
             loading = state.isSaving,
             size = TripButtonSize.Medium,
             modifier = Modifier.fillMaxWidth().padding(top = TripTheme.spacing.xs),

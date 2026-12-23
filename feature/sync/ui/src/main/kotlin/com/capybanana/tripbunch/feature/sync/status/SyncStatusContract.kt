@@ -32,11 +32,17 @@ internal data class SyncStatusUiState(
 internal fun PendingChange.canEdit(orphan: Boolean): Boolean =
     !orphan && (entity == SyncEntity.EXPENSE || entity == SyncEntity.PLACE)
 
+/** A chat message is never edited: its first button is "Gửi lại" = the same message re-queued, same id (SYN-08). */
+internal val PendingChange.resendsInsteadOfEdit: Boolean get() = entity == SyncEntity.CHAT_MESSAGE
+
+internal fun PendingChange.hasPrimaryAction(orphan: Boolean): Boolean = canEdit(orphan) || (!orphan && resendsInsteadOfEdit)
+
 /** Undoing an update / delete restores the server copy, so it needs network (syn_discard_need_network). */
 internal val PendingChange.discardNeedsNetwork: Boolean get() = op != SyncOp.CREATE
 
 internal sealed interface SyncStatusIntent {
     data object Back : SyncStatusIntent
+    /** "Sửa", or "Gửi lại" for a chat message ([resendsInsteadOfEdit]). */
     data class Edit(val change: PendingChange) : SyncStatusIntent
     data class RequestDiscard(val change: PendingChange) : SyncStatusIntent
     data object ConfirmDiscard : SyncStatusIntent

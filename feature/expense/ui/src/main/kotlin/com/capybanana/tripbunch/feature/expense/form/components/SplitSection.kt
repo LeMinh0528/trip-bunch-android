@@ -89,7 +89,7 @@ internal fun SplitSection(state: ExpenseFormUiState, onIntent: (ExpenseFormInten
                     RadioRow(
                         selected = m.id == state.onePersonId,
                         onClick = { onIntent(ExpenseFormIntent.SelectOnePerson(m.id)) },
-                        title = m.displayName,
+                        title = m.label(),
                         leading = { MemberAvatar(m.displayName, m.id.value, size = AvatarSize.Small, isPlaceholder = m.isPlaceholder) },
                         trailing = { ShareText(state, shares[m.id]) },
                         kind = ListRowKind.List,
@@ -127,6 +127,7 @@ private fun CustomRow(state: ExpenseFormUiState, member: Member, share: ShareLin
     MemberRow(
         name = member.displayName,
         memberKey = member.id.value,
+        isMe = member.isMe,
         isPlaceholder = member.isPlaceholder,
         avatarSize = AvatarSize.Small,
         // Percent / shares: the computed amount sits under the name.

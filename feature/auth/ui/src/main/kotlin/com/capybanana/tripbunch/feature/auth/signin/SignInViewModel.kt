@@ -38,7 +38,11 @@ internal class SignInViewModel(
         when (intent) {
             SignInIntent.GoogleClicked -> {
                 val s = _state.value
-                if (!s.isOnline || s.isAuthenticating) return
+                if (s.isAuthenticating) return
+                if (!s.isOnline) {
+                    _effects.trySend(SignInUiEffect.ShowOffline)
+                    return
+                }
                 _state.update { it.copy(isAuthenticating = true) }
                 _effects.trySend(SignInUiEffect.RequestGoogleToken)
             }

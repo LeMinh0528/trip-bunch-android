@@ -22,9 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,8 +36,8 @@ import com.capybanana.tripbunch.designsystem.theme.TripComponents
 data class TicketStat(val value: String, val label: String)
 
 /**
- * "Chuyến đã đi" boarding-pass ticket (DESIGN signature, SCR-026): 20dp corners, soft 118° gradient (primary
- * container → secondary container → success tint), a 48dp primary plane disc, the trip count as Display Small,
+ * "Chuyến đã đi" boarding-pass ticket (DESIGN signature, SCR-026): 16dp corners, flat primary container with
+ * on-primary-container ink (design-01), a 48dp primary plane disc, the trip count as Display Small,
  * [label] on one line, optional [badge] (favourite count) top-right; a dashed perforation with two tray-coloured
  * notches, then the 2-stat stub.
  */
@@ -47,15 +45,8 @@ data class TicketStat(val value: String, val label: String)
 fun TripTicket(count: String, label: String, stats: List<TicketStat>, modifier: Modifier = Modifier, badge: (@Composable () -> Unit)? = null) {
     val colors = TripTheme.colors
     val shape = RoundedCornerShape(TripTheme.radius.ticket)
-    val ink = colors.onSecondaryContainer
-    val gradient = Brush.linearGradient(
-        0f to colors.primaryContainer.copy(alpha = TripComponents.Ticket.startMix).compositeOver(colors.secondaryContainer),
-        TripComponents.Ticket.mid to colors.secondaryContainer,
-        1f to colors.successContainer.copy(alpha = TripComponents.Ticket.endMix).compositeOver(colors.secondaryContainer),
-        start = Offset.Zero,
-        end = Offset.Infinite,
-    )
-    Column(modifier.fillMaxWidth().cardSurface(shape = shape).background(gradient).semantics(mergeDescendants = true) { }) {
+    val ink = colors.onPrimaryContainer
+    Column(modifier.fillMaxWidth().cardSurface(shape = shape, color = colors.primaryContainer, outline = false).semantics(mergeDescendants = true) { }) {
         Box(Modifier.fillMaxWidth()) {
             Row(
                 Modifier.fillMaxWidth().padding(start = TripTheme.spacing.lg, end = TripTheme.spacing.lg, top = TripTheme.spacing.lg, bottom = TripComponents.Ticket.mainBottom),
@@ -66,7 +57,7 @@ fun TripTicket(count: String, label: String, stats: List<TicketStat>, modifier: 
                     Icon(TripIcons.Plane, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(TripComponents.Ticket.discIcon))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(count, style = TripTheme.typography.displaySmall.copy(lineHeight = TripComponents.Ticket.countLine), color = colors.onSurface)
+                    Text(count, style = TripTheme.typography.displaySmall.copy(lineHeight = TripComponents.Ticket.countLine), color = ink)
                     Text(label, style = TripTheme.typography.bodyMedium, color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -81,7 +72,7 @@ fun TripTicket(count: String, label: String, stats: List<TicketStat>, modifier: 
                     Box(Modifier.padding(horizontal = TripComponents.Ticket.stubGap).width(1.dp).fillMaxHeight().background(ink.copy(alpha = TripComponents.Ticket.dividerAlpha)))
                 }
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(TripComponents.Ticket.statGap)) {
-                    Text(stat.value, style = TripTheme.typography.titleLarge.copy(fontWeight = TripTheme.typography.displaySmall.fontWeight, fontFeatureSettings = "tnum"), color = colors.onSurface)
+                    Text(stat.value, style = TripTheme.typography.titleLarge.copy(fontWeight = TripTheme.typography.displaySmall.fontWeight, fontFeatureSettings = "tnum"), color = ink)
                     Text(stat.label, style = TripTheme.typography.bodySmall.copy(fontSize = TripComponents.Ticket.statLabel), color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -89,11 +80,11 @@ fun TripTicket(count: String, label: String, stats: List<TicketStat>, modifier: 
     }
 }
 
-/** Dashed tear line (on-secondary-container 35%, 10dp rhythm) with two 22dp notches in the tray colour. */
+/** Dashed tear line (on-primary-container 35%, 10dp rhythm) with two 22dp notches in the content colour. */
 @Composable
 private fun Perforation() {
     val colors = TripTheme.colors
-    val line = colors.onSecondaryContainer.copy(alpha = TripComponents.Ticket.perforationAlpha)
+    val line = colors.onPrimaryContainer.copy(alpha = TripComponents.Ticket.perforationAlpha)
     val notch = colors.contentTray
     Canvas(Modifier.fillMaxWidth().height(TripComponents.Ticket.notch)) {
         val y = size.height / 2

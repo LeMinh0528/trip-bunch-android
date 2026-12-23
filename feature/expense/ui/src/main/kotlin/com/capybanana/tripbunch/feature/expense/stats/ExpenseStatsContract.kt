@@ -44,7 +44,8 @@ internal sealed interface ExpenseStatsIntent {
 }
 
 internal sealed interface ExpenseStatsUiEffect {
-    data class ShowMessage(val text: UiText) : ExpenseStatsUiEffect
+    /** Info bar; with [retry] an E3 bar with "Thử lại" (CSV write failure). */
+    data class ShowMessage(val text: UiText, val retry: ExpenseStatsIntent? = null) : ExpenseStatsUiEffect
     data class ShowError(val what: UiText, val code: ErrorCode, val retry: ExpenseStatsIntent) : ExpenseStatsUiEffect
     data class ShareCsv(val fileName: String, val content: String, val unsyncedCount: Int) : ExpenseStatsUiEffect
 }

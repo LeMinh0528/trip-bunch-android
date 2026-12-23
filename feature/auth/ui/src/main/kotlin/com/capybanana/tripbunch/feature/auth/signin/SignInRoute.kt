@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.GoogleSignInButton
-import com.capybanana.tripbunch.designsystem.component.OfflineNote
 import com.capybanana.tripbunch.designsystem.component.TopBarIconButton
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarHost
 import com.capybanana.tripbunch.designsystem.component.TripSnackbarKind
@@ -100,6 +99,9 @@ internal fun SignInRoute(
                 )
                 SignInUiEffect.Done -> onDone()
                 SignInUiEffect.OpenGuest -> onOpenGuest()
+                SignInUiEffect.ShowOffline -> launch {
+                    snackbar.showTripMessage(context.getString(R.string.auth_error_offline), icon = TripIcons.CloudOff)
+                }
                 // launch: the bar waits for its timeout / tap; Google effects must not queue behind it.
                 is SignInUiEffect.ShowError -> launch {
                     val title = if (effect.upgrade) R.string.auth_err_upgrade_title else R.string.auth_error_generic
@@ -171,12 +173,10 @@ internal fun SignInScreen(
             TripSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         OnboardingFooter(spacing = 12.dp) {
-            if (!state.isOnline) OfflineNote(stringResource(R.string.auth_error_offline))
             GoogleSignInButton(
                 text = stringResource(R.string.auth_google),
                 onClick = { onIntent(SignInIntent.GoogleClicked) },
                 modifier = Modifier.fillMaxWidth().semantics { if (state.isAuthenticating) liveRegion = LiveRegionMode.Polite },
-                enabled = state.isOnline,
                 loading = state.isAuthenticating,
                 height = TripTheme.sizes.buttonMedium,
             )

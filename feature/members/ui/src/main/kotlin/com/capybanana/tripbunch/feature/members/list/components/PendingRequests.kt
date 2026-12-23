@@ -27,6 +27,7 @@ import com.capybanana.tripbunch.designsystem.component.GroupedList
 import com.capybanana.tripbunch.designsystem.component.ListRow
 import com.capybanana.tripbunch.designsystem.component.MemberAvatar
 import com.capybanana.tripbunch.designsystem.component.Panel
+import com.capybanana.tripbunch.designsystem.component.TripBanner
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
@@ -70,12 +71,13 @@ internal fun PendingEntryCard(requests: List<RequestItem>, onClick: () -> Unit, 
 
 /**
  * Full-screen "Chờ duyệt" (wireframe 06): every request in one card, one row each with × (reject) / ✓ (approve),
- * sent on tap. The screen's snackbar renders in the footer so E3 errors stay visible over the sheet.
+ * sent on tap. Offline: buttons dimmed, banner on top. The screen's snackbar renders in the footer so E3 errors stay visible over the sheet.
  */
 @Composable
 internal fun PendingSheet(
     requests: List<RequestItem>,
     enabled: Boolean,
+    isOnline: Boolean,
     busyIds: Set<JoinRequestId>,
     snackbar: SnackbarHostState,
     onApprove: (RequestItem) -> Unit,
@@ -88,6 +90,7 @@ internal fun PendingSheet(
         onClose = onClose,
         snackbar = snackbar,
     ) {
+        if (!isOnline) TripBanner(stringResource(R.string.mem_need_network), icon = TripIcons.CloudOff)
         GroupedList(requests) { request ->
             val active = enabled && request.id !in busyIds
             val name = request.requesterName

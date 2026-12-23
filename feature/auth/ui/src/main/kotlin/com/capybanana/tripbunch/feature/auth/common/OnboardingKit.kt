@@ -47,10 +47,10 @@ import com.capybanana.tripbunch.feature.auth.R as AuthR
 
 // Shared pieces of the onboarding world (SCR-001 welcome + SCR-002), tokens.json `color.onboarding` / `assets.onboarding`.
 
-/** Title 32/36 700 −0.02em (`assets.onboarding.typography.title`). */
+/** Title 28/32 700 −0.02em (`assets.onboarding.typography.title`). */
 internal val onboardingTitle: TextStyle
     @Composable get() = TripTheme.typography.headlineMedium.copy(
-        fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em,
+        fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em,
     )
 
 /** Body 15/22 (`assets.onboarding.typography.body`), ink at 78%. */

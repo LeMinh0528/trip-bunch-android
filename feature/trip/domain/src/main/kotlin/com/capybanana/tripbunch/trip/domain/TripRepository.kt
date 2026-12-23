@@ -43,6 +43,9 @@ interface TripRepository {
 
     suspend fun unarchiveTrip(tripId: TripId)
 
+    /** Owner's group chat switch: online only, never queued (CHAT.md §7.1). */
+    suspend fun setChatEnabled(tripId: TripId, enabled: Boolean)
+
     suspend fun leaveTrip(tripId: TripId)
 
     suspend fun transferOwner(tripId: TripId, to: MemberId)

@@ -311,3 +311,21 @@ interface HistoryDao {
         insert(entries)
     }
 }
+
+@Dao
+interface ChatDao {
+    @Query("SELECT * FROM chat_messages WHERE trip_id = :tripId ORDER BY created_at, id")
+    fun observeMessages(tripId: String): Flow<List<ChatMessageEntity>>
+
+    @Query("SELECT * FROM chat_messages WHERE id = :id")
+    suspend fun message(id: String): ChatMessageEntity?
+
+    @Upsert
+    suspend fun upsert(messages: List<ChatMessageEntity>)
+
+    @Query("DELETE FROM chat_messages WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("DELETE FROM chat_messages WHERE trip_id = :tripId")
+    suspend fun deleteTrip(tripId: String)
+}

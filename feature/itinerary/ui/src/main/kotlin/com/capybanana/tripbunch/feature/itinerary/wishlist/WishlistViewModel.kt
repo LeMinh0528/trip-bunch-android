@@ -9,6 +9,7 @@ import com.capybanana.tripbunch.itinerary.domain.ObserveWishlistUseCase
 import com.capybanana.tripbunch.itinerary.domain.TogglePlaceVoteUseCase
 import com.capybanana.tripbunch.trip.domain.ObserveTripMembersUseCase
 import com.capybanana.tripbunch.itinerary.domain.ItineraryPermissions
+import com.capybanana.tripbunch.feature.itinerary.common.minuteToTime
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,6 +30,7 @@ import kotlinx.coroutines.launch
 
 internal class WishlistViewModel(
     private val tripId: TripId,
+    target: WishlistTarget?,
     observeWishlist: ObserveWishlistUseCase,
     observeTripMembers: ObserveTripMembersUseCase,
     itineraryRepository: ItineraryRepository,
@@ -37,7 +39,7 @@ internal class WishlistViewModel(
 ) : ViewModel() {
 
     /** Screen-local part of the state (filters, selection, sheets). */
-    private val local = MutableStateFlow(WishlistUiState(isLoading = false))
+    private val local = MutableStateFlow(WishlistUiState(isLoading = false, target = target, selectionMode = target != null))
     private val effectChannel = Channel<WishlistUiEffect>(Channel.BUFFERED)
     val effects: Flow<WishlistUiEffect> = effectChannel.receiveAsFlow()
 
@@ -58,6 +60,7 @@ internal class WishlistViewModel(
             // the wrong state (toggling "Mine" off over 0 items showed the unfiltered empty state before the list).
             filter = filter,
             wishlist = data,
+            hasItems = places.any { it.isInWishlist || it.fromWishlist },
             myMemberId = trip.myMemberId,
             memberNames = members.associate { it.id to it.displayName },
             dayPlaceCounts = places.filter { it.kind == PlaceKind.PLACE }.mapNotNull { it.dayId }.groupingBy { it }.eachCount(),
@@ -69,12 +72,16 @@ internal class WishlistViewModel(
 
     fun onIntent(intent: WishlistIntent) {
         when (intent) {
-            WishlistIntent.Back -> if (local.value.selectionMode) exitSelection() else send(WishlistUiEffect.Back)
+            WishlistIntent.Back -> if (local.value.selectionMode && local.value.target == null) exitSelection() else send(WishlistUiEffect.Back)
             WishlistIntent.Add -> send(WishlistUiEffect.Add)
             is WishlistIntent.OpenPlace -> if (local.value.selectionMode) {
                 // In selection mode the whole card toggles; scheduled items are not selectable.
                 if (intent.place.isInWishlist) {
-                    local.update { s -> s.copy(selected = if (intent.place.id in s.selected) s.selected - intent.place.id else s.selected + intent.place.id) }
+                    local.update { s ->
+                        val id = intent.place.id
+                        // From a timeline slot exactly one item is chosen.
+                        s.copy(selected = if (id in s.selected) s.selected - id else if (s.target != null) setOf(id) else s.selected + id)
+                    }
                 }
             } else {
                 send(WishlistUiEffect.OpenPlace(intent.place.id))
@@ -87,9 +94,10 @@ internal class WishlistViewModel(
             WishlistIntent.ToggleMine -> local.update { it.copy(filter = it.filter.copy(mineOnly = !it.filter.mineOnly)) }
             is WishlistIntent.SetCategory -> local.update { it.copy(filter = it.filter.copy(category = intent.category), sheet = null) }
             is WishlistIntent.OpenSheet -> local.update { it.copy(sheet = intent.sheet) }
-            WishlistIntent.DismissSheet -> local.update { it.copy(sheet = null) }
+            is WishlistIntent.OpenVoters -> local.update { it.copy(votersOf = intent.place.id) }
+            WishlistIntent.DismissSheet -> local.update { it.copy(sheet = null, votersOf = null) }
             WishlistIntent.EnterSelection -> local.update { it.copy(selectionMode = true, selected = emptySet()) }
-            WishlistIntent.ExitSelection -> exitSelection()
+            WishlistIntent.ExitSelection -> if (local.value.target != null) send(WishlistUiEffect.Back) else exitSelection()
             WishlistIntent.ToggleScheduled -> local.update { it.copy(showScheduled = !it.showScheduled) }
             is WishlistIntent.MoveTo -> move(intent)
             WishlistIntent.SetTripDates -> send(WishlistUiEffect.EditTripDates)
@@ -100,11 +108,20 @@ internal class WishlistViewModel(
         val ids = local.value.selected.toList()
         val dayIndex = state.value.wishlist?.days?.firstOrNull { it.id == intent.dayId }?.index ?: return
         local.update { it.copy(sheet = null, isMoving = true) }
+        val target = local.value.target
+        if (target != null) {
+            // Slot mode: the one item goes straight to the tapped day / time, then back to SCR-005 (SCR-029 AC-05).
+            write {
+                movePlaces(ids, target.dayId, minuteToTime(target.startMinute))
+                send(WishlistUiEffect.Back)
+            }
+            return
+        }
         write {
             // Timed items land at their own start; the rest go to "Chưa xếp giờ" (SCR-029).
             movePlaces(ids, intent.dayId, keepStart = true)
             exitSelection()
-            send(WishlistUiEffect.Moved(ids.size, dayIndex))
+            send(WishlistUiEffect.Moved(ids.size, intent.dayId, dayIndex))
         }
     }
 

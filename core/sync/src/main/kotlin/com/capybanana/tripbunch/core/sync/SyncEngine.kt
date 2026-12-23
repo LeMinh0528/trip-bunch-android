@@ -17,6 +17,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -32,6 +33,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -79,15 +82,19 @@ interface SyncParticipant {
 
     /** What SCR-025 shows for the row. */
     suspend fun label(mutation: Mutation): String = mutation.entityId
+
+    /** "Huỷ" in SCR-025 dropped the row: undo local-only state (a chat message that was never sent). */
+    suspend fun discarded(mutation: Mutation) {}
 }
 
 /**
  * The sync engine of MOBILE §2.1 / Domain Requirements §9: outbox sent in order per trip, delta pull per trip with a
  * cursor, every received page applied to Room in one transaction. Runs on start, after each write ([record]), when the
- * app comes to the foreground or the network returns ([requestSync]), and from the periodic worker ([syncNow]).
+ * app comes to the foreground or the network returns ([requestSync]), from the periodic worker ([syncNow]), and for
+ * one trip when the realtime socket says it changed ([requestTrip]).
  *
- * ponytail: one loop for all trips, trips one after another (docs allow trips in parallel); every run pulls every trip.
- * Fine for the handful of trips a user has. No WebSocket yet (FR-SYNC-07): delta pull on those triggers only.
+ * ponytail: one loop for all trips, trips one after another (docs allow trips in parallel); a full run pulls every trip.
+ * Fine for the handful of trips a user has.
  * A participant added in a later phase must reset cursors (bump the Room version: destructive migration = full reload),
  * or changes of its entities already skipped by old cursors are never pulled.
  */
@@ -101,6 +108,8 @@ class SyncEngine(
     private val prefs = context.applicationContext.getSharedPreferences("sync", Context.MODE_PRIVATE)
     internal val participants = mutableListOf<SyncParticipant>()
     private val wake = Channel<Unit>(Channel.CONFLATED)
+    private val fullRun = AtomicBoolean(false)
+    private val dirtyTrips: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val mutex = Mutex()
     private var retryJob: Job? = null
     private val lastCreatedAt = AtomicLong(0)
@@ -109,6 +118,17 @@ class SyncEngine(
 
     /** A queued change lost to a newer server copy (409): :app shows `sync_taken_latest` (FR-SYNC-04). */
     val conflicts: SharedFlow<Unit> = _conflicts
+
+    private val remote = RemoteEvents(db)
+
+    /** What other members just did, emitted after the pull that brought it committed: :app shows a banner (14-notify). */
+    val events: SharedFlow<RemoteEvent> = remote.events
+
+    /** A banner found outside a pull (a new join request). */
+    fun emit(event: RemoteEvent) = remote.emit(event)
+
+    /** Set by the trip data module: realtime `join_request.changed` (trip id, request id), Owner only, not in the pull. */
+    var joinRequestChanged: (suspend (String, String) -> Unit)? = null
 
     /** Set by the trip data module: refreshes the list of my trips into Room (listTrips) and forgets trips I left. */
     var tripIndex: (suspend () -> Unit)? = null
@@ -134,7 +154,7 @@ class SyncEngine(
         scope.launch(Dispatchers.IO) {
             for (signal in wake) {
                 try {
-                    runOnce()
+                    runOnce(full = fullRun.getAndSet(false))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -144,13 +164,20 @@ class SyncEngine(
         }
     }
 
-    /** Non-blocking: coalesces into one run. */
+    /** Non-blocking: coalesces into one run over every trip. */
     fun requestSync() {
+        fullRun.set(true)
+        wake.trySend(Unit)
+    }
+
+    /** Non-blocking: send the outbox of and pull only [tripId] (a realtime message for it); joins any pending run. */
+    fun requestTrip(tripId: String) {
+        dirtyTrips += tripId
         wake.trySend(Unit)
     }
 
     /** One full run, for the periodic background worker. */
-    suspend fun syncNow() = runOnce()
+    suspend fun syncNow() = runOnce(full = true)
 
     /**
      * Offline-capable write (FR-SYNC-02): [localWrite] and the outbox row in one transaction, then a sync is requested.
@@ -191,23 +218,33 @@ class SyncEngine(
         return dbTime(java.time.Instant.ofEpochMilli(millis))
     }
 
-    private suspend fun runOnce() = mutex.withLock {
+    private suspend fun runOnce(full: Boolean) = mutex.withLock {
+        // Taken before the checks below: trips dropped by an early return are covered by the full run that follows
+        // sign-in / account switch (start() requests one).
+        val only = dirtyTrips.toSet().also { dirtyTrips.removeAll(it) }
         val session = network.session.currentBlocking()
         if (session == null || session.expired || network.upgradeRequired.value) return@withLock
         // Account switch in flight: the local data still belongs to the old owner. The session collector in start()
         // wipes it, records the new owner, then requests a sync; never send the old outbox with the new account.
         if (prefs.getString(OWNER, null) != session.user.id.toString()) return@withLock
-        try {
-            tripIndex?.invoke()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // Offline / server error: sync what is already local.
+        // Trip rows before tripIndex / pull refresh them: status and archive transitions are read against these.
+        val before = db.trips().observeTrips().first().associateBy { it.id }
+        val trips = if (full) {
+            try {
+                tripIndex?.invoke()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Offline / server error: sync what is already local.
+            }
+            (db.trips().tripIds() + db.outbox().tripIds()).distinct()
+        } else {
+            only.filter { db.trips().trip(it) != null } // a trip forgotten since the message: nothing to pull
         }
-        val trips = (db.trips().tripIds() + db.outbox().tripIds()).distinct()
         for (tripId in trips) {
             if (!sendOutbox(tripId)) return@withLock
-            pull(tripId)
+            val changed = pull(tripId)
+            remote.resolve(tripId, before[tripId], changed)
         }
         scheduleRetry()
     }
@@ -283,25 +320,33 @@ class SyncEngine(
         }
     }
 
-    /** Delta pull from the stored cursor; no cursor = the whole trip (FR-SYNC-06, FR-SYNC-24). */
-    private suspend fun pull(tripId: String, retried: Boolean = false) {
+    /**
+     * Delta pull from the stored cursor; no cursor = the whole trip (FR-SYNC-06, FR-SYNC-24). Returns the committed
+     * items that may be another member's news ([RemoteEvents.isNew]); a full reload returns none.
+     */
+    private suspend fun pull(tripId: String, retried: Boolean = false): List<ChangeItem> {
         var cursor = db.syncState().get(tripId)?.cursor
+        val changed = mutableListOf<ChangeItem>()
         try {
             do {
                 val page = network.getJson("/trips/$tripId/changes", cursor?.let { mapOf("since" to it.toString()) }.orEmpty())
                 val items = page["items"]!!.jsonArray.map { changeItem(it.jsonObject) }
                 val next = page["next_cursor"]!!.jsonPrimitive.long
                 val full = cursor == null
-                db.transaction {
+                val fresh = db.transaction {
                     if (full) participants.forEach { it.clearTrip(tripId, gone = false) }
-                    for (item in items) {
+                    items.filter { item ->
+                        val new = !full && remote.isNew(item)
                         participants.firstOrNull { item.entity in it.entities }?.apply(item)
                         if (item.entity == "trips" && item.isDelete) forgetInTransaction(tripId)
-                    }
-                    if (db.trips().trip(tripId) != null) {
-                        db.syncState().upsert(SyncStateEntity(tripId, next, dbTime(clock.now().toJavaInstant())))
+                        new
+                    }.also {
+                        if (db.trips().trip(tripId) != null) {
+                            db.syncState().upsert(SyncStateEntity(tripId, next, dbTime(clock.now().toJavaInstant())))
+                        }
                     }
                 }
+                changed += fresh
                 cursor = next
             } while (page["has_more"]!!.jsonPrimitive.boolean)
         } catch (e: AppException) {
@@ -309,13 +354,14 @@ class SyncEngine(
                 // Cursor too old / ahead of a restored server: reload the whole trip, outbox kept (LOCAL_DATA_MODEL §11).
                 ErrorCode.CURSOR_EXPIRED -> if (!retried) {
                     db.syncState().delete(tripId)
-                    pull(tripId, retried = true)
+                    return changed + pull(tripId, retried = true)
                 }
                 // Not a member any more (FR-SYNC-08, FR-SYNC-23): local data goes, pending rows stay for SCR-025.
                 ErrorCode.FORBIDDEN_ROLE, ErrorCode.NOT_FOUND -> db.transaction { forgetInTransaction(tripId) }
                 else -> Unit // offline / server error: try again on the next trigger
             }
         }
+        return changed
     }
 
     /** Trip left, removed or deleted: every module's rows of it and its cursor; outbox rows stay (orphans in SCR-025). */

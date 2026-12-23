@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -52,47 +55,77 @@ import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripComponents
+import com.capybanana.tripbunch.designsystem.theme.Tokens
+import com.capybanana.tripbunch.designsystem.theme.ShadowToken
 import com.capybanana.tripbunch.designsystem.theme.TripElevation
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.designsystem.theme.tripShadow
 import com.capybanana.tripbunch.designsystem.theme.tripSpring
 
-/** Extended FAB ("Khoản chi", "Địa điểm"): primary pill, 24dp icon + Label Large, primary-tinted [TripElevation.fab] shadow. */
+/**
+ * Extended FAB ("Khoản chi", "Địa điểm"): primary pill 56 / radius 28, 24dp icon + bold label, primary-tinted
+ * [TripElevation.fab] shadow and a 2dp ring in the surface colour (separates it from the blue balance card).
+ * [collapsed] (a snackbar is showing) and 200% font turn it into the 56dp round icon-only FAB; [text] becomes its
+ * accessibility label.
+ */
 @Composable
-fun TripExtendedFab(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun TripExtendedFab(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, collapsed: Boolean = false) {
+    val (container, content) = fabColors()
+    if (collapsed || TripTheme.isLargeFont) {
+        FloatingActionButton(
+            onClick = onClick,
+            modifier = modifier.size(TripTheme.sizes.fab).fabShadow().semantics { contentDescription = text },
+            shape = CircleShape,
+            containerColor = container,
+            contentColor = content,
+            elevation = NoFabElevation,
+        ) { Icon(icon, contentDescription = null, modifier = Modifier.size(TripTheme.sizes.icon)) }
+        return
+    }
     ExtendedFloatingActionButton(
         onClick = onClick,
-        modifier = modifier.heightIn(min = TripTheme.sizes.fab).tripShadow(TripTheme.elevation.fab, CircleShape),
-        shape = CircleShape,
-        containerColor = TripTheme.colors.primary,
-        contentColor = TripTheme.colors.onPrimary,
+        modifier = modifier.heightIn(min = TripComponents.Fab.height).fabShadow(),
+        shape = RoundedCornerShape(TripComponents.Fab.radius),
+        containerColor = container,
+        contentColor = content,
         elevation = NoFabElevation,
         icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(TripTheme.sizes.icon)) },
-        text = { Text(text, style = TripTheme.typography.labelLarge) },
+        text = { Text(text, style = TripTheme.typography.labelLarge, fontWeight = FontWeight.Bold) },
     )
 }
 
 /**
- * Home "+" (icon only, round, primary like [TripExtendedFab]); while its [FabMenu] is open the + turns 45° into ×
- * on the spring (instant under reduced motion). The colour stays primary.
+ * Home "+" (icon only, round, like [TripExtendedFab]); while its [FabMenu] is open the + turns 45° into ×
+ * on the spring (instant under reduced motion). The colour stays the same.
  */
 @Composable
 fun TripMenuFab(expanded: Boolean, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val rotation by animateFloatAsState(if (expanded) 45f else 0f, tripSpring(), label = "fab-rotation")
+    val (container, content) = fabColors()
     FloatingActionButton(
         onClick = onClick,
         modifier = modifier
             .size(TripTheme.sizes.fab)
-            .tripShadow(TripTheme.elevation.fab, CircleShape)
+            .fabShadow()
             .semantics { this.contentDescription = contentDescription },
         shape = CircleShape,
-        containerColor = TripTheme.colors.primary,
-        contentColor = TripTheme.colors.onPrimary,
+        containerColor = container,
+        contentColor = content,
         elevation = NoFabElevation,
     ) {
         Icon(TripIcons.Plus, contentDescription = null, modifier = Modifier.size(TripTheme.sizes.icon).rotate(rotation))
     }
 }
+
+/** Primary / on-primary; dark uses the brighter `fab.darkBackground` with white (the dark primary is a pale blue). */
+@Composable
+private fun fabColors(): Pair<Color, Color> =
+    if (TripTheme.colors.isDark) Tokens.Dark.fab to Color.White else TripTheme.colors.primary to TripTheme.colors.onPrimary
+
+/** [TripElevation.fab] + the 2dp surface-coloured ring around the pill (CSS `0 0 0 2px surface`, drawn on top). */
+@Composable
+private fun Modifier.fabShadow(): Modifier =
+    tripShadow(TripTheme.elevation.fab + ShadowToken(0.dp, 0.dp, 0.dp, TripComponents.Fab.ring, TripTheme.colors.surface), RoundedCornerShape(TripComponents.Fab.radius))
 
 // The FAB shadow is drawn by tripShadow (TripElevation.fab), not M3's tonal elevation.
 private val NoFabElevation @Composable get() = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)

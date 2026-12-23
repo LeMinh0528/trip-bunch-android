@@ -45,7 +45,7 @@ internal fun SyncStatusRoute(
     onEditRejected: (tripId: String, entity: SyncEntity, entityId: String) -> Unit,
 ) {
     val viewModel = viewModel {
-        SyncStatusViewModel(deps.syncRepository, deps.tripRepository, deps.discardPendingChange, deps.connectivity, focusTripId)
+        SyncStatusViewModel(deps.syncRepository, deps.tripRepository, deps.discardPendingChange, deps.resendPendingChange, deps.connectivity, focusTripId)
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }

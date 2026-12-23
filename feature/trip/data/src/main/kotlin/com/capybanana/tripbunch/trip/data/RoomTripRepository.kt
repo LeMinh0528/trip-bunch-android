@@ -7,6 +7,7 @@ import com.capybanana.tripbunch.core.model.ErrorCode
 import com.capybanana.tripbunch.core.model.MemberId
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.network.generated.models.TransferOwnerRequest
+import com.capybanana.tripbunch.core.network.generated.models.TripChatUpdate
 import com.capybanana.tripbunch.core.network.generated.models.TripCreate
 import com.capybanana.tripbunch.core.network.generated.models.TripFxRateInput
 import com.capybanana.tripbunch.core.network.generated.models.TripFxRatesUpdate
@@ -151,6 +152,16 @@ internal class RoomTripRepository(private val store: TripStore) : TripRepository
     override suspend fun archiveTrip(tripId: TripId) = put(store.network.call { api.archiveTrip(tripId.uuid()) })
 
     override suspend fun unarchiveTrip(tripId: TripId) = put(store.network.call { api.unarchiveTrip(tripId.uuid()) })
+
+    /** 409 TRIP_LOCKED (archived on another device): reload the trip so the switch hides, then report it. */
+    override suspend fun setChatEnabled(tripId: TripId, enabled: Boolean) {
+        try {
+            put(store.network.call { store.chatApi.setTripChat(tripId.uuid(), TripChatUpdate(enabled)) })
+        } catch (e: AppException) {
+            if (e.code == ErrorCode.TRIP_LOCKED) runCatching { reload(tripId) }
+            throw e
+        }
+    }
 
     override suspend fun leaveTrip(tripId: TripId) {
         store.network.call { store.membersApi.leaveTrip(tripId.uuid()) }

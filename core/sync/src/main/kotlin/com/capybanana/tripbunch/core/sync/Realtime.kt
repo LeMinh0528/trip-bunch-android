@@ -12,7 +12,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -21,10 +24,10 @@ import kotlin.math.min
 
 /**
  * Realtime (FR-SYNC-07, BACKEND §8): one `/v1/ws` connection while the app is in the foreground and signed in, subscribed
- * to every trip in Room. A message only says "trip X changed": the engine then delta-pulls, so ws payloads never write
- * Room themselves and a missed message costs nothing. Reconnects with backoff 1 s → 60 s, delta pull after each (re)connect.
- *
- * ponytail: any message triggers a full engine run (all trips); per-trip pull when users have many trips.
+ * to every trip in Room. A message only says "trip X changed": the engine then delta-pulls that trip alone, so ws payloads
+ * never write Room themselves and a missed message costs nothing. `join_request.changed` (Owner only, no pull) goes to
+ * [SyncEngine.joinRequestChanged]. Reconnects with backoff 1 s → 60 s, delta pull of every
+ * trip after each (re)connect.
  */
 class Realtime(
     private val db: AppDatabase,
@@ -63,7 +66,18 @@ class Realtime(
                         subscriptions = scope.launch(Dispatchers.IO) { keepSubscribed(webSocket) }
                     }
 
-                    override fun onMessage(webSocket: WebSocket, text: String) = engine.requestSync()
+                    override fun onMessage(webSocket: WebSocket, text: String) {
+                        val json = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
+                        fun field(name: String) = runCatching { json?.get(name)?.jsonPrimitive?.content }.getOrNull()
+                        val tripId = field("trip_id")
+                        val requestId = field("id")
+                        when {
+                            tripId == null -> engine.requestSync()
+                            field("type") == "join_request.changed" && requestId != null ->
+                                scope.launch(Dispatchers.IO) { engine.joinRequestChanged?.invoke(tripId, requestId) }
+                            else -> engine.requestTrip(tripId)
+                        }
+                    }
 
                     override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                         closed.complete()

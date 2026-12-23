@@ -35,6 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -70,6 +72,7 @@ import com.capybanana.tripbunch.designsystem.theme.TripComponents
  */
 @Composable
 internal fun DayTimeline(
+    lane: TimelineLane?,
     timeline: DayTimeline,
     nowMinute: Int?,
     placeTotals: Map<PlaceId, Money>,
@@ -96,7 +99,7 @@ internal fun DayTimeline(
                     Text(
                         minuteToTime((firstHour + i) * 60).formatTime(),
                         style = TripTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
-                        color = TripTheme.colors.outline,
+                        color = TripTheme.colors.onSurfaceVariant, // outline was 4.0:1 on the surface
                         modifier = Modifier
                             .offset(y = TripComponents.Timeline.hour * i)
                             .width(TripComponents.Timeline.labelWidth)
@@ -112,6 +115,7 @@ internal fun DayTimeline(
                 Modifier
                     .weight(1f)
                     .height(TripComponents.Timeline.hour * hours)
+                    .onGloballyPositioned { lane?.update(it, windowStart, hourPx) }
                     .then(
                         if (onSlot != null) {
                             Modifier.pointerInput(windowStart) {
@@ -211,7 +215,7 @@ private fun TimelineBlockView(block: TimelineBlock, total: Money?, onClick: () -
                 Box(
                     Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp)
                         .size(TripComponents.Timeline.numberBadge + 4.dp).clip(CircleShape).background(if (past) colors.surface else colors.surfaceContainerLowest)
-                        .padding(2.dp).clip(CircleShape).background(if (past) colors.outline else colors.primary),
+                        .padding(2.dp).clip(CircleShape).background(if (past) colors.onSurfaceVariant else colors.primary), // white on outline was 4.3:1
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -298,18 +302,41 @@ private fun NowLine(minute: Int, modifier: Modifier) {
     }
 }
 
+/** The hour lane as a drop target for "Chưa xếp giờ" pills; updated on layout, read on drop (not state). */
+internal class TimelineLane {
+    private var coordinates: LayoutCoordinates? = null
+    private var windowStart = 0
+    private var hourPx = 1f
+
+    fun update(coordinates: LayoutCoordinates, windowStart: Int, hourPx: Float) {
+        this.coordinates = coordinates
+        this.windowStart = windowStart
+        this.hourPx = hourPx
+    }
+
+    /** Start minute (5-minute step) under [position] of [source], or null when it is not over the lane. */
+    fun minuteAt(source: LayoutCoordinates, position: Offset): Int? {
+        val lane = coordinates?.takeIf { it.isAttached && source.isAttached } ?: return null
+        val p = lane.localPositionOf(source, position)
+        if (p.y < 0f || p.y > lane.size.height || p.x > lane.size.width) return null
+        val minute = windowStart + (p.y / hourPx * 60).toInt()
+        return (minute / SLOT_STEP * SLOT_STEP).coerceAtMost(LAST_START)
+    }
+}
+
 private fun minutesToDp(minutes: Int): Dp = TripComponents.Timeline.hour * minutes / 60
 
 private const val DEFAULT_START = 7 * 60
 private const val MIN_HOURS = 6
 private const val MAX_HOUR = 26
 private const val SLOT_STEP = 5
+private const val LAST_START = 24 * 60 - SLOT_STEP
 
 @TripPreviews
 @Composable
 private fun DayTimelinePreview() = TripPreview {
     val day = PreviewData.itinerary.days[0]
     Box(Modifier.fillMaxSize().padding(TripTheme.spacing.lg)) {
-        DayTimeline(day.timeline, nowMinute = 18 * 60 + 40, placeTotals = emptyMap(), onOpen = {}, onLongPress = {}, onOverflow = {}, onSlot = {})
+        DayTimeline(null, day.timeline, nowMinute = 18 * 60 + 40, placeTotals = emptyMap(), onOpen = {}, onLongPress = {}, onOverflow = {}, onSlot = {})
     }
 }

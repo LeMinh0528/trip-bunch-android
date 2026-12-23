@@ -67,7 +67,7 @@ internal fun ProfileHeader(profile: UserProfile?, onEditName: () -> Unit) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .cardSurface(shape = RoundedCornerShape(TripTheme.radius.profileCard), color = fill, shadow = false, onClick = onEditName)
+                .cardSurface(shape = RoundedCornerShape(TripTheme.radius.profileCard), color = fill, outline = false, onClick = onEditName)
                 .semantics(mergeDescendants = true) { },
         ) {
             RouteMotif(Modifier.align(Alignment.BottomEnd).offset(x = TripComponents.ProfileCard.motifOffsetX, y = TripComponents.ProfileCard.motifOffsetY))

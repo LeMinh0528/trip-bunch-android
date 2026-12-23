@@ -54,7 +54,7 @@ internal fun TripSyncCard(
                 text = stringResource(
                     R.string.syn_trip_paused_rejected,
                     stringResource(R.string.syn_item_label, stringResource(head.entity.labelRes()), head.entityLabel),
-                    stringResource(bannerReasonRes(head.rejectReason)),
+                    stringResource(bannerReasonRes(head)),
                 ),
                 tone = BannerTone.Danger,
             )

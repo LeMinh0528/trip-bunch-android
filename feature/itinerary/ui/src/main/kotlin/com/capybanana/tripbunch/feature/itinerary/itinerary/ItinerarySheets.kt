@@ -26,13 +26,21 @@ internal fun ItinerarySheets(state: ItineraryUiState, onIntent: (ItineraryIntent
             onOpenLine = { onIntent(ItineraryIntent.OpenBudgetLine(it)) },
             onDismiss = dismiss,
         )
-        is ItinerarySheet.Overlap ->
-            OverlapSheet(sheet.overflow, sheet.day, onOpen = { onIntent(ItineraryIntent.OpenPlace(it.id)) }, onDismiss = dismiss)
+        is ItinerarySheet.Overlap -> OverlapSheet(
+            sheet.overflow,
+            sheet.day,
+            onOpen = { onIntent(ItineraryIntent.OpenPlace(it.id)) },
+            onLongPress = { onIntent(ItineraryIntent.PlaceLongPress(it)) },
+            onDismiss = dismiss,
+        )
         is ItinerarySheet.Day -> itinerary.days.getOrNull(sheet.dayIndex)?.let { day ->
             DaySheet(
                 day,
+                canEdit = state.canEdit,
                 onOpen = { onIntent(ItineraryIntent.OpenPlace(it.id)) },
+                onLongPress = { onIntent(ItineraryIntent.PlaceLongPress(it)) },
                 onOpenTimeline = { onIntent(ItineraryIntent.OpenDayFromOverview(sheet.dayIndex)) },
+                onAdd = { onIntent(ItineraryIntent.AddPlace(day.day.id)) },
                 onDismiss = dismiss,
             )
         }
@@ -63,8 +71,7 @@ internal fun ItinerarySheets(state: ItineraryUiState, onIntent: (ItineraryIntent
         is ItinerarySheet.Slot -> SlotSheet(
             startMinute = sheet.startMinute,
             onAddNew = { onIntent(ItineraryIntent.AddPlace(sheet.dayId, sheet.startMinute)) },
-            // ponytail: opens the Wishlist without the "Đưa vào {time} Ngày {n}" target mode; add when Wishlist takes a slot arg.
-            onFromWishlist = { onIntent(ItineraryIntent.OpenWishlist) },
+            onFromWishlist = { onIntent(ItineraryIntent.OpenWishlist(sheet)) },
             onDismiss = dismiss,
         )
     }

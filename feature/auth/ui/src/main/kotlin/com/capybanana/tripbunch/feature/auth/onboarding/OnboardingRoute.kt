@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -147,7 +148,7 @@ private fun WelcomeCarousel(page: Int, onIntent: (OnboardingIntent) -> Unit) {
     Column(Modifier.fillMaxSize().background(TripTheme.colors.onboardingBackground)) {
         HorizontalPager(pager, Modifier.weight(1f)) { index -> WelcomePageContent(index) }
         OnboardingFooter {
-            PageDots(page, PAGE_COUNT, Modifier.padding(start = 8.dp, bottom = 16.dp))
+            PageDots(page, PAGE_COUNT, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp))
             val last = page == PAGE_COUNT - 1
             // Intro only (2026-12-07): the last page hands over to SCR-002; sign-in and "Dùng thử" live there.
             TripButton(

@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 class TripDateUseCasesTest {
     private val tripId = TripId("t1")
     private val draft = TripDraft(
-        title = "  Đà Lạt  ", icon = TripIcon.entries.first(), color = TripColor.entries.first(), description = "",
+        title = "  Đà Lạt  ", icon = TripIcon.entries.first(), color = TripColor.entries.first(), description = "Đi chơi",
         startDate = LocalDate(2026, 12, 12), endDate = LocalDate(2026, 12, 13), destinationName = null,
         timeZone = TimeZone.UTC, baseCurrency = CurrencyCode.VND,
     )
@@ -57,6 +57,7 @@ class TripDateUseCasesTest {
         override suspend fun reopenTrip(tripId: TripId) = TODO()
         override suspend fun archiveTrip(tripId: TripId) = TODO()
         override suspend fun unarchiveTrip(tripId: TripId) = TODO()
+        override suspend fun setChatEnabled(tripId: TripId, enabled: Boolean) = TODO()
         override suspend fun leaveTrip(tripId: TripId) = TODO()
         override suspend fun transferOwner(tripId: TripId, to: MemberId) = TODO()
         override fun observeFxRates(tripId: TripId): Flow<List<FxRate>> = TODO()

@@ -54,7 +54,16 @@ import com.capybanana.tripbunch.feature.itinerary.itinerary.components.NoDatesCa
 import com.capybanana.tripbunch.feature.itinerary.itinerary.components.PreviewData
 import com.capybanana.tripbunch.feature.itinerary.itinerary.components.UntimedTray
 import com.capybanana.tripbunch.feature.itinerary.itinerary.components.WishlistEntryCard
+import com.capybanana.tripbunch.feature.itinerary.common.minuteToTime
+import com.capybanana.tripbunch.feature.itinerary.itinerary.components.TimelineLane
 import com.capybanana.tripbunch.itinerary.domain.Itinerary
+import com.capybanana.tripbunch.itinerary.domain.model.Place
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 
 @Composable
 internal fun ItineraryRoute(
@@ -63,8 +72,11 @@ internal fun ItineraryRoute(
     onOpenPlace: (PlaceId) -> Unit,
     onAddPlace: (dayId: DayId?, startMinute: Int?, budgetItem: Boolean) -> Unit,
     onEditPlace: (PlaceId) -> Unit,
-    onOpenWishlist: () -> Unit,
+    onOpenWishlist: (dayId: DayId?, startMinute: Int?) -> Unit,
     onEditTripDates: () -> Unit,
+    /** Day to show, left by "Xem" after moving items into it; [onDayShown] clears it. */
+    shownDay: StateFlow<String?>? = null,
+    onDayShown: () -> Unit = {},
 ) {
     val viewModel = viewModel(key = "itinerary-$tripId") {
         ItineraryViewModel(TripId(tripId), deps.observeItinerary, deps.movePlaces, deps.addTripDay, deps.connectivity)
@@ -78,10 +90,17 @@ internal fun ItineraryRoute(
                 is ItineraryUiEffect.OpenPlace -> onOpenPlace(effect.placeId)
                 is ItineraryUiEffect.EditPlace -> onEditPlace(effect.placeId)
                 is ItineraryUiEffect.AddPlace -> onAddPlace(effect.dayId, effect.startMinute, effect.budgetItem)
-                ItineraryUiEffect.OpenWishlist -> onOpenWishlist()
+                is ItineraryUiEffect.OpenWishlist -> onOpenWishlist(effect.dayId, effect.startMinute)
                 ItineraryUiEffect.EditTripDates -> onEditTripDates()
                 is ItineraryUiEffect.Message -> snackbar.showActionMessage(context.getString(effect.text))
             }
+        }
+    }
+    LaunchedEffect(viewModel, shownDay) {
+        shownDay?.filterNotNull()?.collect {
+            viewModel.state.first { s -> s.itinerary != null }
+            viewModel.onIntent(ItineraryIntent.ShowDay(DayId(it)))
+            onDayShown()
         }
     }
     ItineraryScreen(state, viewModel::onIntent, snackbar)
@@ -135,6 +154,7 @@ internal fun ItineraryScreen(
                     // Adds to the day being viewed; a trip without dates has none, so it goes to the Wishlist.
                     onClick = { onIntent(ItineraryIntent.AddPlace(state.selectedDay?.day?.id)) },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(TripTheme.spacing.lg),
+                    collapsed = snackbarHostState.currentSnackbarData != null,
                 )
             }
         }
@@ -145,7 +165,7 @@ internal fun ItineraryScreen(
 
 @Composable
 private fun DayModeContent(state: ItineraryUiState, itinerary: Itinerary, onIntent: (ItineraryIntent) -> Unit) {
-    WishlistEntryCard(itinerary.wishlistCount, itinerary.budget.total, onClick = { onIntent(ItineraryIntent.OpenWishlist) })
+    WishlistEntryCard(itinerary.wishlistCount, itinerary.budget.total, onClick = { onIntent(ItineraryIntent.OpenWishlist()) })
     DayStrip(itinerary.days.map { it.day }, state.selectedDayIndex, onSelect = { onIntent(ItineraryIntent.SelectDay(it)) })
     val day = state.selectedDay ?: return
     if (day.timeline.placeCount == 0) {
@@ -153,14 +173,22 @@ private fun DayModeContent(state: ItineraryUiState, itinerary: Itinerary, onInte
         return
     }
     DayHeader(day, onOpenBudget = { onIntent(ItineraryIntent.OpenBudget(day.day.id)) })
+    val lane = remember { TimelineLane() }
     if (day.timeline.untimed.isNotEmpty()) {
         UntimedTray(
             day.timeline.untimed,
             onOpen = { onIntent(ItineraryIntent.OpenPlace(it.id)) },
             onLongPress = { onIntent(ItineraryIntent.PlaceLongPress(it)) },
+            // Owner drags a pill onto the hour axis to set its start (5-minute steps).
+            onDrop = { place: Place, source: LayoutCoordinates, position: Offset ->
+                val minute = lane.minuteAt(source, position)
+                if (minute != null) onIntent(ItineraryIntent.SetTime(place, minuteToTime(minute)))
+            }.takeIf { state.canEdit },
+            modifier = Modifier.zIndex(1f),
         )
     }
     DayTimeline(
+        lane = lane,
         timeline = day.timeline,
         nowMinute = itinerary.nowMinute.takeIf { itinerary.todayIndex == state.selectedDayIndex },
         placeTotals = state.placeTotals,
@@ -181,7 +209,7 @@ private fun TripModeContent(state: ItineraryUiState, itinerary: Itinerary, onInt
         modifier = Modifier.clickable(role = Role.Button) { onIntent(ItineraryIntent.OpenBudget(null)) },
     )
     if (itinerary.budget.missingFxCurrencies.isNotEmpty()) HelpText(stringResource(R.string.iti_budget_missing_fx))
-    WishlistEntryCard(itinerary.wishlistCount, total = null, onClick = { onIntent(ItineraryIntent.OpenWishlist) })
+    WishlistEntryCard(itinerary.wishlistCount, total = null, onClick = { onIntent(ItineraryIntent.OpenWishlist()) })
     if (itinerary.days.isEmpty()) {
         NoDatesCard(isOwner = itinerary.trip.isOwner, onSetDates = { onIntent(ItineraryIntent.SetTripDates) })
         // Shown even without dates: nothing is planned yet (new places wait in the Wishlist).

@@ -5,8 +5,14 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import com.capybanana.tripbunch.feature.chat.navigation.ChatDestination
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -14,6 +20,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,10 +43,11 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.capybanana.tripbunch.app.di.AppContainer
 import com.capybanana.tripbunch.core.model.ThemePreference
 import com.capybanana.tripbunch.designsystem.R
-import com.capybanana.tripbunch.designsystem.component.LoadingState
+import com.capybanana.tripbunch.app.R as AppR
 import com.capybanana.tripbunch.designsystem.component.clearFocusOnTap
 import com.capybanana.tripbunch.designsystem.component.LocalNavBarScrollState
 import com.capybanana.tripbunch.designsystem.component.TripNavItem
@@ -70,6 +81,8 @@ private val RootTabs = listOf(TripListDestination, SpendingOverviewDestination, 
 
 /** Push / back slide distance (DESIGN "Chuyển động": "trượt 30dp"; not a token). */
 private val PUSH_SHIFT = 30.dp
+
+private fun NavDestination.isChat(): Boolean = hasRoute(ChatDestination::class)
 
 private fun NavDestination.isRootTab(): Boolean = hierarchy.any { node -> RootTabs.any { tab -> node.hasRoute(tab::class) } }
 
@@ -117,7 +130,7 @@ private fun SessionHost(container: AppContainer, pendingInvite: StateFlow<String
     }
     val session by sessionFlow.collectAsStateWithLifecycle(SessionState.Loading)
     if (session == SessionState.Loading) {
-        LoadingState()
+        LaunchSplash()
         return
     }
     val navController = rememberNavController()
@@ -187,15 +200,42 @@ private fun SessionHost(container: AppContainer, pendingInvite: StateFlow<String
         fun exit(to: Int) = if (reducedMotion) tabOut else
             slideOutHorizontally(tween(motion.short4, easing = motion.emphasizedAccelerate)) { to } +
                 fadeOut(tween(motion.short4, easing = motion.emphasizedAccelerate))
+        // SCR-019 is a full-screen sheet over SCR-028: slides up / down over it, the trip detail stays put underneath.
+        val sheetIn = if (reducedMotion) tabIn else slideInVertically(tween(motion.medium2, easing = motion.emphasizedDecelerate)) { it }
+        val sheetOut = if (reducedMotion) tabOut else slideOutVertically(tween(motion.short4, easing = motion.emphasizedAccelerate)) { it }
         NavHost(
             navController = navController,
             startDestination = start,
             modifier = Modifier.fillMaxSize().nestedScroll(navBar.connection),
             // Switching between the 3 root tabs is a sibling swap, not a push: fade through, no slide.
-            enterTransition = { if (initialState.destination.isRootTab() && targetState.destination.isRootTab()) tabIn else enter(shift) },
-            exitTransition = { if (initialState.destination.isRootTab() && targetState.destination.isRootTab()) tabOut else exit(-shift) },
-            popEnterTransition = { if (initialState.destination.isRootTab() && targetState.destination.isRootTab()) tabIn else enter(-shift) },
-            popExitTransition = { if (initialState.destination.isRootTab() && targetState.destination.isRootTab()) tabOut else exit(shift) },
+            enterTransition = {
+                when {
+                    targetState.destination.isChat() -> sheetIn
+                    initialState.destination.isRootTab() && targetState.destination.isRootTab() -> tabIn
+                    else -> enter(shift)
+                }
+            },
+            exitTransition = {
+                when {
+                    targetState.destination.isChat() -> ExitTransition.KeepUntilTransitionsFinished
+                    initialState.destination.isRootTab() && targetState.destination.isRootTab() -> tabOut
+                    else -> exit(-shift)
+                }
+            },
+            popEnterTransition = {
+                when {
+                    initialState.destination.isChat() -> EnterTransition.None
+                    initialState.destination.isRootTab() && targetState.destination.isRootTab() -> tabIn
+                    else -> enter(-shift)
+                }
+            },
+            popExitTransition = {
+                when {
+                    initialState.destination.isChat() -> sheetOut
+                    initialState.destination.isRootTab() && targetState.destination.isRootTab() -> tabOut
+                    else -> exit(shift)
+                }
+            },
         ) {
             appGraph(navController, container)
         }
@@ -214,6 +254,15 @@ private fun SessionHost(container: AppContainer, pendingInvite: StateFlow<String
         val takenLatest = stringResource(R.string.sync_taken_latest)
         LaunchedEffect(Unit) { container.syncEngine.conflicts.collect { conflicts.showTripMessage(takenLatest, icon = TripIcons.Sync) } }
         TripSnackbarHost(conflicts, Modifier.align(Alignment.BottomCenter))
+
+        // Other members' news from realtime / delta pull (14-notify), over every screen while signed in.
+        InAppNotificationHost(
+            events = container.syncEngine.events,
+            enabled = session == SessionState.SignedIn,
+            visibleChatTrip = backStack?.takeIf { it.destination.isChat() }?.toRoute<ChatDestination>()?.tripId,
+            onOpen = navController::openRemoteEvent,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
 
         // Guest deleted by the 90-day cleanup (error-states §4.1): dialog over whatever screen is open.
         val goHome = { navController.navigate(MainGraph) { popUpTo(navController.graph.id) { inclusive = true } } }
@@ -237,4 +286,12 @@ private fun NavHostController.navigateToTab(route: Any) = navigate(route) {
     popUpTo<MainGraph> { saveState = true }
     launchSingleTop = true
     restoreState = true
+}
+
+/** Same picture as the launch splash (themes.xml Theme.TripBunch.Starting) while the session loads, so the hand-off is seamless. */
+@Composable
+private fun LaunchSplash() {
+    Box(Modifier.fillMaxSize().background(colorResource(AppR.color.ic_launcher_background)), contentAlignment = Alignment.Center) {
+        Image(painterResource(AppR.drawable.splash_icon), contentDescription = null, Modifier.requiredSize(240.dp))
+    }
 }

@@ -52,6 +52,8 @@ internal data class TripFormUiState(
     val showDiscard: Boolean = false,
     /** "Chuyến đi còn n ngày" / "Bỏ ngày của chuyến đi?": new dates drop days that hold places; asked before saving. */
     val dateChange: DateChangeImpact? = null,
+    /** Saved: names of the places the shorter dates moved to the Wishlist, listed before the form closes. */
+    val movedToWishlist: List<String> = emptyList(),
 ) {
     fun draft() = TripDraft(
         title = title,
@@ -91,11 +93,11 @@ internal sealed interface TripFormIntent {
     data object Discard : TripFormIntent
     data object ConfirmDateChange : TripFormIntent
     data object CancelDateChange : TripFormIntent
+    data object DismissMoved : TripFormIntent
 }
 
 internal sealed interface TripFormUiEffect {
     data class Created(val tripId: TripId) : TripFormUiEffect
-    data class Saved(val movedToWishlist: List<String>) : TripFormUiEffect
     data object Close : TripFormUiEffect
     data class Error(val message: UiText) : TripFormUiEffect
     data object BaseCurrencyLocked : TripFormUiEffect

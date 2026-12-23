@@ -30,6 +30,7 @@ internal class FakeTripRepository(
     override suspend fun reopenTrip(tripId: TripId) = TODO()
     override suspend fun archiveTrip(tripId: TripId) = TODO()
     override suspend fun unarchiveTrip(tripId: TripId) = TODO()
+    override suspend fun setChatEnabled(tripId: TripId, enabled: Boolean) = TODO()
     override suspend fun leaveTrip(tripId: TripId) = TODO()
     override suspend fun transferOwner(tripId: TripId, to: MemberId) = TODO()
     override suspend fun updateFxRate(tripId: TripId, currency: CurrencyCode, rate: String) = TODO()

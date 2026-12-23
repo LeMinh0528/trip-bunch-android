@@ -113,18 +113,29 @@ fun TripTextField(
                     leading = leadingIcon?.let { icon -> @Composable { FieldIcon(icon) } },
                     trailing = trailing ?: if (focused && value.isNotEmpty() && enabled && !readOnly) clear else null,
                 ) {
-                    Box {
-                        if (value.isEmpty() && placeholder != null) {
-                            Text(placeholder, style = textStyle, color = TripTheme.colors.onSurfaceVariant, maxLines = if (singleLine) 1 else Int.MAX_VALUE)
+                    Column {
+                        Box {
+                            if (value.isEmpty() && placeholder != null) {
+                                Text(placeholder, style = textStyle, color = TripTheme.colors.onSurfaceVariant, maxLines = if (singleLine) 1 else Int.MAX_VALUE)
+                            }
+                            inner()
                         }
-                        inner()
+                        // Multi-line: the counter sits inside the box, bottom-right (wireframe 03 Lời nhắn, 2026-12-13).
+                        if (!singleLine && counter != null) {
+                            Text(
+                                counter,
+                                style = TripTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                color = TripTheme.colors.onSurfaceVariant,
+                                modifier = Modifier.align(Alignment.End).padding(top = TripTheme.spacing.xs),
+                            )
+                        }
                     }
                 }
             },
         )
         when {
             error != null -> ErrorText(error)
-            helper != null || counter != null -> HelpText(helper, counter)
+            helper != null || (singleLine && counter != null) -> HelpText(helper, counter.takeIf { singleLine })
         }
     }
 }

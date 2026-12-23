@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.stateDescription
 import com.capybanana.tripbunch.core.model.MemberRole
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.InfoItem
+import com.capybanana.tripbunch.designsystem.component.StatusChipTone
 import com.capybanana.tripbunch.designsystem.component.TripCard
 import com.capybanana.tripbunch.designsystem.format.TripDateFormat
 import com.capybanana.tripbunch.designsystem.format.appLocale
@@ -20,26 +21,26 @@ import com.capybanana.tripbunch.designsystem.preview.TripPreview
 import com.capybanana.tripbunch.designsystem.preview.TripPreviews
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
 import com.capybanana.tripbunch.feature.trips.common.dateText
+import com.capybanana.tripbunch.feature.trips.common.chipTone
 import com.capybanana.tripbunch.feature.trips.common.labelRes
 import com.capybanana.tripbunch.feature.trips.list.TripListItem
-import com.capybanana.tripbunch.feature.trips.list.TripListSegment
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.daysUntil
 
 /**
  * Trip card of SCR-003: line 1 = dates + destination; line 2 = role (shield = Trưởng nhóm, person = Thành viên),
- * or the archive box + date on Đã lưu trữ (read as "Lưu trữ ngày …"). On Yêu thích a small status tag sits next
- * to the name. Star top-right; members bottom-right. [ongoing] (section Đang diễn ra of Tất cả): warm card + "Ngày n/N"
+ * or the archive box + date for an archived trip (SCR-003a, read as "Lưu trữ ngày …"). [phaseTag] (section Yêu
+ * thích): the phase chip sits next to the name. Star top-right; members bottom-right. [ongoing] (section Đang diễn ra): "Ngày n/N"
  * chip (FR-19: n = today − start + 1, N = end − start + 1 in the trip time zone; no end → "Ngày n"; no start → none).
  */
 @Composable
 internal fun TripListCard(
     item: TripListItem,
-    segment: TripListSegment,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
     ongoing: Boolean = false,
+    phaseTag: Boolean = false,
 ) {
     val trip = item.trip
     val dayLabel = trip.startDate?.takeIf { ongoing }?.let { start ->
@@ -51,8 +52,8 @@ internal fun TripListCard(
         InfoItem(TripIcons.Calendar, trip.dateText(item.today)),
         trip.destinationName?.takeIf { it.isNotBlank() }?.let { InfoItem(TripIcons.MapPin, it) },
     )
-    val second = when (segment) {
-        TripListSegment.ARCHIVED -> trip.archivedAt?.let { archivedAt ->
+    val second = when {
+        trip.isArchived -> trip.archivedAt?.let { archivedAt ->
             val date = TripDateFormat.fullDate(archivedAt.toLocalDateTime(trip.timeZone).date, appLocale())
             val a11y = stringResource(R.string.trl_archived_on_a11y, date)
             listOf(InfoItem(TripIcons.Archive, date)) to a11y
@@ -60,8 +61,7 @@ internal fun TripListCard(
         else -> listOf(InfoItem(if (trip.myRole == MemberRole.OWNER) TripIcons.Shield else TripIcons.User, stringResource(trip.myRole.labelRes()))) to null
     }
     val status = when {
-        segment != TripListSegment.FAVORITES -> null
-        trip.isArchived -> stringResource(R.string.trl_tab_archived)
+        !phaseTag -> null
         // SRS / wireframe: the Favorites tag is the phase — Sắp tới / Đang diễn ra / Đã kết thúc.
         item.status == TripStatusLabel.ENDED || item.status == TripStatusLabel.SETTLING || item.status == TripStatusLabel.SETTLED ->
             stringResource(R.string.trl_section_past)
@@ -75,13 +75,12 @@ internal fun TripListCard(
         onClick = onClick,
         modifier = second?.second?.let { label -> modifier.semantics { stateDescription = label } } ?: modifier,
         statusTag = status,
-        statusIcon = if (trip.isArchived) TripIcons.Archive else null,
+        statusTone = if (trip.isArchived) StatusChipTone.Ended else item.status.chipTone(),
         isFavorite = trip.isFavorite,
         onToggleFavorite = onToggleFavorite,
         people = item.people,
         memberCount = item.trip.memberCount,
         placeholders = item.placeholders,
-        ongoing = ongoing,
         dayLabel = dayLabel,
     )
 }
@@ -90,8 +89,8 @@ internal fun TripListCard(
 @Composable
 private fun TripListCardPreview() = TripPreview {
     Column(Modifier.padding(TripTheme.spacing.lg), verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
-        TripListCard(PreviewData.ongoing, TripListSegment.ALL, {}, {}, ongoing = true)
-        TripListCard(PreviewData.archived, TripListSegment.FAVORITES, {}, {})
-        TripListCard(PreviewData.archived, TripListSegment.ARCHIVED, {}, {})
+        TripListCard(PreviewData.ongoing, {}, {}, ongoing = true)
+        TripListCard(PreviewData.upcoming, {}, {}, phaseTag = true)
+        TripListCard(PreviewData.archived, {}, {})
     }
 }

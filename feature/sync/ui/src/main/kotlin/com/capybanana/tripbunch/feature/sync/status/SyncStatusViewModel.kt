@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.capybanana.tripbunch.core.model.AppException
 import com.capybanana.tripbunch.core.sync.DiscardPendingChangeUseCase
 import com.capybanana.tripbunch.core.sync.PendingChange
+import com.capybanana.tripbunch.core.sync.ResendPendingChangeUseCase
 import com.capybanana.tripbunch.core.sync.SyncRepository
 import com.capybanana.tripbunch.trip.domain.TripRepository
 import kotlinx.coroutines.CancellationException
@@ -23,6 +24,7 @@ internal class SyncStatusViewModel(
     syncRepository: SyncRepository,
     tripRepository: TripRepository,
     private val discardPendingChange: DiscardPendingChangeUseCase,
+    private val resendPendingChange: ResendPendingChangeUseCase,
     connectivity: Flow<Boolean>,
     focusTripId: String?,
 ) : ViewModel() {
@@ -54,8 +56,11 @@ internal class SyncStatusViewModel(
     fun onIntent(intent: SyncStatusIntent) {
         when (intent) {
             SyncStatusIntent.Back -> effects.trySend(SyncStatusUiEffect.NavigateBack)
-            is SyncStatusIntent.Edit ->
+            is SyncStatusIntent.Edit -> if (intent.change.resendsInsteadOfEdit) {
+                viewModelScope.launch { resendPendingChange(intent.change.opId) }
+            } else {
                 effects.trySend(SyncStatusUiEffect.OpenEditor(intent.change.tripId.value, intent.change.entity, intent.change.entityId))
+            }
             is SyncStatusIntent.RequestDiscard -> pendingDiscard.value = intent.change
             SyncStatusIntent.DismissDiscard -> pendingDiscard.value = null
             SyncStatusIntent.ConfirmDiscard -> discard()

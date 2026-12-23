@@ -76,6 +76,10 @@ class UnarchiveTripUseCase(private val repository: TripRepository) {
     suspend operator fun invoke(tripId: TripId) = repository.unarchiveTrip(tripId)
 }
 
+class SetTripChatUseCase(private val repository: TripRepository) {
+    suspend operator fun invoke(tripId: TripId, enabled: Boolean) = repository.setChatEnabled(tripId, enabled)
+}
+
 class LeaveTripUseCase(private val repository: TripRepository) {
     suspend operator fun invoke(tripId: TripId) = repository.leaveTrip(tripId)
 }

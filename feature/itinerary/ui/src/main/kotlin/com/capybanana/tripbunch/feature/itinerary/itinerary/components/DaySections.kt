@@ -18,7 +18,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.PathEffect
@@ -139,12 +151,18 @@ internal fun DayHeader(day: ItineraryDay, onOpenBudget: () -> Unit, modifier: Mo
 
 /**
  * "Chưa xếp giờ" tray: day items without a start time, like all-day events. Tap opens the item;
- * long press gives the Owner "Đặt giờ… / Chuyển sang ngày…".
- * ponytail: no drag-and-drop onto the axis yet; "Đặt giờ…" covers it. Add drag when users ask for it.
+ * long press gives the Owner "Đặt giờ… / Chuyển sang ngày…"; the Owner ([onDrop] set) drags a pill onto the hour axis
+ * (drop point in the pill's own coordinates).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun UntimedTray(places: List<Place>, onOpen: (Place) -> Unit, onLongPress: (Place) -> Unit, modifier: Modifier = Modifier) {
+internal fun UntimedTray(
+    places: List<Place>,
+    onOpen: (Place) -> Unit,
+    onLongPress: (Place) -> Unit,
+    onDrop: ((Place, LayoutCoordinates, Offset) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     // Wireframe `.tray`: 1.5dp dashed outline-variant, 12dp corners, 8/10/10 padding, 6dp gaps; heading is a `.k`.
     val dash = TripTheme.colors.outlineVariant
     val radius = TripTheme.radius.md
@@ -161,19 +179,52 @@ internal fun UntimedTray(places: List<Place>, onOpen: (Place) -> Unit, onLongPre
             .padding(start = 10.dp, end = 10.dp, top = TripTheme.spacing.sm, bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(TripComponents.UntimedTray.gap),
     ) {
-        Text(stringResource(R.string.iti_untimed_group), style = TripTheme.typography.titleSmall, color = TripTheme.colors.primary)
+        // Wireframe: "Chưa xếp giờ" left, "Kéo vào trục giờ" muted right (only who can drag).
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.iti_untimed_group), style = TripTheme.typography.titleSmall, color = TripTheme.colors.primary, modifier = Modifier.weight(1f))
+            if (onDrop != null) Text(stringResource(R.string.iti_untimed_hint), style = TripTheme.typography.bodySmall, color = TripTheme.colors.onSurfaceVariant)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(TripComponents.UntimedTray.gap), verticalArrangement = Arrangement.spacedBy(TripComponents.UntimedTray.gap)) {
-            places.forEach { place -> TrayPill(place, { onOpen(place) }, { onLongPress(place) }) }
+            places.forEach { place -> TrayPill(place, { onOpen(place) }, { onLongPress(place) }, onDrop?.let { drop -> { c: LayoutCoordinates, p: Offset -> drop(place, c, p) } }) }
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TrayPill(place: Place, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun TrayPill(place: Place, onClick: () -> Unit, onLongClick: () -> Unit, onDrop: ((LayoutCoordinates, Offset) -> Unit)?) {
+    // Drag travel of the finger; the pill follows it, drawn above the axis.
+    var drag by remember { mutableStateOf<Offset?>(null) }
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val drop by rememberUpdatedState(onDrop)
     // `.pill`: white, 8dp corners, 6/10/6/6 padding, 14dp icon + 12/500.
     Row(
         Modifier
+            .onGloballyPositioned { coordinates = it }
+            .then(
+                if (onDrop == null) {
+                    Modifier
+                } else {
+                    Modifier.pointerInput(place.id) {
+                        var start = Offset.Zero
+                        detectDragGestures(
+                            onDragStart = { start = it; drag = Offset.Zero },
+                            onDragEnd = {
+                                val travel = drag
+                                drag = null
+                                val c = coordinates
+                                if (travel != null && c != null) drop?.invoke(c, start + travel)
+                            },
+                            onDragCancel = { drag = null },
+                        ) { change, amount ->
+                            change.consume()
+                            drag = (drag ?: Offset.Zero) + amount
+                        }
+                    }
+                },
+            )
+            .zIndex(if (drag != null) 1f else 0f)
+            .graphicsLayer { drag?.let { translationX = it.x; translationY = it.y } }
             .clip(RoundedCornerShape(TripTheme.radius.sm))
             .background(TripTheme.colors.surfaceContainerLowest)
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
@@ -181,6 +232,7 @@ private fun TrayPill(place: Place, onClick: () -> Unit, onLongClick: () -> Unit)
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(TripComponents.UntimedTray.gap),
     ) {
+        if (onDrop != null) Icon(TripIcons.Grip, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant, modifier = Modifier.size(14.dp))
         Icon(place.category.icon(), contentDescription = null, tint = TripTheme.colors.onPrimaryContainer, modifier = Modifier.size(14.dp))
         Text(place.name, style = TripTheme.typography.labelMedium.copy(letterSpacing = 0.sp), color = TripTheme.colors.onSurface, maxLines = 1)
     }
@@ -193,7 +245,7 @@ private fun DaySectionsPreview() = TripPreview {
     Column(Modifier.padding(TripTheme.spacing.lg), verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm)) {
         WishlistEntryCard(3, PreviewData.itinerary.budget.total, {})
         DayHeader(PreviewData.itinerary.days[1], {})
-        UntimedTray(PreviewData.itinerary.days[1].timeline.untimed, {}, {})
+        UntimedTray(PreviewData.itinerary.days[1].timeline.untimed, {}, {}, onDrop = { _, _, _ -> })
         NoDatesCard(isOwner = true, onSetDates = {})
         NoDatesCard(isOwner = false, onSetDates = {})
     }

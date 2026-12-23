@@ -64,6 +64,7 @@ internal fun ColumnScope.ChooseName(state: JoinUiState, onIntent: (JoinIntent) -
         placeholder = stringResource(R.string.join_new_name),
         leadingIcon = TripIcons.UserPlus,
         error = state.nameError?.resolve(),
+        helper = state.preview?.let { stringResource(R.string.join_new_name_hint, it.ownerName) },
     )
 }
 

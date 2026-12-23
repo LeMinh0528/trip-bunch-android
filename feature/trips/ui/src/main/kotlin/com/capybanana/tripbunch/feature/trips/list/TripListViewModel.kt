@@ -34,14 +34,15 @@ internal class TripListViewModel(
 
     init {
         combine(observeTripList(), userRepository.observeCurrentUser()) { list, user ->
+            // Favourites are pinned on top and not repeated in their phase section; archived trips only on SCR-003a.
             _state.update {
                 it.copy(
                     isLoading = false,
                     isGuest = user?.isGuest == true,
-                    ongoing = list.ongoing.map(::item),
-                    upcoming = list.upcoming.map(::item),
-                    past = list.past.map(::item),
-                    favorites = list.favorites.map(::item),
+                    ongoing = list.ongoing.filterNot { t -> t.isFavorite }.map(::item),
+                    upcoming = list.upcoming.filterNot { t -> t.isFavorite }.map(::item),
+                    past = list.past.filterNot { t -> t.isFavorite }.map(::item),
+                    favorites = list.favorites.filterNot { t -> t.isArchived }.map(::item),
                     archived = list.archived.map(::item),
                 )
             }
@@ -50,7 +51,6 @@ internal class TripListViewModel(
 
     fun onIntent(intent: TripListIntent) {
         when (intent) {
-            is TripListIntent.SelectSegment -> _state.update { it.copy(segment = intent.segment) }
             is TripListIntent.OpenTrip -> send(TripListUiEffect.OpenTrip(intent.tripId))
             is TripListIntent.ToggleFavorite -> toggle(intent.trip.id, !intent.trip.isFavorite)
             is TripListIntent.UndoUnfavorite -> toggle(intent.tripId, true)
@@ -58,6 +58,7 @@ internal class TripListViewModel(
             TripListIntent.JoinByScan -> send(TripListUiEffect.OpenJoinScan)
             TripListIntent.JoinByLink -> send(TripListUiEffect.OpenJoinLink)
             TripListIntent.OpenCalendar -> send(TripListUiEffect.OpenCalendar)
+            TripListIntent.OpenArchive -> send(TripListUiEffect.OpenArchive)
             TripListIntent.UpgradeAccount -> send(TripListUiEffect.OpenUpgrade)
         }
     }

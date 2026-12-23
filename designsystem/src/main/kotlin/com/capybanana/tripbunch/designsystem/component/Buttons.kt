@@ -124,18 +124,20 @@ fun GoogleSignInButton(
 ) {
     val colors = TripTheme.colors
     val large = height >= TripTheme.sizes.buttonMedium
+    val container = if (colors.isDark) GOOGLE_DARK_FILL else colors.surfaceContainerLowest
+    val content = if (colors.isDark) GOOGLE_DARK_TEXT else colors.onSurface
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
         modifier = modifier.heightIn(min = height),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = colors.surfaceContainerLowest,
-            contentColor = colors.onSurface,
-            disabledContainerColor = colors.onSurface.copy(alpha = TripTheme.stateLayer.disabledContainer),
-            disabledContentColor = colors.onSurface.copy(alpha = TripTheme.stateLayer.disabledContent),
+            containerColor = container,
+            contentColor = content,
+            disabledContainerColor = content.copy(alpha = TripTheme.stateLayer.disabledContainer),
+            disabledContentColor = content.copy(alpha = TripTheme.stateLayer.disabledContent),
         ),
-        border = BorderStroke(1.dp, colors.outline),
+        border = BorderStroke(1.dp, if (colors.isDark) GOOGLE_DARK_STROKE else colors.outline),
         elevation = null,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.md), verticalAlignment = Alignment.CenterVertically) {
@@ -151,6 +153,11 @@ fun GoogleSignInButton(
 
 private val BUTTON_ICON = 18.dp
 private val GOOGLE_LOGO = 20.dp
+
+// Google's own dark button (branding guidelines; tokens.json onboarding.derived.googleButtonDark), like the logo colours.
+private val GOOGLE_DARK_FILL = Color(0xFF131314)
+private val GOOGLE_DARK_STROKE = Color(0xFF8E918F)
+private val GOOGLE_DARK_TEXT = Color(0xFFE3E3E3)
 
 @TripPreviews
 @Composable

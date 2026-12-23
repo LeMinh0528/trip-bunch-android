@@ -18,4 +18,7 @@
     <string name="gap_trf_date_in_range">in the selected range</string>
     <string name="gap_trf_tz_gmt">GMT</string>
     <string name="gap_trf_tz_gmt_offset">GMT%1$s</string>
+    <string name="gap_tse_archive_confirm_title">Archive the trip?</string>
+    <string name="gap_tse_archive_confirm_body">The trip becomes read-only.</string>
+    <string name="gap_tse_archive_confirm">Archive</string>
 </resources>
