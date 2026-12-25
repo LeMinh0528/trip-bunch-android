@@ -139,6 +139,8 @@ internal fun ItineraryScreen(
                 ) {
                     if (itinerary.days.isEmpty()) {
                         // Trip without dates: no day / trip switch, day strip or hour axis; the trip view holds the no-date card.
+                        // The map still opens (on "Tất cả"): Wishlist places have pins too.
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { MapButton(onIntent) }
                         TripModeContent(state, itinerary, onIntent)
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -148,13 +150,7 @@ internal fun ItineraryScreen(
                                 onSelect = { onIntent(ItineraryIntent.SelectMode(ItineraryViewMode.entries[it])) },
                                 modifier = Modifier.weight(1f),
                             )
-                            // Round 48dp on the segmented track colour (wireframe 15 "Nút mở bản đồ"), for every member.
-                            IconButton(
-                                onClick = { onIntent(ItineraryIntent.OpenMap) },
-                                modifier = Modifier.size(48.dp).background(TripTheme.colors.surfaceContainerHigh, CircleShape),
-                            ) {
-                                Icon(TripIcons.Map, contentDescription = stringResource(R.string.iti_open_map), tint = TripTheme.colors.onSurfaceVariant)
-                            }
+                            MapButton(onIntent)
                         }
                         when (state.viewMode) {
                             ItineraryViewMode.DAY -> DayModeContent(state, itinerary, onIntent)
@@ -302,4 +298,15 @@ private fun ItineraryNoDatesPreview() = TripPreview {
 @Composable
 private fun ItineraryLoadingPreview() = TripPreview {
     ItineraryScreen(ItineraryUiState(), {})
+}
+
+/** Round 48dp on the segmented track colour (wireframe 15 "Nút mở bản đồ"), for every member, locked trips included. */
+@Composable
+private fun MapButton(onIntent: (ItineraryIntent) -> Unit) {
+    IconButton(
+        onClick = { onIntent(ItineraryIntent.OpenMap) },
+        modifier = Modifier.size(48.dp).background(TripTheme.colors.surfaceContainerHigh, CircleShape),
+    ) {
+        Icon(TripIcons.Map, contentDescription = stringResource(R.string.iti_open_map), tint = TripTheme.colors.onSurfaceVariant)
+    }
 }

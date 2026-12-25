@@ -27,8 +27,18 @@ enum class CostType { TOTAL, PER_PERSON }
 
 data class EstimatedCost(val label: String?, val amount: Money, val type: CostType)
 
-/** WGS84 point of a place on the map (FR-MAP-30, proposed): geocoded from the address on the device, or a dropped pin. */
-data class LatLng(val lat: Double, val lng: Double)
+/**
+ * WGS84 point of a place on the map (FR-MAP-30, proposed): geocoded from the address on the device, or a dropped pin.
+ * [manual]: placed by hand, so editing the address no longer re-geocodes it (SCR-007).
+ */
+data class LatLng(val lat: Double, val lng: Double, val manual: Boolean = false)
+
+/** Device geocoder answer for an address: [Offline] is retried once the network is back (SCR-007). */
+sealed interface GeoResult {
+    data class Found(val point: LatLng) : GeoResult
+    data object NotFound : GeoResult
+    data object Offline : GeoResult
+}
 
 /** An itinerary item. A place with `dayId == null` sits in the Wishlist; a budget item without a day (trip dates removed) does not. */
 data class Place(

@@ -22,7 +22,7 @@ datastore = "1.1.1"
 room = "2.6.1"
 ksp = "2.1.0-1.0.29"
 work = "2.10.0"
-mapsCompose = "6.4.1"
+maplibre = "13.8.1"
 junit = "4.13.2"
 compileSdk = "35"
 targetSdk = "35"
@@ -65,8 +65,9 @@ androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = 
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 androidx-work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycle" }
-# Trip map SCR-038 (:feature:itinerary:ui). Plain markers only: a Map ID (AdvancedMarker, cloud styling) is billed.
-maps-compose = { group = "com.google.maps.android", name = "maps-compose", version.ref = "mapsCompose" }
+# Trip map SCR-038 (:feature:itinerary:ui): MapLibre + OpenFreeMap tiles, no key/account. Not Google Maps: Google Maps
+# Platform can't be billed to Vietnam accounts (prohibited territory). OpenGL build: Vulkan default is newer/riskier.
+maplibre = { group = "org.maplibre.gl", name = "android-sdk-opengl", version.ref = "maplibre" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
 

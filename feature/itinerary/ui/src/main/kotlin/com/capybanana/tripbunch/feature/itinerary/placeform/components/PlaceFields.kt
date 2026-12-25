@@ -12,10 +12,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -70,9 +74,14 @@ internal fun PlaceFields(state: PlaceFormUiState, onIntent: (PlaceFormIntent) ->
         onSeeAll = { onIntent(PlaceFormIntent.OpenSheet(PlaceFormSheet.Category)) },
         label = stringResource(R.string.psr_field_category),
     )
+    var addressFocused by remember { mutableStateOf(false) }
     TripTextField(
         value = state.address,
         onValueChange = { onIntent(PlaceFormIntent.AddressChanged(it)) },
+        modifier = Modifier.onFocusChanged { focus ->
+            if (addressFocused && !focus.hasFocus) onIntent(PlaceFormIntent.AddressFocusLost)
+            addressFocused = focus.hasFocus
+        },
         label = stringResource(R.string.psr_field_address),
         placeholder = stringResource(R.string.psr_field_address_placeholder),
         singleLine = false,

@@ -25,8 +25,6 @@ fun ApplicationProductFlavor.environment(name: String, apiBaseUrl: String, webBa
 // - `tripbunch.apiBaseUrl=http://10.0.2.2:8080/v1` points debug builds at a local backend (optional).
 // - `tripbunch.keystore.file=/abs/path.jks` + `tripbunch.keystore.alias` + `tripbunch.keystore.password` sign release
 //   builds; without them release builds are unsigned. The key's SHA-256 is in trip-bunch-web/.well-known/assetlinks.json.
-// - `tripbunch.mapsApiKey.alpha` / `tripbunch.mapsApiKey.prod`: Maps SDK for Android key of the flavor's Google Cloud
-//   project (restricted to the package + SHA-1, API "Maps SDK for Android" only). Missing = the map renders grey.
 val localProps = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
@@ -52,7 +50,6 @@ android {
                 googleWebClientId = "598559069780-hetpuhoa4tmtff14qidldq3024ferddg.apps.googleusercontent.com",
             )
             applicationIdSuffix = ".alpha"
-            manifestPlaceholders["mapsApiKey"] = localProps.getProperty("tripbunch.mapsApiKey.alpha").orEmpty()
         }
         create("prod") {
             // Web client of Google Cloud project tripbunch-prod (docs/operations/SETUP_PROD.md P10).
@@ -60,7 +57,6 @@ android {
                 "prod", "https://api.tripbunchapp.com/v1", "https://tripbunchapp.com", "TripBunch",
                 googleWebClientId = "765891321917-0kph2bvadtd69c6ug1sb9pcl6d7e1drk.apps.googleusercontent.com",
             )
-            manifestPlaceholders["mapsApiKey"] = localProps.getProperty("tripbunch.mapsApiKey.prod").orEmpty()
         }
     }
     signingConfigs {

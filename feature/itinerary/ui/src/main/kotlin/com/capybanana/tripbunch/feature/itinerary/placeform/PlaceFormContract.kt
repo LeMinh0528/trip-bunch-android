@@ -44,8 +44,8 @@ internal sealed interface PlaceFormSheet {
 
 internal const val BUDGET_KEY = -1
 
-/** Where the address stands on the map (SCR-007, wireframe 15). */
-internal enum class GeoState { IDLE, SEARCHING, FOUND, NOT_FOUND }
+/** Where the address stands on the map (SCR-007, wireframe 15). OFFLINE: looked up later, once online. */
+internal enum class GeoState { IDLE, SEARCHING, FOUND, NOT_FOUND, OFFLINE }
 
 internal data class PlaceFormUiState(
     val isLoading: Boolean = true,
@@ -100,7 +100,7 @@ internal data class PlaceFormUiState(
             url = url.trim().ifEmpty { null },
             category = category,
             address = address.trim().ifEmpty { null },
-            location = location,
+            location = location?.copy(manual = locationManual),
             dayId = targetDayId,
             plannedStart = startTime,
             durationMin = durationMin,
@@ -138,6 +138,9 @@ internal sealed interface PlaceFormIntent {
 
     /** "Tìm lại theo địa chỉ": drop the hand-placed pin and geocode the address again. */
     data object RetryGeocode : PlaceFormIntent
+
+    /** Focus left the address field: look it up now instead of waiting for the idle debounce. */
+    data object AddressFocusLost : PlaceFormIntent
     data object RequestDelete : PlaceFormIntent
     data object ConfirmDelete : PlaceFormIntent
     data object DismissDelete : PlaceFormIntent

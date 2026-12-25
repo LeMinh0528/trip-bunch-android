@@ -21,6 +21,9 @@ import com.capybanana.tripbunch.trip.domain.EndTripUseCase
 import com.capybanana.tripbunch.trip.domain.InviteLinkParser
 import com.capybanana.tripbunch.user.data.appPreferencesRepository
 import com.capybanana.tripbunch.user.data.userRepository
+import com.capybanana.tripbunch.feature.itinerary.map.PlaceGeocoder
+import com.capybanana.tripbunch.itinerary.domain.RetryPendingGeocodesUseCase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -59,12 +62,26 @@ internal class AppData(context: Context, scope: CoroutineScope, val environment:
     val syncRepository = syncRepository(syncEngine)
     /** `/v1/ws` while foreground + signed in (FR-SYNC-07); :app reports the foreground state. */
     val realtime = Realtime(database, network, syncEngine, scope)
+    /** Places saved offline without a point (SCR-007): geocoded on this device once online, then synced as an edit. */
+    private val retryGeocodes = RetryPendingGeocodesUseCase(itineraryRepository, PlaceGeocoder(context)::locate)
 
     init {
         syncEngine.start()
         realtime.start()
         // Network back → sync (MOBILE §2.1 triggers); foreground and the periodic worker are wired in TripBunchApplication.
         scope.launch { connectivity.drop(1).filter { it }.collect { syncEngine.requestSync() } }
+        // Every time the device is online (app start included): best effort, a failure waits for the next time.
+        scope.launch {
+            connectivity.filter { it }.collect {
+                try {
+                    retryGeocodes()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Unit
+                }
+            }
+        }
     }
 
     // Use cases shared by several features (one instance each).

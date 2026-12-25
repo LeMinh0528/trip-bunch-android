@@ -24,10 +24,12 @@ import androidx.room.withTransaction
         HistoryEntryEntity::class,
         ChatMessageEntity::class,
         PrepItemEntity::class,
+        PendingGeocodeEntity::class,
     ],
     // 2: itinerary, 3: expense, 4: settlements + history_page, 5: trips.chat_enabled + chat_messages, 6: places.lat/lng,
-    // 7: prep_items. Destructive migration resets every sync cursor, so new entities get pulled in full.
-    version = 7,
+    // 7: prep_items, 8: places.location_manual + pending_geocodes. Destructive migration resets every sync cursor, so new
+    // entities get pulled in full.
+    version = 8,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

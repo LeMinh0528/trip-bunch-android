@@ -52,6 +52,7 @@ internal fun ApiPlace.toEntity(json: Json) = PlaceEntity(
     createdByMemberId = createdByMemberId.toString(),
     lat = location?.lat,
     lng = location?.lng,
+    locationManual = location?.manual ?: false,
     createdAt = dbTime(createdAt.toInstant()),
     updatedAt = dbTime(updatedAt.toInstant()),
     deletedAt = deletedAt?.let { dbTime(it.toInstant()) },
@@ -110,13 +111,13 @@ internal fun EstimatedCost.toApi() = ApiEstimatedCost(
     label = label,
 )
 
-internal fun LatLng.toApi() = ApiLatLng(lat = lat, lng = lng)
+internal fun LatLng.toApi() = ApiLatLng(lat = lat, lng = lng, manual = manual)
 
 /** The row's point; both columns are set together (CHECK on the server). */
 internal fun PlaceEntity.location(): LatLng? {
     val la = lat ?: return null
     val ln = lng ?: return null
-    return LatLng(la, ln)
+    return LatLng(la, ln, locationManual)
 }
 
 internal fun List<EstimatedCost>.toJson(json: Json): String = json.encodeToString(costList, map { it.toApi() })

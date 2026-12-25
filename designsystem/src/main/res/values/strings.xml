@@ -1403,6 +1403,7 @@
     <string name="map_geo_found">Đã tìm thấy trên bản đồ</string>
     <string name="map_geo_not_found">Không tìm thấy địa chỉ này trên bản đồ</string>
     <string name="map_geo_not_found_hint">Vẫn lưu được. Điểm sẽ chưa hiện trên bản đồ.</string>
+    <string name="map_geo_offline">Sẽ tìm vị trí khi có mạng</string>
     <string name="map_geo_retry">Tìm lại theo địa chỉ</string>
     <string name="map_picker_title">Chỉnh vị trí</string>
     <string name="map_picker_hint">Kéo bản đồ để đặt ghim đúng chỗ</string>

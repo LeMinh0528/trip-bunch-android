@@ -31,6 +31,14 @@ interface ItineraryRepository {
     /** Pin dropped on the map (SCR-038): only `location` changes; null clears it. */
     suspend fun setLocation(placeId: PlaceId, location: LatLng?)
 
+    /** Saved offline with an address but no point (SCR-007): this device geocodes it once online. Local only. */
+    suspend fun markGeocodePending(placeId: PlaceId, address: String)
+
+    /** Pending places still unlocated with the address they were saved with; stale entries are dropped. */
+    suspend fun pendingGeocodes(): Map<PlaceId, String>
+
+    suspend fun clearGeocodePending(placeId: PlaceId)
+
     suspend fun setVote(placeId: PlaceId, memberId: MemberId, voted: Boolean)
 
     /**

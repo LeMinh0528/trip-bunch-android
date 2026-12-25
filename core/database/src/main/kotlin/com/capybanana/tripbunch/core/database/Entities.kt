@@ -133,6 +133,15 @@ data class PlaceEntity(
     /** Both null = no location on the map (FR-MAP-30). */
     val lat: Double? = null,
     val lng: Double? = null,
+    /** API `location.manual`: a hand-placed pin, kept when the address changes. */
+    @ColumnInfo(name = "location_manual") val locationManual: Boolean = false,
+)
+
+/** Local only, never synced: a place saved offline with an address but no point, geocoded once online (SCR-007). */
+@Entity(tableName = "pending_geocodes")
+data class PendingGeocodeEntity(
+    @PrimaryKey @ColumnInfo(name = "place_id") val placeId: String,
+    val address: String,
 )
 
 @Entity(tableName = "place_votes", primaryKeys = ["place_id", "member_id"])

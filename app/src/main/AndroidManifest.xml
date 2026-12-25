@@ -36,8 +36,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Maps SDK key per flavor from local.properties (app/build.gradle.kts); empty = grey map, no crash. -->
-        <meta-data android:name="com.google.android.geo.API_KEY" android:value="${mapsApiKey}" />
 
         <!-- Per-app language on Android < 13 (AppCompat stores the choice). -->
         <service

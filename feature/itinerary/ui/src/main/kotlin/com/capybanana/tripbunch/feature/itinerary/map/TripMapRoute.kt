@@ -1,6 +1,7 @@
 package com.capybanana.tripbunch.feature.itinerary.map
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,8 +42,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -74,20 +81,14 @@ import com.capybanana.tripbunch.feature.itinerary.common.minuteToTime
 import com.capybanana.tripbunch.feature.itinerary.navigation.ItineraryDeps
 import com.capybanana.tripbunch.feature.itinerary.navigation.TripMapDestination
 import com.capybanana.tripbunch.itinerary.domain.model.Place
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.Dot
-import com.google.android.gms.maps.model.Gap
-import com.google.android.gms.maps.model.LatLngBounds
-import com.google.maps.android.compose.CameraPositionState
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.MapUiSettings
-import com.google.maps.android.compose.MarkerComposable
-import com.google.maps.android.compose.MarkerState
-import com.google.maps.android.compose.Polyline
-import com.google.maps.android.compose.rememberCameraPositionState
+import com.capybanana.tripbunch.itinerary.domain.model.LatLng
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
 
 @Composable
 internal fun TripMapRoute(
@@ -119,55 +120,64 @@ internal fun TripMapScreen(state: TripMapUiState, onIntent: (TripMapIntent) -> U
         LoadingState()
         return
     }
-    val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(DEFAULT_CENTER, DEFAULT_ZOOM) }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var cameraTick by remember { mutableIntStateOf(0) } // bumped on every camera move: pins and route re-place
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val density = LocalDensity.current
-    var loaded by remember { mutableStateOf(false) }
     val visible = state.visible
     val dayFilter = state.filter as? MapFilter.Day
-    val fitPadding = with(density) { FIT_PADDING.roundToPx() }
+    // Keep fitted pins clear of the floating title + chips and of the bottom card.
+    val fit = with(density) { FitPadding(FIT_PADDING.roundToPx(), (TOP_OVERLAY + FIT_PADDING).roundToPx(), (BOTTOM_OVERLAY + FIT_PADDING).roundToPx()) }
 
     // Fit every visible pin whenever the filter (or the set of pins) changes, once the map has its size.
-    LaunchedEffect(loaded, state.filter, visible.map { it.place.id to it.place.location }) {
-        if (loaded) camera.fit(visible, fitPadding)
+    LaunchedEffect(map, state.filter, visible.map { it.place.id to it.place.location }) {
+        map?.fit(visible, fit)
     }
-    LaunchedEffect(state.selectedPin?.place?.location) {
-        state.selectedPin?.place?.location?.let { camera.animate(CameraUpdateFactory.newLatLng(it.toGoogle())) }
+    // Day cards: the swiped-to pin comes to the centre, zoomed in; "Tất cả": just pans to the tapped pin.
+    LaunchedEffect(map, state.selectedPin?.place?.location) {
+        val m = map ?: return@LaunchedEffect
+        state.selectedPin?.place?.location?.let {
+            val update = if (dayFilter != null) {
+                CameraUpdateFactory.newLatLngZoom(it.toMap(), maxOf(m.cameraPosition.zoom, FOCUS_ZOOM))
+            } else {
+                CameraUpdateFactory.newLatLng(it.toMap())
+            }
+            m.animateCamera(update)
+        }
     }
+    val nudge = with(density) { SAME_SPOT_NUDGE.roundToPx() }
+    val spotRank = remember(visible) { sameSpotRank(visible.mapNotNull { pin -> pin.place.location?.let { pin.place.id to it } }) }
 
     Box(Modifier.fillMaxSize()) {
-        GoogleMap(
-            modifier = Modifier.fillMaxSize(),
-            cameraPositionState = camera,
-            uiSettings = MapUiSettings(zoomControlsEnabled = false, mapToolbarEnabled = false, compassEnabled = false),
-            // Keep fitted pins clear of the floating title + chips and of the bottom card.
-            contentPadding = PaddingValues(top = TOP_OVERLAY, bottom = BOTTOM_OVERLAY),
-            onMapLoaded = { loaded = true },
-            onMapClick = { onIntent(TripMapIntent.SelectPin(null)) },
-        ) {
-            if (dayFilter != null) {
-                val route = visible.filter { it.number != null }.mapNotNull { it.place.location?.toGoogle() }
-                if (route.size > 1) {
-                    Polyline(points = route, color = dayPinColor(dayFilter.index), width = 10f, pattern = listOf(Dot(), Gap(18f)))
-                }
+        MapLibreView(Modifier.fillMaxSize()) { m ->
+            m.cameraPosition = CameraPosition.Builder().target(DEFAULT_CENTER.toMap()).zoom(DEFAULT_ZOOM).build()
+            m.addOnCameraMoveListener { cameraTick++ }
+            m.addOnMapClickListener {
+                onIntent(TripMapIntent.SelectPin(null))
+                true
             }
-            visible.forEach { pin ->
-                val location = pin.place.location ?: return@forEach
-                val selected = pin.place.id == state.selected
-                val markerState = remember(pin.place.id, location) { MarkerState(location.toGoogle()) }
-                MarkerComposable(
-                    pin.place.id, pin.number ?: 0, selected,
-                    state = markerState,
-                    anchor = Offset(0.5f, 1f),
-                    zIndex = if (selected) 2f else 1f,
-                    onClick = {
-                        onIntent(TripMapIntent.SelectPin(pin.place.id))
-                        true
-                    },
-                ) {
-                    PinGlyph(pin.color(), pin.number, wishlist = pin.dayIndex == null, selected = selected)
+            map = m
+        }
+        map?.let { m ->
+            val camera = { cameraTick }
+            Box(Modifier.fillMaxSize().clipToBounds()) {
+                if (dayFilter != null) {
+                    val route = visible.filter { it.number != null }.mapNotNull { it.place.location }
+                    if (route.size > 1) DayRoute(m, route, dayPinColor(dayFilter.index), camera)
+                }
+                visible.forEach { pin ->
+                    val location = pin.place.location ?: return@forEach
+                    val selected = pin.place.id == state.selected
+                    Box(
+                        Modifier
+                            .zIndex(if (selected) 2f else 1f)
+                            .anchorAt(m, location, camera, nudgeX = (spotRank[pin.place.id] ?: 0) * nudge)
+                            .clickable(role = Role.Button, onClickLabel = pin.place.name) { onIntent(TripMapIntent.SelectPin(pin.place.id)) },
+                    ) {
+                        PinGlyph(pin.color(), pin.number, wishlist = pin.dayIndex == null, selected = selected)
+                    }
                 }
             }
         }
@@ -187,9 +197,10 @@ internal fun TripMapScreen(state: TripMapUiState, onIntent: (TripMapIntent) -> U
         ) {
             if (visible.size > 1) {
                 RoundMapButton(TripIcons.Grid, stringResource(R.string.map_fit_all), Modifier.padding(end = TripTheme.spacing.md)) {
-                    scope.launch { camera.fit(visible, fitPadding) }
+                    map?.fit(visible, fit)
                 }
             }
+            MapAttribution(Modifier.padding(end = TripTheme.spacing.md))
             Box(Modifier.padding(horizontal = TripTheme.spacing.sm)) {
                 when {
                     dayFilter != null -> DayCards(state, dayFilter, onIntent)
@@ -218,7 +229,8 @@ private fun DayCards(state: TripMapUiState, filter: MapFilter.Day, onIntent: (Tr
     }
     val pager = rememberPagerState(pageCount = { pins.size })
     LaunchedEffect(pager, pins) {
-        snapshotFlow { pager.settledPage }.distinctUntilChanged().collect { page ->
+        // drop(1): opening the day (or a pin update) must not select card 1, which would pan away from the day's fit.
+        snapshotFlow { pager.settledPage }.distinctUntilChanged().drop(1).collect { page ->
             pins.getOrNull(page)?.let { onIntent(TripMapIntent.SelectPin(it.place.id)) }
         }
     }
@@ -436,24 +448,45 @@ internal fun FloatingCard(onClick: (() -> Unit)? = null, highlighted: Boolean = 
 
 private fun MapPin.color(): Color = dayIndex?.let(::dayPinColor) ?: WISHLIST_PIN_COLOR
 
-/** Fit [pins] in the padded map; one pin = street level around it; none = keep the camera. */
-private suspend fun CameraPositionState.fit(pins: List<MapPin>, padding: Int) {
-    val points = pins.mapNotNull { it.place.location?.toGoogle() }
-    when (points.size) {
-        0 -> Unit
-        1 -> animate(CameraUpdateFactory.newLatLngZoom(points.first(), SINGLE_ZOOM))
-        else -> animate(CameraUpdateFactory.newLatLngBounds(LatLngBounds.builder().apply { points.forEach(::include) }.build(), padding))
+/** The day's dotted line in time order (straight segments: no paid directions API). Redrawn on camera moves only. */
+@Composable
+private fun DayRoute(map: MapLibreMap, points: List<LatLng>, color: Color, camera: () -> Int) {
+    Canvas(Modifier.fillMaxSize()) {
+        camera()
+        val path = Path()
+        points.forEachIndexed { i, p ->
+            val s = map.projection.toScreenLocation(p.toMap())
+            if (i == 0) path.moveTo(s.x, s.y) else path.lineTo(s.x, s.y)
+        }
+        val dot = 4.dp.toPx()
+        drawPath(path, color, style = Stroke(width = dot, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0f, dot * 2f))))
     }
 }
 
-// Map overlays use fixed light inks: the Google tiles stay light in dark mode.
+private class FitPadding(val side: Int, val top: Int, val bottom: Int)
+
+/** Fit [pins] in the padded map; one pin = street level around it; none = keep the camera. */
+private fun MapLibreMap.fit(pins: List<MapPin>, padding: FitPadding) {
+    val points = pins.mapNotNull { it.place.location?.toMap() }
+    when (points.size) {
+        0 -> Unit
+        1 -> animateCamera(CameraUpdateFactory.newLatLngZoom(points.first(), SINGLE_ZOOM))
+        else -> animateCamera(
+            CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(points).build(), padding.side, padding.top, padding.side, padding.bottom),
+        )
+    }
+}
+
+// Map overlays use fixed light inks: the map tiles stay light in dark mode.
 private val MAP_INK = Color(0xFF151821)
 private val MAP_INK_MUTED = Color(0xFF555C6B)
 private val TOP_OVERLAY = 120.dp
 private val BOTTOM_OVERLAY = 150.dp
 private val FIT_PADDING = 48.dp
 
-/** Vietnam, before any pin exists. */
-internal val DEFAULT_CENTER = com.google.android.gms.maps.model.LatLng(16.0, 106.0)
-internal const val DEFAULT_ZOOM = 5f
-private const val SINGLE_ZOOM = 14f
+/** Vietnam, before any pin exists. Zooms are MapLibre's (512 px tiles): one less than Google's for the same scale. */
+internal val DEFAULT_CENTER = LatLng(16.0, 106.0)
+internal const val DEFAULT_ZOOM = 4.0
+private const val SINGLE_ZOOM = 13.0
+private const val FOCUS_ZOOM = 15.0 // a swiped-to day card zooms at least this close
+private val SAME_SPOT_NUDGE = 14.dp

@@ -167,6 +167,15 @@ interface ItineraryDao {
     @Query("DELETE FROM places WHERE id = :id")
     suspend fun deletePlace(id: String)
 
+    @Upsert
+    suspend fun upsertPendingGeocode(row: PendingGeocodeEntity)
+
+    @Query("SELECT * FROM pending_geocodes")
+    suspend fun pendingGeocodes(): List<PendingGeocodeEntity>
+
+    @Query("DELETE FROM pending_geocodes WHERE place_id = :placeId")
+    suspend fun deletePendingGeocode(placeId: String)
+
     @Query("SELECT * FROM place_votes WHERE place_id IN (SELECT id FROM places WHERE trip_id = :tripId)")
     fun observeTripVotes(tripId: String): Flow<List<PlaceVoteEntity>>
 

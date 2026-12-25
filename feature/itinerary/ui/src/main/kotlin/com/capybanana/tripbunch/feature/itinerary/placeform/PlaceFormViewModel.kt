@@ -21,7 +21,7 @@ import com.capybanana.tripbunch.itinerary.domain.TimelineCalculator
 import com.capybanana.tripbunch.itinerary.domain.model.CostType
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceDraft
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
-import com.capybanana.tripbunch.itinerary.domain.model.LatLng
+import com.capybanana.tripbunch.itinerary.domain.model.GeoResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -43,12 +43,13 @@ internal class PlaceFormViewModel(
     private val placeId: PlaceId?,
     budgetItem: Boolean,
     observeTripMembers: ObserveTripMembersUseCase,
-    itineraryRepository: ItineraryRepository,
+    private val itineraryRepository: ItineraryRepository,
     private val createPlace: CreatePlaceUseCase,
     private val updatePlace: UpdatePlaceUseCase,
     private val deletePlace: DeletePlaceUseCase,
-    /** Address → point on the device (null = not found / offline); a lambda so the VM stays off android.location. */
-    private val geocode: suspend (String) -> LatLng?,
+    /** Address → point on the device; a lambda so the VM stays off android.location. */
+    private val geocode: suspend (String) -> GeoResult,
+    connectivity: Flow<Boolean>,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(PlaceFormUiState())
@@ -95,8 +96,7 @@ internal class PlaceFormViewModel(
                 address = existing?.address.orEmpty(),
                 location = existing?.location,
                 geoState = if (existing?.location != null) GeoState.FOUND else GeoState.IDLE,
-                // We cannot tell a geocoded point from a hand-placed one: keep it until the user asks to re-find it.
-                locationManual = existing?.location != null,
+                locationManual = existing?.location?.manual == true,
                 category = existing?.category ?: Category.DEFAULT,
                 startTime = existing?.plannedStart ?: startMinute?.let(::minuteToTime),
                 // "Thời lượng" always has a value (wheel sheet, no "Bỏ"); 1 giờ by default.
@@ -114,6 +114,10 @@ internal class PlaceFormViewModel(
             )
             baseCurrency = base
             pristine = mutableState.value.toDraft()
+        }
+        // Still on the form when the network comes back: look the address up now.
+        viewModelScope.launch {
+            connectivity.collect { online -> if (online && mutableState.value.geoState == GeoState.OFFLINE) geocodeSoon(delayMs = 0) }
         }
     }
 
@@ -136,6 +140,12 @@ internal class PlaceFormViewModel(
             PlaceFormIntent.RetryGeocode -> {
                 mutableState.update { it.copy(locationManual = false) }
                 geocodeSoon(delayMs = 0)
+            }
+            PlaceFormIntent.AddressFocusLost -> mutableState.value.let { s ->
+                // Only when the debounce is still pending (or offline): never re-look-up an address already resolved.
+                if (!s.locationManual && s.address.isNotBlank() && (geocodeJob?.isActive == true || s.geoState == GeoState.OFFLINE)) {
+                    geocodeSoon(delayMs = 0)
+                }
             }
             is PlaceFormIntent.CategorySelected -> mutableState.update { it.copy(category = intent.category, sheet = null) }
             is PlaceFormIntent.TargetSelected -> mutableState.update { it.copy(targetDayId = intent.dayId, sheet = null) }
@@ -189,8 +199,14 @@ internal class PlaceFormViewModel(
         geocodeJob = viewModelScope.launch {
             delay(delayMs)
             mutableState.update { it.copy(geoState = GeoState.SEARCHING) }
-            val found = geocode(address)
-            mutableState.update { it.copy(location = found, geoState = if (found != null) GeoState.FOUND else GeoState.NOT_FOUND) }
+            val result = geocode(address)
+            mutableState.update {
+                when (result) {
+                    is GeoResult.Found -> it.copy(location = result.point, geoState = GeoState.FOUND, locationManual = false)
+                    GeoResult.NotFound -> it.copy(location = null, geoState = GeoState.NOT_FOUND)
+                    GeoResult.Offline -> it.copy(location = null, geoState = GeoState.OFFLINE)
+                }
+            }
         }
     }
 
@@ -207,8 +223,13 @@ internal class PlaceFormViewModel(
             return
         }
         val me = myMemberId ?: return
+        // Saved before the address could be looked up: this device finds it once online (SCR-007 offline).
+        val pendingAddress = draft.address?.takeIf {
+            draft.location == null && current.geoState in setOf(GeoState.OFFLINE, GeoState.SEARCHING)
+        }
         write {
-            if (placeId == null) createPlace(tripId, draft, me) else updatePlace(placeId, draft)
+            val id = if (placeId == null) createPlace(tripId, draft, me) else placeId.also { updatePlace(it, draft) }
+            pendingAddress?.let { itineraryRepository.markGeocodePending(id, it) }
         }
     }
 

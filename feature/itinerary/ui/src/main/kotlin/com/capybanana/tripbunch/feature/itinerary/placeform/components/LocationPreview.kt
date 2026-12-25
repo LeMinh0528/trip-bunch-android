@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,17 +30,14 @@ import com.capybanana.tripbunch.designsystem.component.TripButtonSize
 import com.capybanana.tripbunch.designsystem.component.TripButtonStyle
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.theme.TripTheme
-import com.capybanana.tripbunch.feature.itinerary.map.toGoogle
+import com.capybanana.tripbunch.feature.itinerary.map.MapAttribution
+import com.capybanana.tripbunch.feature.itinerary.map.MapLibreView
+import com.capybanana.tripbunch.feature.itinerary.map.PinGlyph
+import com.capybanana.tripbunch.feature.itinerary.map.toMap
 import com.capybanana.tripbunch.feature.itinerary.placeform.GeoState
 import com.capybanana.tripbunch.feature.itinerary.placeform.PlaceFormIntent
 import com.capybanana.tripbunch.feature.itinerary.placeform.PlaceFormUiState
-import com.google.android.gms.maps.GoogleMapOptions
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.MapUiSettings
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.rememberCameraPositionState
-import com.google.maps.android.compose.rememberMarkerState
+import org.maplibre.android.camera.CameraPosition
 
 /**
  * Under the address field (SCR-007, wireframe 15): searching / found (static map + "Chỉnh ghim") / not found
@@ -53,18 +51,17 @@ internal fun LocationPreview(state: PlaceFormUiState, onIntent: (PlaceFormIntent
         state.geoState == GeoState.SEARCHING -> HelpText(stringResource(R.string.map_geo_searching))
         location != null -> {
             Box(Modifier.fillMaxWidth().height(PREVIEW_HEIGHT).clip(RoundedCornerShape(TripTheme.radius.lg))) {
-                // Lite mode: a static bitmap of the map, no gestures (still the free Maps SDK, no Map ID).
+                // Still preview, no gestures (the form scrolls over it); "Chỉnh ghim" opens the picker.
                 key(location) {
-                    val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(location.toGoogle(), PREVIEW_ZOOM) }
-                    GoogleMap(
-                        modifier = Modifier.fillMaxSize(),
-                        cameraPositionState = camera,
-                        googleMapOptionsFactory = { GoogleMapOptions().liteMode(true) },
-                        uiSettings = MapUiSettings(zoomControlsEnabled = false, mapToolbarEnabled = false),
-                    ) {
-                        Marker(state = rememberMarkerState(position = location.toGoogle()))
+                    MapLibreView(Modifier.fillMaxSize(), interactive = false) { map ->
+                        map.cameraPosition = CameraPosition.Builder().target(location.toMap()).zoom(PREVIEW_ZOOM).build()
                     }
                 }
+                // Pin tip on the map centre (30 dp head × 1.3).
+                Box(Modifier.align(Alignment.Center).offset(y = -(39.dp / 2))) {
+                    PinGlyph(TripTheme.colors.primary, number = null, wishlist = false)
+                }
+                MapAttribution(Modifier.align(Alignment.TopStart).padding(TripTheme.spacing.xs))
                 TripButton(
                     text = stringResource(R.string.map_edit_pin),
                     onClick = { onIntent(PlaceFormIntent.PickLocation) },
@@ -94,9 +91,9 @@ internal fun LocationPreview(state: PlaceFormUiState, onIntent: (PlaceFormIntent
                     .border(1.dp, TripTheme.colors.outlineVariant, RoundedCornerShape(TripTheme.radius.lg)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (state.geoState == GeoState.NOT_FOUND) {
+                if (state.geoState == GeoState.NOT_FOUND || state.geoState == GeoState.OFFLINE) {
                     Text(
-                        stringResource(R.string.map_geo_not_found),
+                        stringResource(if (state.geoState == GeoState.OFFLINE) R.string.map_geo_offline else R.string.map_geo_not_found),
                         style = TripTheme.typography.bodySmall,
                         color = TripTheme.colors.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -112,7 +109,9 @@ internal fun LocationPreview(state: PlaceFormUiState, onIntent: (PlaceFormIntent
                     modifier = Modifier.align(Alignment.BottomEnd).padding(TripTheme.spacing.sm),
                 )
             }
-            if (state.geoState == GeoState.NOT_FOUND) StatusLine(TripIcons.Info, stringResource(R.string.map_geo_not_found_hint))
+            if (state.geoState == GeoState.NOT_FOUND || state.geoState == GeoState.OFFLINE) {
+                StatusLine(TripIcons.Info, stringResource(R.string.map_geo_not_found_hint))
+            }
         }
     }
 }
@@ -126,4 +125,4 @@ private fun StatusLine(icon: ImageVector, text: String) {
 }
 
 private val PREVIEW_HEIGHT = 128.dp
-private const val PREVIEW_ZOOM = 15f
+private const val PREVIEW_ZOOM = 14.0 // MapLibre zoom (one less than Google's)

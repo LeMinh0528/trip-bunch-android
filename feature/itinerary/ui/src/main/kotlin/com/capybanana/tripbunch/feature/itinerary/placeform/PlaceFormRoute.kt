@@ -87,6 +87,7 @@ internal fun PlaceFormRoute(
             updatePlace = deps.updatePlace,
             deletePlace = deps.deletePlace,
             geocode = geocoder::locate,
+            connectivity = deps.connectivity,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

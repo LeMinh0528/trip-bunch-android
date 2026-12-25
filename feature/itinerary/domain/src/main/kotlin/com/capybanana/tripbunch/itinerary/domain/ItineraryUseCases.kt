@@ -10,6 +10,7 @@ import com.capybanana.tripbunch.core.model.PlaceId
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.model.TripStatus
 import com.capybanana.tripbunch.core.model.UuidV7
+import com.capybanana.tripbunch.itinerary.domain.model.GeoResult
 import com.capybanana.tripbunch.itinerary.domain.model.LatLng
 import com.capybanana.tripbunch.itinerary.domain.model.Place
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceDraft
@@ -145,6 +146,28 @@ class UpdatePlaceUseCase(private val repository: ItineraryRepository) {
 
 class SetPlaceLocationUseCase(private val repository: ItineraryRepository) {
     suspend operator fun invoke(placeId: PlaceId, location: LatLng?) = repository.setLocation(placeId, location)
+}
+
+/**
+ * Network back (SCR-007 offline): geocode the places this device saved offline and send their point, once.
+ * Not found → give up (the place lands in "Chưa có vị trí"); still offline → keep for the next time.
+ */
+class RetryPendingGeocodesUseCase(
+    private val repository: ItineraryRepository,
+    private val geocode: suspend (String) -> GeoResult,
+) {
+    suspend operator fun invoke() {
+        for ((placeId, address) in repository.pendingGeocodes()) {
+            when (val result = geocode(address)) {
+                is GeoResult.Found -> {
+                    repository.setLocation(placeId, result.point.copy(manual = false))
+                    repository.clearGeocodePending(placeId)
+                }
+                GeoResult.NotFound -> repository.clearGeocodePending(placeId)
+                GeoResult.Offline -> return
+            }
+        }
+    }
 }
 
 class DeletePlaceUseCase(private val repository: ItineraryRepository) {

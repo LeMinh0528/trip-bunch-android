@@ -1,6 +1,7 @@
 package com.capybanana.tripbunch.itinerary.data
 
 import com.capybanana.tripbunch.core.database.AppDatabase
+import com.capybanana.tripbunch.core.database.PendingGeocodeEntity
 import com.capybanana.tripbunch.core.database.PlaceEntity
 import com.capybanana.tripbunch.core.database.PlaceVoteEntity
 import com.capybanana.tripbunch.core.database.dbTime
@@ -119,7 +120,7 @@ internal class RoomItineraryRepository(private val s: ItineraryStore) : Itinerar
             plannedDurationMin = draft.durationMin, estimatedCosts = draft.estimatedCosts.toJson(s.json), note = draft.note,
             url = draft.url, category = create.category!!.value, address = draft.address, fromWishlist = draft.dayId == null,
             createdByMemberId = createdBy.value, createdAt = now, updatedAt = now, deletedAt = null, version = 1,
-            lat = draft.location?.lat, lng = draft.location?.lng,
+            lat = draft.location?.lat, lng = draft.location?.lng, locationManual = draft.location?.manual ?: false,
         )
         s.engine.record(tripId.value, SyncEntity.PLACE, placeId.value, SyncOp.CREATE, s.json.encodeToString(PlaceCreate.serializer(), create)) {
             dao.upsertPlace(row)
@@ -145,14 +146,30 @@ internal class RoomItineraryRepository(private val s: ItineraryStore) : Itinerar
                 address = draft.address,
                 lat = draft.location?.lat,
                 lng = draft.location?.lng,
+                locationManual = draft.location?.manual ?: false,
             ),
         )
     }
 
     override suspend fun setLocation(placeId: PlaceId, location: LatLng?) {
         val cur = current(placeId)
-        record(cur, cur.copy(lat = location?.lat, lng = location?.lng))
+        record(cur, cur.copy(lat = location?.lat, lng = location?.lng, locationManual = location?.manual ?: false))
     }
+
+    override suspend fun markGeocodePending(placeId: PlaceId, address: String) =
+        dao.upsertPendingGeocode(PendingGeocodeEntity(placeId.value, address))
+
+    override suspend fun pendingGeocodes(): Map<PlaceId, String> = dao.pendingGeocodes().mapNotNull { row ->
+        val place = dao.place(row.placeId)
+        if (place != null && place.deletedAt == null && place.lat == null && place.address == row.address) {
+            PlaceId(row.placeId) to row.address
+        } else {
+            dao.deletePendingGeocode(row.placeId) // deleted, located by someone, or address changed since
+            null
+        }
+    }.toMap()
+
+    override suspend fun clearGeocodePending(placeId: PlaceId) = dao.deletePendingGeocode(placeId.value)
 
     override suspend fun deletePlace(placeId: PlaceId) {
         val cur = current(placeId)

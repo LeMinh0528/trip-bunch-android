@@ -1403,6 +1403,7 @@
     <string name="map_geo_found">Found on the map</string>
     <string name="map_geo_not_found">Couldn\'t find this address on the map</string>
     <string name="map_geo_not_found_hint">You can still save. It just won\'t show on the map yet.</string>
+    <string name="map_geo_offline">We\'ll find the location once you\'re online</string>
     <string name="map_geo_retry">Find from address again</string>
     <string name="map_picker_title">Adjust location</string>
     <string name="map_picker_hint">Drag the map to place the pin</string>
