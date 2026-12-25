@@ -118,6 +118,7 @@ internal fun ChatScreen(state: ChatUiState, onIntent: (ChatIntent) -> Unit, snac
                                     if (!state.isOnline || state.firstLoadError == ErrorCode.NETWORK) R.string.err_load_offline_body else R.string.err_load_server_body,
                                 ),
                                 onRetry = { onIntent(ChatIntent.Retry) },
+                                illustration = R.drawable.illo_chat_error, // chat's own picture, server and network alike
                             )
                             state.isEmpty -> ChatEmpty()
                             else -> MessageList(state, onIntent)

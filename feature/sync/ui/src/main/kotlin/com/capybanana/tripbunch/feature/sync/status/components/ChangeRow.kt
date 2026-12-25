@@ -88,6 +88,7 @@ internal fun SyncEntity.labelRes(): Int = when (this) {
     SyncEntity.PLACE_VOTE -> R.string.syn_entity_place_vote
     SyncEntity.TRIP_FAVORITE -> R.string.syn_entity_trip_favorite
     SyncEntity.CHAT_MESSAGE -> R.string.syn_entity_chat_message
+    SyncEntity.PREP_ITEM -> R.string.syn_entity_prep_item
 }
 
 private fun SyncEntity.icon(): ImageVector = when (this) {
@@ -96,6 +97,7 @@ private fun SyncEntity.icon(): ImageVector = when (this) {
     SyncEntity.PLACE_VOTE -> TripIcons.Heart
     SyncEntity.TRIP_FAVORITE -> TripIcons.Star
     SyncEntity.CHAT_MESSAGE -> TripIcons.Chat
+    SyncEntity.PREP_ITEM -> TripIcons.Checklist
 }
 
 /** Row reason (E5 copy, sentence case). A chat message is refused with TRIP_LOCKED when the chat is off or the trip archived (CHAT.md §8). */

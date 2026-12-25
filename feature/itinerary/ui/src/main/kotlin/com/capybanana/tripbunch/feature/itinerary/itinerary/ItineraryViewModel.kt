@@ -118,6 +118,9 @@ internal class ItineraryViewModel(
             ItineraryIntent.DismissSheet -> dismiss()
             ItineraryIntent.AddDay -> addDay()
             ItineraryIntent.SetTripDates -> send(ItineraryUiEffect.EditTripDates)
+            ItineraryIntent.OpenMap -> state.value.let { s ->
+                send(ItineraryUiEffect.OpenMap(s.selectedDay?.day?.id.takeIf { s.viewMode == ItineraryViewMode.DAY }))
+            }
         }
     }
 

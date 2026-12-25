@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import com.capybanana.tripbunch.designsystem.component.BannerTone
 import com.capybanana.tripbunch.designsystem.component.ConfirmDialog
+import com.capybanana.tripbunch.designsystem.component.DialogArt
 import com.capybanana.tripbunch.designsystem.component.StateAction
 import com.capybanana.tripbunch.designsystem.component.TripBanner
 import com.capybanana.tripbunch.designsystem.component.TripDialog
@@ -49,8 +50,7 @@ internal fun SettingsDialogs(dialog: SettingsDialog, tripTitle: String, onIntent
         is SettingsDialog.ConfirmArchive -> TripDialog(
             title = stringResource(R.string.gap_tse_archive_confirm_title),
             text = stringResource(R.string.gap_tse_archive_confirm_body),
-            icon = TripIcons.Archive,
-            iconTone = IconTileTone.Warning,
+            art = DialogArt.Archive, // suitcase-of-photos header (2026-12-24), was the small box tile
             onDismiss = dismiss,
             confirm = StateAction(stringResource(R.string.gap_tse_archive_confirm), { onIntent(TripSettingsIntent.ConfirmArchive) }),
             dismiss = StateAction(stringResource(R.string.action_cancel), dismiss),

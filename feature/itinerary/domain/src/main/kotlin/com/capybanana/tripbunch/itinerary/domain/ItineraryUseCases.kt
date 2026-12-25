@@ -10,6 +10,7 @@ import com.capybanana.tripbunch.core.model.PlaceId
 import com.capybanana.tripbunch.core.model.TripId
 import com.capybanana.tripbunch.core.model.TripStatus
 import com.capybanana.tripbunch.core.model.UuidV7
+import com.capybanana.tripbunch.itinerary.domain.model.LatLng
 import com.capybanana.tripbunch.itinerary.domain.model.Place
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceDraft
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
@@ -140,6 +141,10 @@ class UpdatePlaceUseCase(private val repository: ItineraryRepository) {
         if (PlaceRules.validate(draft).isNotEmpty()) throw AppException(ErrorCode.VALIDATION_FAILED)
         repository.updatePlace(placeId, draft.copy(name = draft.name.trim()))
     }
+}
+
+class SetPlaceLocationUseCase(private val repository: ItineraryRepository) {
+    suspend operator fun invoke(placeId: PlaceId, location: LatLng?) = repository.setLocation(placeId, location)
 }
 
 class DeletePlaceUseCase(private val repository: ItineraryRepository) {

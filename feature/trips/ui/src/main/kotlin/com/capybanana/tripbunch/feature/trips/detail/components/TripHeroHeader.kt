@@ -170,6 +170,7 @@ internal fun TripHeroHeader(
         BandTabRow(
             tabs = listOf(
                 BandTab(stringResource(R.string.iti_tab_title)),
+                BandTab(stringResource(R.string.prp_tab)),
                 BandTab(stringResource(R.string.trd_tab_expenses)),
                 BandTab(stringResource(R.string.mem_title), badge = state.pendingJoinCount.takeIf { trip.isOwner }),
             ),

@@ -11,6 +11,7 @@ import com.capybanana.tripbunch.itinerary.domain.PlaceRules
 import com.capybanana.tripbunch.itinerary.domain.TimelineCalculator
 import com.capybanana.tripbunch.itinerary.domain.model.CostType
 import com.capybanana.tripbunch.itinerary.domain.model.EstimatedCost
+import com.capybanana.tripbunch.itinerary.domain.model.LatLng
 import com.capybanana.tripbunch.itinerary.domain.model.Place
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceDraft
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
@@ -43,6 +44,9 @@ internal sealed interface PlaceFormSheet {
 
 internal const val BUDGET_KEY = -1
 
+/** Where the address stands on the map (SCR-007, wireframe 15). */
+internal enum class GeoState { IDLE, SEARCHING, FOUND, NOT_FOUND }
+
 internal data class PlaceFormUiState(
     val isLoading: Boolean = true,
     /** "Thường dùng" of the currency picker (FR-16). */
@@ -60,6 +64,11 @@ internal data class PlaceFormUiState(
     val note: String = "",
     val url: String = "",
     val address: String = "",
+    /** Point of the address on the map, geocoded on the device or set with the pin picker; null = no pin. */
+    val location: LatLng? = null,
+    val geoState: GeoState = GeoState.IDLE,
+    /** Pin placed by hand: later address edits no longer move it ("Tìm lại theo địa chỉ" does). */
+    val locationManual: Boolean = false,
     val category: Category = Category.DEFAULT,
     val startTime: LocalTime? = null,
     val durationMin: Int? = null,
@@ -91,6 +100,7 @@ internal data class PlaceFormUiState(
             url = url.trim().ifEmpty { null },
             category = category,
             address = address.trim().ifEmpty { null },
+            location = location,
             dayId = targetDayId,
             plannedStart = startTime,
             durationMin = durationMin,
@@ -121,6 +131,13 @@ internal sealed interface PlaceFormIntent {
     data class OpenSheet(val sheet: PlaceFormSheet) : PlaceFormIntent
     data object DismissSheet : PlaceFormIntent
     data object Save : PlaceFormIntent
+
+    /** "Chỉnh ghim" / "Đặt ghim": open the pin picker. */
+    data object PickLocation : PlaceFormIntent
+    data class LocationPicked(val location: LatLng) : PlaceFormIntent
+
+    /** "Tìm lại theo địa chỉ": drop the hand-placed pin and geocode the address again. */
+    data object RetryGeocode : PlaceFormIntent
     data object RequestDelete : PlaceFormIntent
     data object ConfirmDelete : PlaceFormIntent
     data object DismissDelete : PlaceFormIntent
@@ -131,5 +148,8 @@ internal sealed interface PlaceFormIntent {
 
 internal sealed interface PlaceFormUiEffect {
     data object Close : PlaceFormUiEffect
+
+    /** [title] heads the picker; [start] = current point, null = the picker picks a start. */
+    data class PickLocation(val title: String, val start: LatLng?) : PlaceFormUiEffect
     data class Message(@StringRes val text: Int) : PlaceFormUiEffect
 }

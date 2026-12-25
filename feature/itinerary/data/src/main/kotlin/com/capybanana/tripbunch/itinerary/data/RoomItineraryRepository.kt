@@ -23,6 +23,7 @@ import com.capybanana.tripbunch.core.sync.SyncEngine
 import com.capybanana.tripbunch.core.sync.SyncEntity
 import com.capybanana.tripbunch.core.sync.SyncOp
 import com.capybanana.tripbunch.itinerary.domain.ItineraryRepository
+import com.capybanana.tripbunch.itinerary.domain.model.LatLng
 import com.capybanana.tripbunch.itinerary.domain.model.Place
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceDraft
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
@@ -109,6 +110,7 @@ internal class RoomItineraryRepository(private val s: ItineraryStore) : Itinerar
             url = draft.url?.let(URI::create),
             category = draft.category.toApi(),
             address = draft.address,
+            location = draft.location?.toApi(),
         )
         val now = s.now()
         val row = PlaceEntity(
@@ -117,6 +119,7 @@ internal class RoomItineraryRepository(private val s: ItineraryStore) : Itinerar
             plannedDurationMin = draft.durationMin, estimatedCosts = draft.estimatedCosts.toJson(s.json), note = draft.note,
             url = draft.url, category = create.category!!.value, address = draft.address, fromWishlist = draft.dayId == null,
             createdByMemberId = createdBy.value, createdAt = now, updatedAt = now, deletedAt = null, version = 1,
+            lat = draft.location?.lat, lng = draft.location?.lng,
         )
         s.engine.record(tripId.value, SyncEntity.PLACE, placeId.value, SyncOp.CREATE, s.json.encodeToString(PlaceCreate.serializer(), create)) {
             dao.upsertPlace(row)
@@ -140,8 +143,15 @@ internal class RoomItineraryRepository(private val s: ItineraryStore) : Itinerar
                 url = draft.url,
                 category = draft.category.toApi().value,
                 address = draft.address,
+                lat = draft.location?.lat,
+                lng = draft.location?.lng,
             ),
         )
+    }
+
+    override suspend fun setLocation(placeId: PlaceId, location: LatLng?) {
+        val cur = current(placeId)
+        record(cur, cur.copy(lat = location?.lat, lng = location?.lng))
     }
 
     override suspend fun deletePlace(placeId: PlaceId) {
@@ -231,6 +241,7 @@ internal class RoomItineraryRepository(private val s: ItineraryStore) : Itinerar
             url = p.url?.let(URI::create),
             category = ExpenseCategory.entries.first { it.value == p.category },
             address = p.address,
+            location = p.location()?.toApi(),
         )
         return JsonObject(s.json.encodeToJsonElement(PlaceUpdate.serializer(), update).jsonObject - "version")
     }

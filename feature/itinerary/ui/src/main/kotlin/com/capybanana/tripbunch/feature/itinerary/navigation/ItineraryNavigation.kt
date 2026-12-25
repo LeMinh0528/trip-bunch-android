@@ -10,6 +10,8 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.capybanana.tripbunch.feature.itinerary.itinerary.ItineraryRoute
+import com.capybanana.tripbunch.feature.itinerary.map.PinPickerRoute
+import com.capybanana.tripbunch.feature.itinerary.map.TripMapRoute
 import com.capybanana.tripbunch.feature.itinerary.placedetail.PlaceDetailRoute
 import com.capybanana.tripbunch.feature.itinerary.placeform.PlaceFormRoute
 import com.capybanana.tripbunch.feature.itinerary.wishlist.WishlistRoute
@@ -20,6 +22,7 @@ import com.capybanana.tripbunch.itinerary.domain.ItineraryRepository
 import com.capybanana.tripbunch.itinerary.domain.MovePlacesUseCase
 import com.capybanana.tripbunch.itinerary.domain.ObserveItineraryUseCase
 import com.capybanana.tripbunch.itinerary.domain.ObserveWishlistUseCase
+import com.capybanana.tripbunch.itinerary.domain.SetPlaceLocationUseCase
 import com.capybanana.tripbunch.itinerary.domain.TogglePlaceVoteUseCase
 import com.capybanana.tripbunch.itinerary.domain.UpdatePlaceUseCase
 import com.capybanana.tripbunch.trip.domain.ObserveTripMembersUseCase
@@ -44,6 +47,20 @@ data class PlaceFormDestination(
 @Serializable
 data class WishlistDestination(val tripId: String, val dayId: String? = null, val startMinute: Int? = null)
 
+/** SCR-038 trip map; [dayId] opens on that day's filter, null on "Tất cả". */
+@Serializable
+data class TripMapDestination(val tripId: String, val dayId: String? = null)
+
+/**
+ * Pin picker (SCR-038 / SCR-007). [start] = "lat,lng" to open at. With [placeId] the pin is saved on that place;
+ * without, the point goes back to the previous screen as [PICKED_LOCATION] ("lat,lng").
+ */
+@Serializable
+data class PinPickerDestination(val tripId: String, val title: String, val placeId: String? = null, val start: String? = null)
+
+/** savedStateHandle key of the point a [PinPickerDestination] without placeId returns. */
+internal const val PICKED_LOCATION = "picked_location"
+
 /** Everything the itinerary screens need, built by hand in :app (ADR-014 §2.4). Routes pick what each ViewModel uses. */
 class ItineraryDeps(
     val itineraryRepository: ItineraryRepository,
@@ -53,6 +70,7 @@ class ItineraryDeps(
     val createPlace: CreatePlaceUseCase,
     val updatePlace: UpdatePlaceUseCase,
     val deletePlace: DeletePlaceUseCase,
+    val setPlaceLocation: SetPlaceLocationUseCase,
     val toggleVote: TogglePlaceVoteUseCase,
     val movePlaces: MovePlacesUseCase,
     val addTripDay: AddTripDayUseCase,
@@ -73,7 +91,35 @@ fun NavGraphBuilder.itineraryGraph(navController: NavController, deps: Itinerary
         )
     }
     composable<PlaceFormDestination> { entry ->
-        PlaceFormRoute(destination = entry.toRoute(), deps = deps, onClose = { navController.popBackStack() })
+        val destination = entry.toRoute<PlaceFormDestination>()
+        PlaceFormRoute(
+            destination = destination,
+            deps = deps,
+            onClose = { navController.popBackStack() },
+            pickedLocation = entry.savedStateHandle.getStateFlow<String?>(PICKED_LOCATION, null),
+            onPickedLocationUsed = { entry.savedStateHandle[PICKED_LOCATION] = null },
+            onPickLocation = { title, start -> navController.navigate(PinPickerDestination(destination.tripId, title, start = start)) },
+        )
+    }
+    composable<TripMapDestination> { entry ->
+        val destination = entry.toRoute<TripMapDestination>()
+        TripMapRoute(
+            destination = destination,
+            deps = deps,
+            onBack = { navController.popBackStack() },
+            onOpenPlace = { navController.navigate(PlaceDetailDestination(destination.tripId, it.value)) },
+            onDropPin = { place -> navController.navigate(PinPickerDestination(destination.tripId, place.name, place.id.value)) },
+        )
+    }
+    composable<PinPickerDestination> { entry ->
+        PinPickerRoute(
+            destination = entry.toRoute(),
+            deps = deps,
+            onDone = { picked ->
+                picked?.let { navController.previousBackStackEntry?.savedStateHandle?.set(PICKED_LOCATION, it) }
+                navController.popBackStack()
+            },
+        )
     }
     composable<WishlistDestination> { entry ->
         val destination = entry.toRoute<WishlistDestination>()
@@ -115,5 +161,6 @@ fun ItineraryTab(tripId: String, deps: ItineraryDeps, navController: NavControll
         onEditPlace = { navController.navigate(PlaceFormDestination(tripId, placeId = it.value)) },
         onOpenWishlist = { dayId, startMinute -> navController.navigate(WishlistDestination(tripId, dayId?.value, startMinute)) },
         onEditTripDates = { onEditTripDates(tripId) },
+        onOpenMap = { navController.navigate(TripMapDestination(tripId, it?.value)) },
     )
 }

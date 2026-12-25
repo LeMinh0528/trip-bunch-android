@@ -110,6 +110,11 @@ object TripIcons {
     val PlaneTakeoff: ImageVector get() = Symbols.flightTakeoff
     val Sparkle: ImageVector get() = Symbols.autoAwesome
     val Rotate: ImageVector get() = Symbols.rotateRight
+    // Chuẩn bị (SCR-036): tab tile, suggestions, done card, due date.
+    val Checklist: ImageVector get() = Symbols.checklist
+    val Lightbulb: ImageVector get() = Symbols.lightbulb
+    val TaskDone: ImageVector get() = Symbols.taskAlt
+    val Event: ImageVector get() = Symbols.event
 }
 
 /** Category icon (Material Symbols Rounded); [filled] = FILL 1 for the selected category tile. */

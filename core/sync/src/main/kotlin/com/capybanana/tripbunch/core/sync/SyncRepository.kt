@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.Instant
 
 /** Outbox entities in 1.0.0 (Domain Requirements §9.2). */
-enum class SyncEntity { EXPENSE, PLACE, PLACE_VOTE, TRIP_FAVORITE, CHAT_MESSAGE }
+enum class SyncEntity { EXPENSE, PLACE, PLACE_VOTE, TRIP_FAVORITE, CHAT_MESSAGE, PREP_ITEM }
 
 enum class SyncOp { CREATE, UPDATE, DELETE }
 

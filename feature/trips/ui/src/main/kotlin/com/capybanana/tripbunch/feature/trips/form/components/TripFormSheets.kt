@@ -8,6 +8,7 @@ import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.CurrencyPickerSheet
 import com.capybanana.tripbunch.designsystem.component.IconTileTone
 import com.capybanana.tripbunch.designsystem.component.StateAction
+import com.capybanana.tripbunch.designsystem.component.DialogArt
 import com.capybanana.tripbunch.designsystem.component.TripDialog
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.feature.trips.form.TripFormIntent
@@ -38,8 +39,7 @@ internal fun DateChangeDialog(impact: DateChangeImpact, onIntent: (TripFormInten
                 pluralStringResource(R.plurals.trf_shrink_body_dropped, impact.droppedDays, impact.droppedDays),
             )
         },
-        icon = TripIcons.Calendar,
-        iconTone = IconTileTone.Neutral,
+        art = DialogArt.Shrink, // calendar losing its last day, the pin flies to Muốn đi (2026-12-24)
         onDismiss = { onIntent(TripFormIntent.CancelDateChange) },
         confirm = StateAction(stringResource(R.string.action_save), { onIntent(TripFormIntent.ConfirmDateChange) }),
         dismiss = StateAction(stringResource(R.string.action_cancel), { onIntent(TripFormIntent.CancelDateChange) }),

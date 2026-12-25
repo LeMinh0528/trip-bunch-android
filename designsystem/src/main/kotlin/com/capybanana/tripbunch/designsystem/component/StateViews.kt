@@ -55,9 +55,21 @@ fun StateIllustration(@DrawableRes illustration: Int, modifier: Modifier = Modif
     Image(
         painterResource(illustration),
         contentDescription = null,
-        modifier = modifier.size(TripComponents.Illustration.frameWidth * scale, TripComponents.Illustration.frameHeight * scale),
+        modifier = if (illustration in WIDE_SCENES) {
+            modifier.size(224.dp * scale, 132.dp * scale)
+        } else {
+            modifier.size(TripComponents.Illustration.frameWidth * scale, TripComponents.Illustration.frameHeight * scale)
+        },
     )
 }
+
+/** Wide designer scenes (2026-12-23/24: itinerary, wishlist, no dates, expenses, paste link, chat, camera denied, request declined, link expired, members, chat error): 588×348 art in a 224×132 frame (2026-12-24 ×1.14, was 196×116) so it is not squeezed and reads at a glance. */
+private val WIDE_SCENES = setOf(
+    R.drawable.illo_empty_itinerary, R.drawable.illo_empty_favorites, R.drawable.illo_empty_no_dates,
+    R.drawable.illo_empty_expenses, R.drawable.illo_paste_link, R.drawable.illo_empty_chat, R.drawable.illo_camera_denied,
+    R.drawable.illo_request_declined, R.drawable.illo_link_expired, R.drawable.illo_empty_members,
+    R.drawable.illo_chat_error,
+)
 
 /**
  * Arrangement for a filled Column / LazyColumn whose last child is an [EmptyState]: children stack [space] apart from

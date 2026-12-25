@@ -5,7 +5,7 @@ import com.capybanana.tripbunch.core.model.Money
 import com.capybanana.tripbunch.core.model.TripId
 import kotlinx.datetime.Instant
 
-enum class HistoryCategory { EXPENSE, SETTLEMENT, TRIP, MEMBER, ITINERARY, WISHLIST }
+enum class HistoryCategory { EXPENSE, SETTLEMENT, TRIP, MEMBER, ITINERARY, WISHLIST, PREP }
 
 /** One `his_*` sentence per type (localization keys); the UI turns type + fields into text in the viewer's locale. */
 enum class HistoryType(val category: HistoryCategory) {
@@ -29,6 +29,13 @@ enum class HistoryType(val category: HistoryCategory) {
     WISHLIST_ADDED(HistoryCategory.WISHLIST),
     WISHLIST_SCHEDULED(HistoryCategory.WISHLIST),
     WISHLIST_UNSCHEDULED(HistoryCategory.WISHLIST),
+    PREP_CREATED(HistoryCategory.PREP),
+    PREP_CLAIMED(HistoryCategory.PREP),
+    PREP_ASSIGNED(HistoryCategory.PREP),
+    PREP_UNASSIGNED(HistoryCategory.PREP),
+    PREP_DONE(HistoryCategory.PREP),
+    PREP_UNDONE(HistoryCategory.PREP),
+    PREP_DELETED(HistoryCategory.PREP),
 }
 
 /** System events have no actor ("Hệ thống"). Names are resolved by the server, incl. "Người dùng đã xoá". */

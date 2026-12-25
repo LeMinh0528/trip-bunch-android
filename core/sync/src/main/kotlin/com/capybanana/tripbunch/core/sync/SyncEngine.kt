@@ -80,6 +80,9 @@ interface SyncParticipant {
     /** 409 VERSION_CONFLICT: overwrite the local row with `details.current` (JSON text), server wins (FR-SYNC-04). */
     suspend fun applyCurrent(mutation: Mutation, current: String?) {}
 
+    /** Outbox entities whose 409 this module explains itself (its own snackbar instead of `sync_taken_latest`). */
+    val explainsConflicts: Set<SyncEntity> get() = emptySet()
+
     /** What SCR-025 shows for the row. */
     suspend fun label(mutation: Mutation): String = mutation.entityId
 
@@ -288,7 +291,7 @@ class SyncEngine(
                             owner.applyCurrent(mutation, e.details["current"])
                             outbox.delete(head.opId)
                         }
-                        _conflicts.tryEmit(Unit)
+                        if (mutation.entity !in owner.explainsConflicts) _conflicts.tryEmit(Unit)
                     }
                     else -> {
                         outbox.markRejected(head.opId, e.code.name)

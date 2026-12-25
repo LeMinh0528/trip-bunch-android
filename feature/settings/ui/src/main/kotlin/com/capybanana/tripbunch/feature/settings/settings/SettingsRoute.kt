@@ -106,6 +106,10 @@ internal fun SettingsRoute(
                     copyToClipboard(context, effect.email)
                     snackbar.showActionMessage(context.getString(R.string.prf_support_email_copied))
                 }
+                // Play listing in the store app, else in the browser.
+                SettingsUiEffect.RateApp ->
+                    startView(context, "market://details?id=${context.packageName}") || startView(context, PLAY_URL + context.packageName)
+                SettingsUiEffect.ShareApp -> shareApp(context)
                 SettingsUiEffect.RequestReauth ->
                     viewModel.onIntent(SettingsIntent.ReauthTokenReceived(GoogleReauth.requestIdToken(context)))
                 is SettingsUiEffect.ShowError -> {
@@ -145,6 +149,20 @@ private fun sendSupportMail(context: Context, effect: SettingsUiEffect.ContactSu
         false
     }
 }
+
+/** Plain text through the Sharesheet, store links last so chat apps keep both (same text as iOS). */
+private fun shareApp(context: Context) {
+    val text = context.getString(R.string.prf_share_message) + "\n\nApp Store: $APP_STORE_URL\nGoogle Play: $PLAY_URL$PROD_PACKAGE"
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, text)
+        .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.prf_share_subject))
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.prf_share_app)))
+}
+
+private const val PLAY_URL = "https://play.google.com/store/apps/details?id="
+private const val PROD_PACKAGE = "com.capybanana.tripbunch"
+/** TODO(setup): real Apple ID once the App Store record exists (iOS: AppContainer.appStoreID). */
+private const val APP_STORE_URL = "https://apps.apple.com/app/id0000000000"
 
 private fun copyToClipboard(context: Context, text: String) {
     val clipboard = context.getSystemService(ClipboardManager::class.java)

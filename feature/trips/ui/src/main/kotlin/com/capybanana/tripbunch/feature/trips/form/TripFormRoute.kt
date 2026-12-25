@@ -168,14 +168,6 @@ internal fun TripFormScreen(state: TripFormUiState, onIntent: (TripFormIntent) -
 @Composable
 private fun RequiredFields(state: TripFormUiState, onIntent: (TripFormIntent) -> Unit) {
     val editable = !state.readOnly
-    FieldLabel(stringResource(R.string.trf_field_icon))
-    IconPickerRow(
-        selected = state.icon,
-        color = state.color,
-        onSelect = { onIntent(TripFormIntent.IconSelected(it)) },
-        onSeeAll = { onIntent(TripFormIntent.OpenSheet(TripFormSheet.ICON)) },
-        enabled = editable,
-    )
     TripTextField(
         value = state.title,
         onValueChange = { onIntent(TripFormIntent.TitleChanged(it)) },
@@ -190,6 +182,15 @@ private fun RequiredFields(state: TripFormUiState, onIntent: (TripFormIntent) ->
         counter = stringResource(R.string.gap_counter, state.description.length, TripRules.DESCRIPTION_MAX),
         singleLine = false,
         minLines = 3,
+        enabled = editable,
+    )
+    // 2026-12-23: name and notes first, the icon row third.
+    FieldLabel(stringResource(R.string.trf_field_icon))
+    IconPickerRow(
+        selected = state.icon,
+        color = state.color,
+        onSelect = { onIntent(TripFormIntent.IconSelected(it)) },
+        onSeeAll = { onIntent(TripFormIntent.OpenSheet(TripFormSheet.ICON)) },
         enabled = editable,
     )
     TripDatesFields(

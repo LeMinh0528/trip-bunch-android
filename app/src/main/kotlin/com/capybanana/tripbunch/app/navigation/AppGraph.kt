@@ -8,6 +8,7 @@ import androidx.navigation.navigation
 import com.capybanana.tripbunch.app.di.AppContainer
 import com.capybanana.tripbunch.core.sync.SyncEntity
 import com.capybanana.tripbunch.feature.auth.navigation.SignInDestination
+import com.capybanana.tripbunch.feature.prep.navigation.PrepTab
 import com.capybanana.tripbunch.feature.auth.navigation.authGraph
 import com.capybanana.tripbunch.feature.chat.navigation.ChatDestination
 import com.capybanana.tripbunch.feature.chat.navigation.chatGraph
@@ -67,6 +68,7 @@ internal fun NavGraphBuilder.appGraph(navController: NavHostController, c: AppCo
             expenseTab = { tripId ->
                 ExpenseTab(tripId, c.expenseDeps, navController, onOpenSyncStatus = { navController.navigate(SyncStatusDestination(it)) })
             },
+            prepTab = { tripId -> PrepTab(tripId, c.prepDeps) },
             membersTab = { tripId, onInvite ->
                 MembersTab(
                     tripId = tripId,
@@ -126,7 +128,7 @@ internal fun NavGraphBuilder.appGraph(navController: NavHostController, c: AppCo
                 SyncEntity.EXPENSE -> navController.navigate(ExpenseFormDestination(tripId, expenseId = entityId))
                 SyncEntity.PLACE -> navController.navigate(PlaceFormDestination(tripId, placeId = entityId))
                 // Votes and favourites have no form: SCR-025 only offers "Huỷ" for them; a chat message is resent there.
-                SyncEntity.PLACE_VOTE, SyncEntity.TRIP_FAVORITE, SyncEntity.CHAT_MESSAGE -> Unit
+                SyncEntity.PLACE_VOTE, SyncEntity.TRIP_FAVORITE, SyncEntity.CHAT_MESSAGE, SyncEntity.PREP_ITEM -> Unit
             }
         })
     }

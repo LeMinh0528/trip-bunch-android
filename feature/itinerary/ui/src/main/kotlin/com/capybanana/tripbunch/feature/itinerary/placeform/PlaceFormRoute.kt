@@ -6,7 +6,12 @@ import com.capybanana.tripbunch.core.model.DayId
 import com.capybanana.tripbunch.core.model.PlaceId
 import com.capybanana.tripbunch.core.model.TripId
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.capybanana.tripbunch.feature.itinerary.map.PlaceGeocoder
+import com.capybanana.tripbunch.feature.itinerary.map.parseLatLng
+import com.capybanana.tripbunch.feature.itinerary.map.toArg
 import com.capybanana.tripbunch.feature.itinerary.navigation.ItineraryDeps
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import com.capybanana.tripbunch.feature.itinerary.navigation.PlaceFormDestination
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -58,8 +63,18 @@ import com.capybanana.tripbunch.feature.itinerary.placeform.components.PreviewDa
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
 
 @Composable
-internal fun PlaceFormRoute(destination: PlaceFormDestination, deps: ItineraryDeps, onClose: () -> Unit) {
+internal fun PlaceFormRoute(
+    destination: PlaceFormDestination,
+    deps: ItineraryDeps,
+    onClose: () -> Unit,
+    /** "lat,lng" left by the pin picker; [onPickedLocationUsed] clears it. */
+    pickedLocation: StateFlow<String?>,
+    onPickedLocationUsed: () -> Unit,
+    onPickLocation: (title: String, start: String?) -> Unit,
+) {
+    val appContext = LocalContext.current.applicationContext
     val viewModel = viewModel {
+        val geocoder = PlaceGeocoder(appContext)
         PlaceFormViewModel(
             tripId = TripId(destination.tripId),
             dayId = destination.dayId?.let(::DayId),
@@ -71,6 +86,7 @@ internal fun PlaceFormRoute(destination: PlaceFormDestination, deps: ItineraryDe
             createPlace = deps.createPlace,
             updatePlace = deps.updatePlace,
             deletePlace = deps.deletePlace,
+            geocode = geocoder::locate,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -80,8 +96,15 @@ internal fun PlaceFormRoute(destination: PlaceFormDestination, deps: ItineraryDe
         viewModel.effects.collect { effect ->
             when (effect) {
                 PlaceFormUiEffect.Close -> onClose()
+                is PlaceFormUiEffect.PickLocation -> onPickLocation(effect.title, effect.start?.toArg())
                 is PlaceFormUiEffect.Message -> snackbar.showActionMessage(context.getString(effect.text))
             }
+        }
+    }
+    LaunchedEffect(viewModel, pickedLocation) {
+        pickedLocation.filterNotNull().collect { picked ->
+            parseLatLng(picked)?.let { viewModel.onIntent(PlaceFormIntent.LocationPicked(it)) }
+            onPickedLocationUsed()
         }
     }
     PlaceFormScreen(state, viewModel::onIntent, snackbar)

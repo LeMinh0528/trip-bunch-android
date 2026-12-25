@@ -4,6 +4,7 @@ import com.capybanana.tripbunch.core.model.DayId
 import com.capybanana.tripbunch.core.model.MemberId
 import com.capybanana.tripbunch.core.model.PlaceId
 import com.capybanana.tripbunch.core.model.TripId
+import com.capybanana.tripbunch.itinerary.domain.model.LatLng
 import com.capybanana.tripbunch.itinerary.domain.model.Place
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceDraft
 import com.capybanana.tripbunch.itinerary.domain.model.TripDay
@@ -26,6 +27,9 @@ interface ItineraryRepository {
     suspend fun updatePlace(placeId: PlaceId, draft: PlaceDraft)
 
     suspend fun deletePlace(placeId: PlaceId)
+
+    /** Pin dropped on the map (SCR-038): only `location` changes; null clears it. */
+    suspend fun setLocation(placeId: PlaceId, location: LatLng?)
 
     suspend fun setVote(placeId: PlaceId, memberId: MemberId, voted: Boolean)
 

@@ -130,6 +130,9 @@ data class PlaceEntity(
     /** Set by a local delete still in the outbox; the row goes once the server accepts it. */
     @ColumnInfo(name = "deleted_at") val deletedAt: String?,
     val version: Int,
+    /** Both null = no location on the map (FR-MAP-30). */
+    val lat: Double? = null,
+    val lng: Double? = null,
 )
 
 @Entity(tableName = "place_votes", primaryKeys = ["place_id", "member_id"])
@@ -222,4 +225,26 @@ data class ChatMessageEntity(
     val body: String,
     val version: Int,
     @ColumnInfo(name = "created_at") val createdAt: String,
+)
+
+/**
+ * Chuẩn bị (SCR-036): the trip's shared list. Mirrors `PrepItem`; my unsent changes are applied here at once (their
+ * send state lives in `pending_mutations`), pulls skip rows with pending changes.
+ */
+@Entity(tableName = "prep_items", indices = [Index(value = ["trip_id"], name = "prep_items_trip_idx")])
+data class PrepItemEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "trip_id") val tripId: String,
+    /** `task` | `item`. */
+    val kind: String,
+    val title: String,
+    val note: String?,
+    @ColumnInfo(name = "assignee_member_id") val assigneeMemberId: String?,
+    /** ISO date, task only. */
+    @ColumnInfo(name = "due_date") val dueDate: String?,
+    @ColumnInfo(name = "done_at") val doneAt: String?,
+    @ColumnInfo(name = "done_by_member_id") val doneByMemberId: String?,
+    @ColumnInfo(name = "created_by_member_id") val createdByMemberId: String,
+    @ColumnInfo(name = "created_at") val createdAt: String,
+    val version: Int,
 )

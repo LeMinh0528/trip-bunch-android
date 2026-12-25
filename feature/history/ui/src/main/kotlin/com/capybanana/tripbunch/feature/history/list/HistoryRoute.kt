@@ -203,6 +203,7 @@ private fun HistoryCategory.labelRes(): Int = when (this) {
     HistoryCategory.MEMBER -> R.string.his_cat_member
     HistoryCategory.ITINERARY -> R.string.his_cat_itinerary
     HistoryCategory.WISHLIST -> R.string.his_cat_wishlist
+    HistoryCategory.PREP -> R.string.his_cat_prep
 }
 
 @TripPreviews

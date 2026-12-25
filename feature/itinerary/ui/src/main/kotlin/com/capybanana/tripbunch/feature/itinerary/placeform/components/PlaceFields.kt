@@ -77,6 +77,7 @@ internal fun PlaceFields(state: PlaceFormUiState, onIntent: (PlaceFormIntent) ->
         placeholder = stringResource(R.string.psr_field_address_placeholder),
         singleLine = false,
     )
+    LocationPreview(state, onIntent)
     TimeCard(state, onIntent)
     FieldLabel(stringResource(R.string.psr_field_cost), trailing = stringResource(R.string.psr_field_optional))
     if (state.isWishlistTarget) HelpText(stringResource(R.string.psr_cost_wishlist_hint))

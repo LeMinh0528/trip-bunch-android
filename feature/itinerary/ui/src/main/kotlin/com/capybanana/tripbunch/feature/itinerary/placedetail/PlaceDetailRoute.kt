@@ -4,6 +4,8 @@ import com.capybanana.tripbunch.feature.itinerary.placedetail.components.PlaceCo
 import com.capybanana.tripbunch.core.model.PlaceId
 import com.capybanana.tripbunch.core.model.TripId
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.capybanana.tripbunch.feature.itinerary.map.mapsUri
+import com.capybanana.tripbunch.feature.itinerary.map.openUri
 import com.capybanana.tripbunch.feature.itinerary.navigation.ItineraryDeps
 import com.capybanana.tripbunch.feature.itinerary.navigation.PlaceDetailDestination
 import androidx.compose.runtime.setValue
@@ -78,7 +80,7 @@ internal fun PlaceDetailRoute(
                 PlaceDetailUiEffect.Back -> onBack()
                 PlaceDetailUiEffect.Edit -> onEdit()
                 PlaceDetailUiEffect.EditTripDates -> onEditTripDates()
-                is PlaceDetailUiEffect.OpenMap -> if (!context.view(Uri.parse("geo:0,0?q=" + Uri.encode(effect.address)))) {
+                is PlaceDetailUiEffect.OpenMap -> if (mapsUri(effect.place)?.let(context::openUri) != true) {
                     snackbar.showActionMessage(context.getString(R.string.plc_err_open_map))
                 }
                 is PlaceDetailUiEffect.OpenUrl -> if (!context.view(Uri.parse(effect.url))) {

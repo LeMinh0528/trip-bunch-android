@@ -52,7 +52,8 @@ internal sealed interface PlaceDetailIntent {
 internal sealed interface PlaceDetailUiEffect {
     data object Back : PlaceDetailUiEffect
     data object Edit : PlaceDetailUiEffect
-    data class OpenMap(val address: String) : PlaceDetailUiEffect
+    /** At the place's point when it has one (FR-MAP-30), else a search for its address. */
+    data class OpenMap(val place: com.capybanana.tripbunch.itinerary.domain.model.Place) : PlaceDetailUiEffect
     data class OpenUrl(val url: String) : PlaceDetailUiEffect
     data object EditTripDates : PlaceDetailUiEffect
     data class Message(@StringRes val text: Int) : PlaceDetailUiEffect

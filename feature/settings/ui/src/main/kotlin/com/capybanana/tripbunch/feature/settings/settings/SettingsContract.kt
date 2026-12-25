@@ -52,6 +52,8 @@ internal sealed interface SettingsIntent {
     data class ReauthTokenReceived(val idToken: String?) : SettingsIntent
     data object UpgradeClicked : SettingsIntent
     data object ContactSupportClicked : SettingsIntent
+    data object RateClicked : SettingsIntent
+    data object ShareAppClicked : SettingsIntent
     data object DismissOverlay : SettingsIntent
 }
 
@@ -62,6 +64,8 @@ internal sealed interface SettingsUiEffect {
     data class LanguageChanged(val tag: String) : SettingsUiEffect
     data class OpenUrl(val url: String) : SettingsUiEffect
     data class ContactSupport(val email: String, val userId: String) : SettingsUiEffect
+    data object RateApp : SettingsUiEffect
+    data object ShareApp : SettingsUiEffect
 
     /** Google re-auth before deleting a registered account (FR-USER-09). */
     data object RequestReauth : SettingsUiEffect

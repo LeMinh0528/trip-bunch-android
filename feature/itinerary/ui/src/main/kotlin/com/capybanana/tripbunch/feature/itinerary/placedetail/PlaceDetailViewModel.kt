@@ -96,7 +96,7 @@ internal class PlaceDetailViewModel(
                 current.days.firstOrNull { it.id == intent.dayId }?.let { send(PlaceDetailUiEffect.Moved(it.id, it.index)) }
             }
             PlaceDetailIntent.SetTripDates -> send(PlaceDetailUiEffect.EditTripDates)
-            PlaceDetailIntent.OpenMap -> current.place?.address?.let { send(PlaceDetailUiEffect.OpenMap(it)) }
+            PlaceDetailIntent.OpenMap -> current.place?.let { send(PlaceDetailUiEffect.OpenMap(it)) }
             PlaceDetailIntent.OpenUrl -> current.place?.url?.let { send(PlaceDetailUiEffect.OpenUrl(it)) }
         }
     }

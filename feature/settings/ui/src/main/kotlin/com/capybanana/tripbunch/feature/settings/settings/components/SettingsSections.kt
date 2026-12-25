@@ -94,6 +94,12 @@ internal fun AccountSection(state: SettingsUiState, onIntent: (SettingsIntent) -
 internal fun SupportSection(email: String, onIntent: (SettingsIntent) -> Unit) {
     SectionHeader(stringResource(R.string.prf_section_support))
     GroupedSection {
+        SettingsRow(TripIcons.Star, stringResource(R.string.prf_rate_app), { onIntent(SettingsIntent.RateClicked) },
+            subtitle = stringResource(R.string.prf_rate_app_body))
+        ListDivider()
+        SettingsRow(TripIcons.Share, stringResource(R.string.prf_share_app), { onIntent(SettingsIntent.ShareAppClicked) },
+            subtitle = stringResource(R.string.prf_share_app_body))
+        ListDivider()
         SettingsRow(TripIcons.Mail, stringResource(R.string.prf_contact_support), { onIntent(SettingsIntent.ContactSupportClicked) }, subtitle = email)
     }
 }

@@ -23,6 +23,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -74,6 +80,7 @@ internal fun ItineraryRoute(
     onEditPlace: (PlaceId) -> Unit,
     onOpenWishlist: (dayId: DayId?, startMinute: Int?) -> Unit,
     onEditTripDates: () -> Unit,
+    onOpenMap: (dayId: DayId?) -> Unit = {},
     /** Day to show, left by "Xem" after moving items into it; [onDayShown] clears it. */
     shownDay: StateFlow<String?>? = null,
     onDayShown: () -> Unit = {},
@@ -92,6 +99,7 @@ internal fun ItineraryRoute(
                 is ItineraryUiEffect.AddPlace -> onAddPlace(effect.dayId, effect.startMinute, effect.budgetItem)
                 is ItineraryUiEffect.OpenWishlist -> onOpenWishlist(effect.dayId, effect.startMinute)
                 ItineraryUiEffect.EditTripDates -> onEditTripDates()
+                is ItineraryUiEffect.OpenMap -> onOpenMap(effect.dayId)
                 is ItineraryUiEffect.Message -> snackbar.showActionMessage(context.getString(effect.text))
             }
         }
@@ -133,11 +141,21 @@ internal fun ItineraryScreen(
                         // Trip without dates: no day / trip switch, day strip or hour axis; the trip view holds the no-date card.
                         TripModeContent(state, itinerary, onIntent)
                     } else {
-                        SegmentedControl(
-                            options = listOf(stringResource(R.string.iti_view_day), stringResource(R.string.iti_view_trip)),
-                            selectedIndex = state.viewMode.ordinal,
-                            onSelect = { onIntent(ItineraryIntent.SelectMode(ItineraryViewMode.entries[it])) },
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(TripTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                            SegmentedControl(
+                                options = listOf(stringResource(R.string.iti_view_day), stringResource(R.string.iti_view_trip)),
+                                selectedIndex = state.viewMode.ordinal,
+                                onSelect = { onIntent(ItineraryIntent.SelectMode(ItineraryViewMode.entries[it])) },
+                                modifier = Modifier.weight(1f),
+                            )
+                            // Round 48dp on the segmented track colour (wireframe 15 "Nút mở bản đồ"), for every member.
+                            IconButton(
+                                onClick = { onIntent(ItineraryIntent.OpenMap) },
+                                modifier = Modifier.size(48.dp).background(TripTheme.colors.surfaceContainerHigh, CircleShape),
+                            ) {
+                                Icon(TripIcons.Map, contentDescription = stringResource(R.string.iti_open_map), tint = TripTheme.colors.onSurfaceVariant)
+                            }
+                        }
                         when (state.viewMode) {
                             ItineraryViewMode.DAY -> DayModeContent(state, itinerary, onIntent)
                             ItineraryViewMode.TRIP -> TripModeContent(state, itinerary, onIntent)

@@ -167,6 +167,16 @@ internal fun parseEntry(
         "wishlist.unscheduled" -> base.copy(
             type = HistoryType.WISHLIST_UNSCHEDULED, target = target(HistoryTargetKind.PLACE), title = data.str("name"), dayIndex = day("from_day_id"),
         )
+        // Chuẩn bị (SCR-036): no target to open; "assigned" to myself = took it, to nobody = dropped it.
+        "prep.created" -> base.copy(type = HistoryType.PREP_CREATED, title = data.str("title"))
+        "prep.assigned" -> when (val to = data.str("assignee_member_id")) {
+            null -> base.copy(type = HistoryType.PREP_UNASSIGNED, title = data.str("title"))
+            row.actorMemberId -> base.copy(type = HistoryType.PREP_CLAIMED, title = data.str("title"))
+            else -> base.copy(type = HistoryType.PREP_ASSIGNED, title = data.str("title"), counterpartName = name(to).ifEmpty { null })
+        }
+        "prep.done" -> base.copy(type = HistoryType.PREP_DONE, title = data.str("title"))
+        "prep.undone" -> base.copy(type = HistoryType.PREP_UNDONE, title = data.str("title"))
+        "prep.deleted" -> base.copy(type = HistoryType.PREP_DELETED, title = data.str("title"))
         else -> null
     }
 }

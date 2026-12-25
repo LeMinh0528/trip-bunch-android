@@ -824,7 +824,7 @@ object TripComponents {
         val tripStatGlyph = 20.dp
         val formTileHeight = 30.dp
         val formTileRadius = 10.dp
-        val formTileGlyph = 18.dp
+        val formTileGlyph = 16.dp
         val picker = 40.dp
         val pickerRadius = 12.dp
         val pickerGlyph = 24.dp

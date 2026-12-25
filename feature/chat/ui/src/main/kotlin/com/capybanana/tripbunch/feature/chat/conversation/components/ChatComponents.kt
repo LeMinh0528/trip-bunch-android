@@ -32,7 +32,7 @@ import com.capybanana.tripbunch.chat.domain.model.ChatMessage
 import com.capybanana.tripbunch.core.model.SyncStatus
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.component.AvatarSize
-import com.capybanana.tripbunch.designsystem.component.IconTile
+import com.capybanana.tripbunch.designsystem.component.StateIllustration
 import com.capybanana.tripbunch.designsystem.component.MemberAvatar
 import com.capybanana.tripbunch.designsystem.component.SkeletonBlock
 import com.capybanana.tripbunch.designsystem.component.TripTextField
@@ -123,7 +123,7 @@ internal fun ChatEmpty() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(TripTheme.spacing.md, Alignment.CenterVertically),
     ) {
-        IconTile(TripIcons.Forum)
+        StateIllustration(R.drawable.illo_empty_chat)
         Text(stringResource(R.string.cht_empty), style = TripTheme.typography.titleSmall, color = TripTheme.colors.onSurface, textAlign = TextAlign.Center)
         Text(stringResource(R.string.gap_cht_empty_body), style = TripTheme.typography.bodyMedium, color = TripTheme.colors.onSurfaceVariant, textAlign = TextAlign.Center)
     }

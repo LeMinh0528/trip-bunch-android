@@ -329,3 +329,24 @@ interface ChatDao {
     @Query("DELETE FROM chat_messages WHERE trip_id = :tripId")
     suspend fun deleteTrip(tripId: String)
 }
+
+@Dao
+interface PrepDao {
+    @Query("SELECT * FROM prep_items WHERE trip_id = :tripId ORDER BY created_at, id")
+    fun observeItems(tripId: String): Flow<List<PrepItemEntity>>
+
+    @Query("SELECT * FROM prep_items WHERE id = :id")
+    suspend fun item(id: String): PrepItemEntity?
+
+    @Upsert
+    suspend fun upsert(item: PrepItemEntity)
+
+    @Query("DELETE FROM prep_items WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("SELECT * FROM prep_items WHERE trip_id = :tripId")
+    suspend fun items(tripId: String): List<PrepItemEntity>
+
+    @Query("DELETE FROM prep_items WHERE trip_id = :tripId")
+    suspend fun deleteTrip(tripId: String)
+}

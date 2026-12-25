@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.Dp
  * [art] (2026-11-27, `component.dialog` art*): the header picture spans the top edge instead of the icon tile, wash by
  * the art's kind (none = white), title 22/28, body 16/23, 52dp buttons; [stacked] puts confirm above dismiss, full width.
  */
+@Suppress("NAME_SHADOWING")
 @Composable
 fun TripDialog(
     title: String,
@@ -86,6 +87,13 @@ fun TripDialog(
     stacked: Boolean = false,
     content: (@Composable () -> Unit)? = null,
 ) {
+    // Delete confirmations (destructive + trash icon) get the trash-can header art instead of the small icon tile
+    // (2026-12-23: the tile read cheap next to the art dialogs); same look as "Bỏ … đang nhập?".
+    // "Kết thúc hành trình?" (flag icon, every entry point) gets the finish-flag header (2026-12-24).
+    val autoArt = art == null && illustration == null && !centered &&
+        ((destructive && icon === TripIcons.Delete) || icon === TripIcons.Flag)
+    val art = if (!autoArt) art else if (icon === TripIcons.Flag) DialogArt.End else DialogArt.Discard
+    val icon = if (autoArt) null else icon
     val colors = TripTheme.colors
     // Explicit tone wins (logout: teal `.dic.brand` with a red action); otherwise destructive = Danger.
     val tone = if (art != null) art.tone else iconTone ?: if (destructive) IconTileTone.Danger else IconTileTone.Neutral
@@ -194,6 +202,10 @@ fun TripDialog(
 enum class DialogArt(@DrawableRes val image: Int, val tone: IconTileTone?) {
     Discard(R.drawable.dialog_discard, IconTileTone.Danger),
     Session(R.drawable.dialog_session, IconTileTone.Warning),
+    Archive(R.drawable.dialog_archive, IconTileTone.Warning),
+    End(R.drawable.dialog_end, null),
+    Shrink(R.drawable.dialog_shrink, null),
+    Created(R.drawable.dialog_created, null),
 }
 
 /** 52dp white tile, 16dp corners, small teal-tinted shadow, 26dp glyph in the dialog kind colour. */

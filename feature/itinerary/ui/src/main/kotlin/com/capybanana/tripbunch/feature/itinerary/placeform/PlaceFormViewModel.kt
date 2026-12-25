@@ -21,7 +21,10 @@ import com.capybanana.tripbunch.itinerary.domain.TimelineCalculator
 import com.capybanana.tripbunch.itinerary.domain.model.CostType
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceDraft
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
+import com.capybanana.tripbunch.itinerary.domain.model.LatLng
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +47,8 @@ internal class PlaceFormViewModel(
     private val createPlace: CreatePlaceUseCase,
     private val updatePlace: UpdatePlaceUseCase,
     private val deletePlace: DeletePlaceUseCase,
+    /** Address → point on the device (null = not found / offline); a lambda so the VM stays off android.location. */
+    private val geocode: suspend (String) -> LatLng?,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(PlaceFormUiState())
@@ -56,6 +61,7 @@ internal class PlaceFormViewModel(
 
     /** Draft as opened; × / Back asks before dropping anything that differs from it. Declared before init. */
     private var pristine: PlaceDraft? = null
+    private var geocodeJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -87,6 +93,10 @@ internal class PlaceFormViewModel(
                 note = existing?.note.orEmpty(),
                 url = existing?.url.orEmpty(),
                 address = existing?.address.orEmpty(),
+                location = existing?.location,
+                geoState = if (existing?.location != null) GeoState.FOUND else GeoState.IDLE,
+                // We cannot tell a geocoded point from a hand-placed one: keep it until the user asks to re-find it.
+                locationManual = existing?.location != null,
                 category = existing?.category ?: Category.DEFAULT,
                 startTime = existing?.plannedStart ?: startMinute?.let(::minuteToTime),
                 // "Thời lượng" always has a value (wheel sheet, no "Bỏ"); 1 giờ by default.
@@ -115,7 +125,18 @@ internal class PlaceFormViewModel(
             is PlaceFormIntent.NameChanged -> mutableState.update { it.copy(name = intent.value) }
             is PlaceFormIntent.NoteChanged -> mutableState.update { it.copy(note = intent.value) }
             is PlaceFormIntent.UrlChanged -> mutableState.update { it.copy(url = intent.value) }
-            is PlaceFormIntent.AddressChanged -> mutableState.update { it.copy(address = intent.value) }
+            is PlaceFormIntent.AddressChanged -> addressChanged(intent.value)
+            PlaceFormIntent.PickLocation -> mutableState.value.let { s ->
+                send(PlaceFormUiEffect.PickLocation(s.name.trim().ifEmpty { s.address.trim() }, s.location))
+            }
+            is PlaceFormIntent.LocationPicked -> {
+                geocodeJob?.cancel()
+                mutableState.update { it.copy(location = intent.location, geoState = GeoState.FOUND, locationManual = true) }
+            }
+            PlaceFormIntent.RetryGeocode -> {
+                mutableState.update { it.copy(locationManual = false) }
+                geocodeSoon(delayMs = 0)
+            }
             is PlaceFormIntent.CategorySelected -> mutableState.update { it.copy(category = intent.category, sheet = null) }
             is PlaceFormIntent.TargetSelected -> mutableState.update { it.copy(targetDayId = intent.dayId, sheet = null) }
             is PlaceFormIntent.StartTimeSelected -> mutableState.update { it.copy(startTime = intent.time, sheet = null) }
@@ -148,6 +169,28 @@ internal class PlaceFormViewModel(
                 mutableState.update { it.copy(showDiscard = false) }
                 send(PlaceFormUiEffect.Close)
             }
+        }
+    }
+
+    /** Clearing the address drops the pin; otherwise geocode 1 s after typing stops, unless the pin was placed by hand. */
+    private fun addressChanged(value: String) {
+        mutableState.update { it.copy(address = value) }
+        if (value.isBlank()) {
+            geocodeJob?.cancel()
+            mutableState.update { it.copy(location = null, geoState = GeoState.IDLE, locationManual = false) }
+        } else if (!mutableState.value.locationManual) {
+            geocodeSoon(GEOCODE_DEBOUNCE_MS)
+        }
+    }
+
+    private fun geocodeSoon(delayMs: Long) {
+        geocodeJob?.cancel()
+        val address = mutableState.value.address.trim().ifEmpty { return }
+        geocodeJob = viewModelScope.launch {
+            delay(delayMs)
+            mutableState.update { it.copy(geoState = GeoState.SEARCHING) }
+            val found = geocode(address)
+            mutableState.update { it.copy(location = found, geoState = if (found != null) GeoState.FOUND else GeoState.NOT_FOUND) }
         }
     }
 
@@ -190,3 +233,5 @@ internal class PlaceFormViewModel(
         effectChannel.trySend(effect)
     }
 }
+
+private const val GEOCODE_DEBOUNCE_MS = 1_000L

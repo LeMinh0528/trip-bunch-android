@@ -3,6 +3,7 @@ package com.capybanana.tripbunch.feature.trips.form.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,8 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,15 +57,15 @@ internal fun IconPickerRow(selected: TripIcon, color: TripColor, onSelect: (Trip
         Box(
             Modifier
                 .weight(1f)
-                .height(ROW_CELL_HEIGHT)
-                .clip(CircleShape)
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(TripTheme.radius.tripIconForm))
                 .background(TripTheme.colors.surfaceContainerLowest)
-                .border(1.dp, TripTheme.colors.outlineVariant, CircleShape)
+                .border(1.dp, TripTheme.colors.outlineVariant, RoundedCornerShape(TripTheme.radius.tripIconForm))
                 .selectable(selected = false, enabled = enabled, role = Role.Button, onClick = onSeeAll)
                 .semantics { contentDescription = seeAll },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(TripIcons.Grid, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            Icon(TripIcons.Grid, contentDescription = null, tint = TripTheme.colors.onSurfaceVariant, modifier = Modifier.size(TripComponents.TripIcon.formTileGlyph))
         }
     }
 }
@@ -74,11 +73,11 @@ internal fun IconPickerRow(selected: TripIcon, color: TripColor, onSelect: (Trip
 @Composable
 private fun IconCell(icon: TripIcon, color: TripColor, selected: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val label = stringResource(icon.labelRes())
-    // hifi `.ic.tic.sm`: 9 equal trip-colour tiles 30dp tall, 10dp corners, 18dp glyph; selected = 2dp primary ring.
+    // 9 equal square trip-colour tiles (as wide as a column), 10dp corners, 16dp glyph; selected = 2dp primary ring.
     val shape = RoundedCornerShape(TripTheme.radius.tripIconForm)
     Box(
         modifier
-            .height(TripComponents.TripIcon.formTileHeight)
+            .aspectRatio(1f)
             .clip(shape)
             .background(color.containerColor())
             .border(2.dp, if (selected) TripTheme.colors.primary else Color.Transparent, shape)
@@ -89,8 +88,6 @@ private fun IconCell(icon: TripIcon, color: TripColor, selected: Boolean, enable
         Icon(icon.symbol(), contentDescription = null, tint = color.glyphColor(), modifier = Modifier.size(TripComponents.TripIcon.formTileGlyph))
     }
 }
-
-private val ROW_CELL_HEIGHT = TripComponents.TripIcon.formTileHeight
 
 /** Full-screen picker: 40 icons in 4 groups; tap = select and close. */
 @Composable

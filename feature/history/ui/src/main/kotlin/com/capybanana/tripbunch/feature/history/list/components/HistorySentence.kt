@@ -57,5 +57,12 @@ internal fun HistoryEntry.sentence(count: Int = 1): String {
                 stringResource(R.string.his_wishlist_scheduled, who, place, day)
             }
         HistoryType.WISHLIST_UNSCHEDULED -> stringResource(R.string.his_wishlist_unscheduled, who, place, day)
+        HistoryType.PREP_CREATED -> stringResource(R.string.his_prep_created, who, place)
+        HistoryType.PREP_CLAIMED -> stringResource(R.string.his_prep_claimed, who, place)
+        HistoryType.PREP_ASSIGNED -> stringResource(R.string.his_prep_assigned, who, place, other)
+        HistoryType.PREP_UNASSIGNED -> stringResource(R.string.his_prep_unassigned, who, place)
+        HistoryType.PREP_DONE -> stringResource(R.string.his_prep_done, who, place)
+        HistoryType.PREP_UNDONE -> stringResource(R.string.his_prep_undone, who, place)
+        HistoryType.PREP_DELETED -> stringResource(R.string.his_prep_deleted, who, place)
     }
 }

@@ -27,6 +27,9 @@ enum class CostType { TOTAL, PER_PERSON }
 
 data class EstimatedCost(val label: String?, val amount: Money, val type: CostType)
 
+/** WGS84 point of a place on the map (FR-MAP-30, proposed): geocoded from the address on the device, or a dropped pin. */
+data class LatLng(val lat: Double, val lng: Double)
+
 /** An itinerary item. A place with `dayId == null` sits in the Wishlist; a budget item without a day (trip dates removed) does not. */
 data class Place(
     val id: PlaceId,
@@ -39,6 +42,7 @@ data class Place(
     val url: String?,
     val category: Category,
     val address: String?,
+    val location: LatLng? = null,
     val kind: PlaceKind,
     val plannedStart: LocalTime?,
     val durationMin: Int?,
@@ -62,6 +66,7 @@ data class PlaceDraft(
     val url: String? = null,
     val category: Category = Category.DEFAULT,
     val address: String? = null,
+    val location: LatLng? = null,
     val dayId: DayId? = null,
     val plannedStart: LocalTime? = null,
     val durationMin: Int? = null,

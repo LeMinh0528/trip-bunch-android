@@ -114,6 +114,8 @@ internal class SettingsViewModel(
             SettingsIntent.ContactSupportClicked -> _effects.trySend(
                 SettingsUiEffect.ContactSupport(supportEmail, _state.value.profile?.id?.value.orEmpty()),
             )
+            SettingsIntent.RateClicked -> _effects.trySend(SettingsUiEffect.RateApp)
+            SettingsIntent.ShareAppClicked -> _effects.trySend(SettingsUiEffect.ShareApp)
             SettingsIntent.DismissOverlay -> open(null)
         }
     }

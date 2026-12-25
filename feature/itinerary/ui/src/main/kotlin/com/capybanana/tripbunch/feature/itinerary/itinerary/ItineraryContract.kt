@@ -82,6 +82,9 @@ internal sealed interface ItineraryIntent {
     data object DismissSheet : ItineraryIntent
     data object AddDay : ItineraryIntent
     data object SetTripDates : ItineraryIntent
+
+    /** Map button next to the view switch: SCR-038 on the viewed day ("Theo ngày") or on every day ("Toàn chuyến"). */
+    data object OpenMap : ItineraryIntent
 }
 
 internal sealed interface ItineraryUiEffect {
@@ -90,6 +93,7 @@ internal sealed interface ItineraryUiEffect {
     data class AddPlace(val dayId: DayId?, val startMinute: Int?, val budgetItem: Boolean = false) : ItineraryUiEffect
     data class OpenWishlist(val dayId: DayId? = null, val startMinute: Int? = null) : ItineraryUiEffect
     data object EditTripDates : ItineraryUiEffect
+    data class OpenMap(val dayId: DayId?) : ItineraryUiEffect
     data class Message(@StringRes val text: Int) : ItineraryUiEffect
 }
 

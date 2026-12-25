@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.capybanana.tripbunch.designsystem.R
 import com.capybanana.tripbunch.designsystem.icon.TripIcons
 import com.capybanana.tripbunch.designsystem.preview.TripPreview
@@ -195,6 +196,8 @@ data class BandTab(val label: String, val badge: Int? = null)
 fun BandTabRow(tabs: List<BandTab>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     // 200% font (11-adapt §B): scrollable tabs as wide as their label + 16 padding; the selected one scrolls into view.
     val largeFont = TripTheme.isLargeFont
+    // 4 tabs (Lịch trình · Chuẩn bị · Chi phí · Thành viên, wireframe 2026-12-25): 14sp, widths follow the labels.
+    val dense = tabs.size > 3
     val selectedInView = remember { BringIntoViewRequester() }
     if (largeFont) LaunchedEffect(selectedIndex) { selectedInView.bringIntoView() }
     Row(
@@ -209,18 +212,24 @@ fun BandTabRow(tabs: List<BandTab>, selectedIndex: Int, onSelect: (Int) -> Unit,
             val selected = index == selectedIndex
             Box(
                 Modifier
-                    .then(if (largeFont) Modifier.heightIn(min = TripTheme.sizes.tab) else Modifier.weight(1f).height(TripTheme.sizes.tab))
+                    .then(
+                        when {
+                            largeFont -> Modifier.heightIn(min = TripTheme.sizes.tab)
+                            dense -> Modifier.weight(tab.label.length + if ((tab.badge ?: 0) > 0) 3f else 0f).height(TripTheme.sizes.tab)
+                            else -> Modifier.weight(1f).height(TripTheme.sizes.tab)
+                        },
+                    )
                     .then(if (selected) Modifier.bringIntoViewRequester(selectedInView) else Modifier)
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
                     .then(if (largeFont) Modifier.padding(start = TripTheme.spacing.lg, top = LARGE_FONT_TAB_TOP, end = TripTheme.spacing.lg) else Modifier),
                 contentAlignment = Alignment.BottomCenter,
-            ) { BandTabLabel(tab, selected) }
+            ) { BandTabLabel(tab, selected, dense && !largeFont) }
         }
     }
 }
 
 @Composable
-private fun BandTabLabel(tab: BandTab, selected: Boolean) {
+private fun BandTabLabel(tab: BandTab, selected: Boolean, dense: Boolean) {
     val colors = TripTheme.colors
     Column(Modifier.width(IntrinsicSize.Max), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
@@ -230,7 +239,7 @@ private fun BandTabLabel(tab: BandTab, selected: Boolean) {
         ) {
             Text(
                 text = tab.label,
-                style = TripTheme.typography.titleSmall,
+                style = if (dense) TripTheme.typography.titleSmall.copy(fontSize = DENSE_TAB_SIZE, letterSpacing = 0.sp) else TripTheme.typography.titleSmall,
                 fontWeight = if (selected) FontWeight.Bold else null,
                 color = if (selected) colors.primary else colors.onSurfaceVariant,
                 maxLines = 1,
@@ -248,6 +257,7 @@ private fun BandTabLabel(tab: BandTab, selected: Boolean) {
 }
 
 private val LARGE_FONT_TAB_TOP = 14.dp
+private val DENSE_TAB_SIZE = 14.sp
 
 @TripPreviews
 @Composable

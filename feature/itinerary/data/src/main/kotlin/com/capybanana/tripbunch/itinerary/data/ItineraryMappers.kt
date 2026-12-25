@@ -15,10 +15,12 @@ import com.capybanana.tripbunch.core.network.generated.models.EstType
 import com.capybanana.tripbunch.core.network.generated.models.ExpenseCategory
 import com.capybanana.tripbunch.core.network.generated.models.PlaceKind as ApiPlaceKind
 import com.capybanana.tripbunch.core.network.generated.models.EstimatedCost as ApiEstimatedCost
+import com.capybanana.tripbunch.core.network.generated.models.LatLng as ApiLatLng
 import com.capybanana.tripbunch.core.network.generated.models.Place as ApiPlace
 import com.capybanana.tripbunch.core.network.generated.models.TripDay as ApiTripDay
 import com.capybanana.tripbunch.itinerary.domain.model.CostType
 import com.capybanana.tripbunch.itinerary.domain.model.EstimatedCost
+import com.capybanana.tripbunch.itinerary.domain.model.LatLng
 import com.capybanana.tripbunch.itinerary.domain.model.Place
 import com.capybanana.tripbunch.itinerary.domain.model.PlaceKind
 import com.capybanana.tripbunch.itinerary.domain.model.TripDay
@@ -48,6 +50,8 @@ internal fun ApiPlace.toEntity(json: Json) = PlaceEntity(
     address = address,
     fromWishlist = fromWishlist,
     createdByMemberId = createdByMemberId.toString(),
+    lat = location?.lat,
+    lng = location?.lng,
     createdAt = dbTime(createdAt.toInstant()),
     updatedAt = dbTime(updatedAt.toInstant()),
     deletedAt = deletedAt?.let { dbTime(it.toInstant()) },
@@ -79,6 +83,7 @@ internal fun PlaceEntity.toDomain(
     url = url,
     category = categoryOf(category),
     address = address,
+    location = location(),
     kind = if (kind == ApiPlaceKind.BUDGET_ITEM.value) PlaceKind.BUDGET_ITEM else PlaceKind.PLACE,
     plannedStart = plannedStartTime?.let(LocalTime::parse),
     durationMin = plannedDurationMin,
@@ -104,6 +109,15 @@ internal fun EstimatedCost.toApi() = ApiEstimatedCost(
     type = if (type == CostType.PER_PERSON) EstType.PER_PERSON else EstType.TOTAL,
     label = label,
 )
+
+internal fun LatLng.toApi() = ApiLatLng(lat = lat, lng = lng)
+
+/** The row's point; both columns are set together (CHECK on the server). */
+internal fun PlaceEntity.location(): LatLng? {
+    val la = lat ?: return null
+    val ln = lng ?: return null
+    return LatLng(la, ln)
+}
 
 internal fun List<EstimatedCost>.toJson(json: Json): String = json.encodeToString(costList, map { it.toApi() })
 

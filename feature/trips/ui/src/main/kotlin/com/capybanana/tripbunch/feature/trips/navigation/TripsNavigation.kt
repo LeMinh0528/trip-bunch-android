@@ -68,10 +68,12 @@ object TripListResults {
     const val REMOVED_FROM_TRIP = "removed_from_trip"
 }
 
+/** Tab order of SCR-028: Lịch trình · Chuẩn bị · Chi phí · Thành viên (Chuẩn bị 2nd since 2026-12-25). */
 object TripDetailTabs {
     const val ITINERARY = 0
-    const val EXPENSE = 1
-    const val MEMBERS = 2
+    const val PREP = 1
+    const val EXPENSE = 2
+    const val MEMBERS = 3
 }
 
 /** Everything the trips feature needs, built by hand in :app (ADR-014 §2.4). */
@@ -112,6 +114,7 @@ fun NavGraphBuilder.tripsGraph(
     deps: TripsDeps,
     itineraryTab: @Composable (tripId: String) -> Unit,
     expenseTab: @Composable (tripId: String) -> Unit,
+    prepTab: @Composable (tripId: String) -> Unit,
     /** [onInvite] opens the trip detail's "Mời bạn bè" sheet. */
     membersTab: @Composable (tripId: String, onInvite: () -> Unit) -> Unit,
     onOpenJoinScan: () -> Unit,
@@ -170,6 +173,7 @@ fun NavGraphBuilder.tripsGraph(
             tabContent = { tab, onInvite ->
                 when (tab) {
                     TripDetailTabs.ITINERARY -> itineraryTab(destination.tripId)
+                    TripDetailTabs.PREP -> prepTab(destination.tripId)
                     TripDetailTabs.MEMBERS -> membersTab(destination.tripId, onInvite)
                     else -> expenseTab(destination.tripId)
                 }
